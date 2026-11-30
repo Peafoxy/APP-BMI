@@ -27,7 +27,7 @@
 // d'avant la mise en place ne bloquent personne.
 // ============================================================
 
-import { CATEGORIE_VERSEMENT, estFondsCaisseRemis, deuxPoches, etatFondsCaisse, montantEncaisseVente } from "./versements.js";
+import { CATEGORIE_VERSEMENT, estFondsCaisseRemis, deuxPoches, etatFondsCaisse, montantEncaisseVente, reservationsNeutralisees } from "./versements.js";
 // L'ordre des moyens de paiement : celui de la liste de l'application, pour
 // que le bloc « Ventes du jour » se lise toujours dans le même ordre.
 import { PAIEMENTS, caisseDeVente } from "./constants.js";
@@ -149,7 +149,8 @@ export function activiteDuJour(db, boutique, date, totalVente) {
   // confirmé par le gérant (Timo, 10/11/2026) : ni une vente ni une recette —
   // sa ligne à part, mais il est bien dans le tiroir.
   const remisesDgDuJour = jour.detail.apports;
-  const detailReglements = (db.dettes || []).filter((d) => d.boutique === boutique)
+  const neutres = reservationsNeutralisees(db);
+  const detailReglements = (db.dettes || []).filter((d) => d.boutique === boutique && !neutres.dettes.has(d.id))
     .flatMap((d) => (d.paiements || [])
       .filter((p) => String(p.date).slice(0, 10) === d0)
       .map((p) => ({ ...p, client: d.client, motif: d.motif, numero: d.numero, detteId: d.id })))
@@ -302,7 +303,8 @@ export function joursAClôturer(db, boutique, aujourdhui, totalVente) {
   if ((db.boutiques || []).find((b) => b.nom === boutique)?.terrain) return [];
   const jours = new Set();
   (db.ventes || []).forEach((v) => { if (caisseDeVente(v) === boutique) jours.add(String(v.date)); });
-  (db.dettes || []).forEach((d) => { if (d.boutique === boutique) (d.paiements || []).forEach((p) => { if ((p.paiement || "Espèces") === "Espèces") jours.add(String(p.date)); }); });
+  const neutresJ = reservationsNeutralisees(db);
+  (db.dettes || []).forEach((d) => { if (d.boutique === boutique && !neutresJ.dettes.has(d.id)) (d.paiements || []).forEach((p) => { if ((p.paiement || "Espèces") === "Espèces") jours.add(String(p.date)); }); });
   return [...jours]
     .filter((j) => j >= DEBUT_REGLE_CLOTURE && j < String(aujourdhui) && !estCloturee(db, boutique, j))
     .filter((j) => activiteDuJour(db, boutique, j, totalVente).active)

@@ -501,8 +501,33 @@ export const remisesFondsDe = (db, boutique) => (db?.depenses || []).filter((d) 
 // complément y entre.
 export const montantEncaisseVente = (v, totalVente) => totalVente(v) + Number(v.frais_installation || 0) + Number(v.frais_transport || 0) - Number(v.avoir_echange || 0);
 
+// 📅 Une réservation prépayée ANNULÉE dont l'argent a été RENDU en espèces, pour le
+// montant exact versé en espèces, est comme si rien ne s'était passé côté tiroir
+// (Timo, 30/11/2026 : « mon historique affiche toujours dont les 100 mil »). Son
+// versement ET sa sortie « Remboursement client » sortent ensemble des mouvements :
+// le tiroir ne change pas d'un franc (+X puis −X), mais la recette du jour, le détail
+// des encaissements et les sorties ne les montrent plus. Les traces restent dans
+// 📋 Dettes (« Réservations annulées ») et 📤 Dépenses. Sinon (autre moyen, autre
+// montant), rien n'est neutralisé : on compte les deux, comme avant.
+export function reservationsNeutralisees(db) {
+  const dettes = new Set(), depenses = new Set();
+  const deps = db?.depenses || [];
+  (db?.dettes || []).forEach((d) => {
+    const rb = d.statut === "annulee" && d.rembourse;
+    if (!rb || !rb.depense_id) return;
+    const dep = deps.find((x) => x.id === rb.depense_id && x.reservation_ref === d.id);
+    const pays = d.paiements || [];
+    if (!dep || (dep.paiement || "Espèces") !== "Espèces" || !pays.length) return;
+    if (!pays.every((p) => (p.paiement || "Espèces") === "Espèces")) return;
+    if (Math.round(pays.reduce((n, p) => n + Number(p.montant || 0), 0)) !== Math.round(Number(dep.montant || 0))) return;
+    dettes.add(d.id); depenses.add(dep.id);
+  });
+  return { dettes, depenses };
+}
+
 const mouvementsEspeces = (db, boutique, totalVente) => {
   const out = [];
+  const neutres = reservationsNeutralisees(db);
   const quand = (x) => `${String(x.date || "").slice(0, 10)} ${x.heure || ""}`;
   const montantVente = (v) => montantEncaisseVente(v, totalVente);
   (db?.ventes || []).forEach((v) => {
@@ -510,7 +535,7 @@ const mouvementsEspeces = (db, boutique, totalVente) => {
     if (caisseDeVente(v) === boutique && v.paiement === "Espèces") out.push({ q: quand(v), date: String(v.date).slice(0, 10), type: "vente", montant: montantVente(v), src: v });
   });
   (db?.dettes || []).forEach((d) => {
-    if (d.boutique !== boutique) return;
+    if (d.boutique !== boutique || neutres.dettes.has(d.id)) return;
     (d.paiements || []).forEach((p, i) => {
       if ((p.paiement || "Espèces") === "Espèces") out.push({ q: quand(p), date: String(p.date).slice(0, 10), type: "reglement", montant: Number(p.montant || 0), src: p, dette: d, place: i });
     });
@@ -529,7 +554,7 @@ const mouvementsEspeces = (db, boutique, totalVente) => {
       }
       return;
     }
-    if (x.boutique !== boutique || !compteDansLaCaisse(x)) return;
+    if (x.boutique !== boutique || !compteDansLaCaisse(x) || neutres.depenses.has(x.id)) return;
     const base = { q: quand(x), date: String(x.date).slice(0, 10), src: x };
     if (estFondsCaisseRemis(x)) out.push({ ...base, type: "remise", montant: -Number(x.montant || 0) });
     // ⚠ Une ligne de versement NÉGATIVE sur la boutique elle-même est un

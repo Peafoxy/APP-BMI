@@ -20624,5 +20624,31 @@ titre("📅 ANNULER UNE RÉSERVATION PRÉPAYÉE : l'argent versé est rendu au c
   test("★ la sortie d'une annulation ne se supprime pas seule (reservation_ref) ; l'écran passe par la règle, garde le bloc « Réservations annulées » et le geste ✏️", /d\?\.reservation_ref/.test(cal) && /construireAnnulation\(fraiche, profile/.test(dt) && /data-reservations-annulees/.test(dt) && /modifierFiche\(d\)/.test(dt) && !/statut: "annulee", date_annulation: today\(\) \}/.test(dt));
 }
 
+titre("📅 UNE RÉSERVATION ANNULÉE ET RENDUE NE FIGURE PLUS DANS LES ENCAISSEMENTS (30/11/2026, « mon historique affiche toujours dont les 100 mil »)");
+{
+  const sA = join("node_modules", ".cache", `bmi-neutre-${process.pid}.mjs`);
+  await build({ entryPoints: ["src/lib/cloture.js"], bundle: true, format: "esm", platform: "node", outfile: sA, logLevel: "silent" });
+  const Cl = await import(pathToFileURL(sA).href); unlinkSync(sA);
+  const sV = join("node_modules", ".cache", `bmi-neutre2-${process.pid}.mjs`);
+  await build({ entryPoints: ["src/lib/versements.js"], bundle: true, format: "esm", platform: "node", outfile: sV, logLevel: "silent" });
+  const Vs = await import(pathToFileURL(sV).href); unlinkSync(sV);
+  const tv = () => 0;
+  const pay = { montant: 100000, paiement: "Espèces", date: "2026-11-30", heure: "12:33", par: "TIMO" };
+  const res = { id: "R1", numero: "N18", type: "prepaye", client: "MR MOUSTAFA", boutique: "B1", montant: 400000, paye: 100000, statut: "en_cours", paiements: [pay] };
+  const vente = { id: "V1", boutique: "B1", date: "2026-11-30", paiement: "Espèces", par: "ANGELE", articles: [{ article: "x", qte: 1, pu: 50000 }], remise: 0 };
+  const tvv = (v) => v.articles.reduce((n, l) => n + l.qte * l.pu, 0);
+  const annulee = { ...res, statut: "annulee", rembourse: { montant: 100000, moyen: "Espèces", depense_id: "D1" } };
+  const dep = { id: "D1", boutique: "B1", categorie: "Remboursement client", montant: 100000, paiement: "Espèces", date: "2026-11-30", reservation_ref: "R1" };
+  const base = (dettes, depenses) => ({ boutiques: [{ nom: "B1" }], ventes: [vente], dettes, depenses, produits: [] });
+  const avant = Cl.activiteDuJour(base([res], []), "B1", "2026-11-30", tvv);
+  const apres = Cl.activiteDuJour(base([annulee], [dep]), "B1", "2026-11-30", tvv);
+  test("★ avant l'annulation : les 100 000 F sont dans les encaissements du jour", avant.especesReglements === 100000 && avant.detailReglements.length === 1);
+  test("★ annulée ET rendue : plus d'encaissement, plus de sortie ; la recette du jour ne garde que la vente", apres.especesReglements === 0 && apres.detailReglements.length === 0 && apres.recetteDuJour === 50000 && apres.especesDepenses === 0 && apres.sortiesJustifiees === 0 && !apres.recetteParPersonne.some((l) => l.nom === "TIMO"));
+  test("★ le tiroir ne change pas d'un franc (annulé + rendu = net zéro)", Vs.fondsAVerser(base([annulee], [dep]), "B1", tvv).montant === 50000 && Vs.fondsAVerser(base([res], []), "B1", tvv).montant === 150000 /* le versement non annulé, lui, entre bien : 50 000 + 100 000 */);
+  test("une annulation SANS argent rendu noté reste comptée (rien n'est neutralisé à moitié)", Cl.activiteDuJour(base([{ ...res, statut: "annulee" }], []), "B1", "2026-11-30", tvv).especesReglements === 100000);
+  test("montant rendu différent ou autre moyen : on compte les deux, comme avant", Cl.activiteDuJour(base([annulee], [{ ...dep, montant: 90000 }]), "B1", "2026-11-30", tvv).especesReglements === 100000 && Cl.activiteDuJour(base([annulee], [{ ...dep, paiement: "Flooz" }]), "B1", "2026-11-30", tvv).especesReglements === 100000);
+  test("la règle est écrite UNE fois (versements.js) et lue par la clôture", /export function reservationsNeutralisees/.test(readFileSync("src/lib/versements.js", "utf8")) && (readFileSync("src/lib/cloture.js", "utf8").match(/reservationsNeutralisees\(db\)/g) || []).length === 2);
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 process.exit(ko === 0 ? 0 : 1);
