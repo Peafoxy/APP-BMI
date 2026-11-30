@@ -1414,6 +1414,11 @@ export function refusSuppressionDepense(db, d) {
     return `🔒 Cet argent a été rendu au client lors de la reprise ${d.reprise_ref} : il ne se supprime pas seul.\n\n`
       + "La reprise ne se défait pas ; si le montant est faux, prévenez l'administrateur principal.";
   }
+  // 📅 Et l'argent rendu à l'annulation d'une RÉSERVATION prépayée (30/11/2026).
+  if (d?.reservation_ref) {
+    return "🔒 Cet argent a été rendu au client lors de l'annulation d'une réservation : il ne se supprime pas seul.\n\n"
+      + "L'annulation ne se défait pas ; si le montant est faux, prévenez l'administrateur principal.";
+  }
   // 🛒 Un paiement ou un frais d'une commande à l'étranger (10/11/2026) : il
   // entre dans le prix de revient des articles — il se retire depuis la commande.
   if (d?.commande_import) {

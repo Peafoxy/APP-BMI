@@ -6,13 +6,14 @@
 import { useCible, useCibleBoutique } from "../components/cibleEcran";
 import { useFiltrePeriode } from "../components/FiltrePeriode";
 import { useState, Fragment } from "react";
-import { uid, fmt, today, dFR, heureCourte, telDigits, normPaiement, prochainNumeroVente, prochainNumeroDette, numeroRecuDette, lignesDette, statutDette, FILTRES_STATUT_DETTE, detteDansFiltre } from "../lib/core";
+import { uid, fmt, today, dFR, heureCourte, telDigits, normPaiement, prochainNumeroVente, prochainNumeroDette, numeroRecuDette, totalVente, lignesDette, statutDette, FILTRES_STATUT_DETTE, detteDansFiltre } from "../lib/core";
 import { PAIEMENTS } from "../lib/constants";
+import { critiqueAnnulation, critiqueMotif, construireAnnulation, critiqueRemboursementTardif, construireRemboursementTardif, phraseAnnulation, critiqueFicheDette, modifierFicheDette } from "../lib/annulationReservation";
 import { Field, inputCls, btnDark, Badge, Panel, uAlert, uConfirm, uPrompt, usePagination, Pagination, AucuneBoutique, demanderMoyenPaiement, ListeArticles, ARTICLES_VISIBLES, boutonAction, classeLigneDepliable, IconeWhatsApp, enTeteFige, celluleFigee, fondLigneDepliable, CochesEnvoi, FormulaireRepliable, BoutonGeste, LigneGestes, CarteRepliable, NoteDepliable, CelluleActions } from "../components/ui";
 import { dernierEnvoiPour } from "../lib/suiviEnvoi";
 import { imprimerRecu, imprimerRecuVersement, fichierRecuVersement } from "../lib/impression";
 import { avecInfoTravaux } from "../lib/travaux";
-import { bloquerSiLecture, boutiquesVente, estReservation, resteAPayer, stockActuel, boutiquesVisibles, boutiqueParDefaut, estCompteFormation, espaceDeLaDette, boutiqueRetenue, compteClientPour, refuserSaufAdmin, boutiqueDuDocument, estNomCaisseChantier, libelleCaisse } from "../lib/calculs";
+import { bloquerSiLecture, boutiquesVente, estReservation, resteAPayer, stockActuel, boutiquesVisibles, boutiqueParDefaut, estCompteFormation, espaceDeLaDette, boutiqueRetenue, compteClientPour, refuserSaufAdmin, estAdminPrincipal, boutiqueDuDocument, estNomCaisseChantier, libelleCaisse } from "../lib/calculs";
 import { BoutiqueTabs } from "../components/SelecteurBoutique";
 import { ChampSuggestions } from "../components/ChampSuggestions";
 import { clientsConnus, propositionsClients, propositionsNumeros } from "../lib/clientsConnus";
@@ -20,7 +21,7 @@ import { detteEnRetard, joursDeDette, RETARD_DETTE_JOURS } from "../lib/rappels"
 import { envoiRappelDette, texteRappel, traceEnvoi, libelleTrace, envoiRecuReglement, envoiRecuReservation } from "../lib/whatsappModeles";
 import { soldeApresAcompte, prochaineEcheance, PLAN_ACCEPTE } from "../lib/reglement";
 import { envoyerModele, messagesAvecLigneEnvoi, envoyerRecuSansQuestion } from "../whatsapp";
-import { ROLES_VERSEMENT, cleReglement, versementDeReglement, etatVersementOrigine, moyenVersable, versementGeneralQuiEmporte, mentionVersementGeneral, ORIGINE_REGLEMENT, construireVersementOrigine, messagesVersement, libelleDestination, DEST_COMPTABLE, clesReglementsVersesValides } from "../lib/versements";
+import { ROLES_VERSEMENT, cleReglement, versementDeReglement, etatVersementOrigine, moyenVersable, versementGeneralQuiEmporte, mentionVersementGeneral, ORIGINE_REGLEMENT, construireVersementOrigine, messagesVersement, libelleDestination, DEST_COMPTABLE, clesReglementsVersesValides, fondsAVerser, critiqueSortieTiroir } from "../lib/versements";
 import { mobileParMoyen } from "../lib/constants";
 import { ListeCarnet, GestesLigne, GestesDetail, useTelephone } from "../components/ListeCarnet";
 import { verserDepuisOrigine, choisirDestination } from "../components/verserOrigine";
@@ -268,12 +269,71 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
     imprimerRecu(vente, db.boutiques.find((b) => b.nom === r.boutique) || {}, db.produits);
   };
 
+  // ✕ Annuler une réservation (30/11/2026, capture Timo : « annulée, mais l'argent compte
+  // toujours dans la recette, et aucune trace dans Dettes »). Cas 1 : l'argent est RENDU
+  // au client — une sortie « Remboursement client » (hors charges) l'accompagne ; la
+  // réservation reste lisible dans « Réservations annulées ». Réservé au principal quand
+  // de l'argent a été versé (la base réserve « Remboursement client » au principal).
+  const demanderRemboursement = async (fraiche, titre) => {
+    const moyen = await demanderMoyenPaiement(`${titre}\nComment l'argent est-il rendu à ${fraiche.client} ?`, "Espèces", "Argent rendu par");
+    if (moyen === null) return null;
+    const moyenN = normPaiement(moyen);
+    if (moyenN === "Espèces") {
+      // On ne rend pas plus que le tiroir ne contient (la règle des reprises et des échanges).
+      const p = fondsAVerser(db, fraiche.boutique, totalVente);
+      const refusT = critiqueSortieTiroir({ tiroir: p.montant + p.resteFonds, fondsFixe: p.resteFonds, montant: Number(fraiche.paye || 0), geste: "L'argent à rendre", boutique: fraiche.boutique, avecAvance: false });
+      if (refusT) { uAlert(`${refusT}\n\nRendez-le par un autre moyen (mobile money, virement), ou plus tard.`); return null; }
+    }
+    return moyenN;
+  };
   const annulerReservation = async (r) => {
     if (bloquerSiLecture(db, profile)) return;
-    if (Number(r.paye || 0) > 0 && !await uConfirm(`⚠ ${r.client} a déjà versé ${fmt(r.paye)}.\n\nAnnuler la réservation ? Vous devrez lui rembourser cette somme À LA MAIN (enregistrez-la en dépense).`)) return;
-    if (Number(r.paye || 0) === 0 && !await uConfirm(`Annuler la réservation de ${r.client} ?`)) return;
-    save({ ...db, dettes: db.dettes.map((x) => (x.id === r.id ? { ...x, statut: "annulee", date_annulation: today() } : x)) },
-      `Réservation de ${r.client} ANNULÉE (${fmt(r.paye || 0)} déjà versés)`);
+    const fraiche = (db.dettes || []).find((x) => x.id === r.id) || r;
+    const refus = critiqueAnnulation(fraiche, { principal: estAdminPrincipal(db, profile) });
+    if (refus) { uAlert(refus); return; }
+    const paye = Number(fraiche.paye || 0);
+    const motif = await uPrompt(`Annuler la réservation de ${fraiche.client} ?${paye > 0 ? `\n\n⚠ ${fmt(paye)} ont déjà été versés : ils seront RENDUS au client (une sortie « Remboursement client » est enregistrée).` : ""}\n\nMotif de l'annulation (obligatoire) :`, "");
+    if (motif === null) return;
+    const refusMotif = critiqueMotif(motif);
+    if (refusMotif) { uAlert(refusMotif); return; }
+    let moyen = null;
+    if (paye > 0) {
+      moyen = await demanderRemboursement(fraiche, `Rendre ${fmt(paye)}`);
+      if (moyen === null) return;
+      if (!await uConfirm(`Annuler la réservation de ${fraiche.client} et rendre ${fmt(paye)} (${moyen}) ?\n\n• La réservation reste lisible dans « Réservations annulées ».\n• La recette du jour garde l'encaissement ; la sortie « Remboursement client » le compense (ce n'est pas une charge).`)) return;
+    }
+    const r2 = construireAnnulation(fraiche, profile, { moyen, motif });
+    save({ ...db, dettes: db.dettes.map((x) => (x.id === fraiche.id ? r2.dette : x)), ...(r2.depense ? { depenses: [r2.depense, ...(db.depenses || [])] } : {}) }, phraseAnnulation(r2.dette));
+  };
+  // L'argent d'une réservation annulée AVANT cette règle : le noter comme rendu.
+  const noterRemboursementTardif = async (r) => {
+    if (bloquerSiLecture(db, profile)) return;
+    const fraiche = (db.dettes || []).find((x) => x.id === r.id) || r;
+    const refus = critiqueRemboursementTardif(fraiche, { principal: estAdminPrincipal(db, profile) });
+    if (refus) { uAlert(refus); return; }
+    const moyen = await demanderRemboursement(fraiche, `Noter que ${fmt(fraiche.paye)} ont été rendus`);
+    if (moyen === null) return;
+    if (!await uConfirm(`Noter ${fmt(fraiche.paye)} rendus à ${fraiche.client} (${moyen}) ?\n\nUne sortie « Remboursement client » est enregistrée aujourd'hui dans la caisse de ${fraiche.boutique}.`)) return;
+    const r2 = construireRemboursementTardif(fraiche, profile, { moyen });
+    save({ ...db, dettes: db.dettes.map((x) => (x.id === fraiche.id ? r2.dette : x)), depenses: [r2.depense, ...(db.depenses || [])] }, `Remboursement noté — réservation ${fraiche.numero || ""} de ${fraiche.client} : ${fmt(fraiche.paye)} rendus (${moyen})`);
+  };
+  // ✏️ Modifier la fiche d'une dette ou d'une réservation : le client, son numéro, le motif.
+  // Jamais un montant ni ce qui est versé (de l'argent : la base le garde).
+  const modifierFiche = async (d, { avecMotif = true } = {}) => {
+    if (bloquerSiLecture(db, profile)) return;
+    if (!["admin", "gerant"].includes(profile.role)) { uAlert("🔒 Modifier la fiche d'une dette est réservé au gérant et à l'administrateur."); return; }
+    const fraiche = (db.dettes || []).find((x) => x.id === d.id) || d;
+    const client = await uPrompt(`Nom du client :`, fraiche.client || "");
+    if (client === null) return;
+    const tel = await uPrompt(`Téléphone du client :`, fraiche.tel || "");
+    if (tel === null) return;
+    const champs = { client, tel };
+    if (avecMotif) { const motif = await uPrompt(`Motif de la dette :`, fraiche.motif || ""); if (motif === null) return; champs.motif = motif; }
+    const refus = critiqueFicheDette(fraiche, champs);
+    if (refus) { uAlert(refus); return; }
+    const m = modifierFicheDette(fraiche, champs);
+    if (!m.diffs.length) { uAlert("Rien n'a été modifié."); return; }
+    save({ ...db, dettes: db.dettes.map((x) => (x.id === fraiche.id ? m.dette : x)) }, `✏️ Fiche de la dette ${fraiche.numero || ""} modifiée — ${m.diffs.join(" · ")}`);
   };
 
   // ---- 📲 RELANCER UNE DETTE, DU NUMÉRO BMI (20/09/2026, décision « c ») ----
@@ -373,6 +433,7 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
   const horsPeriode = periode.actif ? liste.filter((x) => !periode.dans(x.date) && Math.max(0, x.montant - x.paye) > 0) : [];
   const { pageItems: listePage, page, setPage, totalPages } = usePagination(listeAffichee, 50);
   const mesReservations = db.dettes.filter((x) => x.boutique === boutique && estReservation(x) && x.statut !== "annulee");
+  const reservationsAnnulees = db.dettes.filter((x) => x.boutique === boutique && estReservation(x) && x.statut === "annulee");
   const statut = statutDette;
 
   const dettesEnRetard = liste.filter(d => {
@@ -393,6 +454,7 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
       recu: <BoutonGeste icone="🖨" nom="Reçu" teinte="bleu" onClick={() => imprimerRecuVersement(avecInfoTravaux(db, d), bqDe(boutiqueDuDocument(d)), { produits: db.produits })} titre="Imprimer le reçu (avec mention 'déjà livrée' si la marchandise est déjà partie)" />,
       paiement: st !== "Payée" ? <BoutonGeste icone="💵" nom="Enregistrer un paiement" teinte="vert" onClick={() => encaisser(d)} titre="+ Paiement : enregistrer un versement du client" /> : null,
       relancer: st !== "Payée" ? <BoutonGeste icone={<IconeWhatsApp taille={16} />} nom="Relancer par WhatsApp" teinte="vert" envoi onClick={() => relancer(d)} titre="Relancer le client par WhatsApp" /> : null,
+      modifier: ["admin", "gerant"].includes(profile.role) ? <BoutonGeste icone="✏️" nom="Modifier la fiche" teinte="bleu" onClick={() => modifierFiche(d)} titre="Modifier le nom du client, son numéro ou le motif (jamais le montant)" /> : null,
       supprimer: profile.role === "admin" ? <BoutonGeste icone="🗑" nom="Supprimer" teinte="rouge" onClick={() => supprimerDette(d)} titre="Supprimer cette dette" /> : null,
     };
     const moment = estRetard && g.relancer ? "relancer" : g.paiement ? "paiement" : "recu";
@@ -404,7 +466,7 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
   };
   const gestesDuDetail = (d) => {
     const { g, moment } = gestesDe(d);
-    return <GestesDetail g={g} moment={moment} marque="data-gestes-dette" lignes={[["Client", ["relancer"]], ["Argent", ["paiement", "recu"]], ["Classer", ["supprimer"]]]} />;
+    return <GestesDetail g={g} moment={moment} marque="data-gestes-dette" lignes={[["Client", ["relancer", "modifier"]], ["Argent", ["paiement", "recu"]], ["Classer", ["supprimer"]]]} />;
   };
   const traceDe = (d) => (
     <>
@@ -547,7 +609,8 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
                       <BoutonGeste icone="🖨" nom="Reçu" onClick={() => imprimerRecuVersement(r, db.boutiques.find((b) => b.nom === r.boutique) || {}, { produits: db.produits })} titre="🖨 Reçu — avec le filigrane NON LIVRÉ si pas encore livrée" />
                       {r.statut !== "livree" && <BoutonGeste icone="💵" nom="Enregistrer un versement" teinte="vert" onClick={() => encaisser(r)} titre="+ Versement" />}
                       {r.statut !== "livree" && <BoutonGeste icone="📦" nom="Livrer" teinte="vert" onClick={() => livrer(r)} titre="📦 Livrer" />}
-                      {r.statut !== "livree" && <BoutonGeste icone="✕" nom="Annuler" teinte="rouge" onClick={() => annulerReservation(r)} titre="Annuler la réservation" />}
+                      {["admin", "gerant"].includes(profile.role) && <BoutonGeste icone="✏️" nom="Modifier la fiche" teinte="bleu" onClick={() => modifierFiche(r, { avecMotif: false })} titre="Modifier le nom du client ou son numéro (jamais le montant)" />}
+                      {r.statut !== "livree" && <BoutonGeste icone="✕" nom="Annuler" teinte="rouge" onClick={() => annulerReservation(r)} titre="Annuler la réservation (l'argent versé est rendu au client)" />}
                     </CelluleActions>
                   </tr>
                   );
@@ -556,6 +619,32 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
             </table>
           </div>
           </CarteRepliable>
+          </div>
+        )}
+
+        {reservationsAnnulees.length > 0 && (
+          <div className="mt-4" data-reservations-annulees>
+            <CarteRepliable titre={`Réservations annulées (${reservationsAnnulees.length})`}>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm min-w-[720px]">
+                  <thead><tr className="text-xs text-slate-500 uppercase">{["Client", "Annulée", "Total", "Versé", "Rendu au client", ""].map((h, i) => <th key={h || i} className="text-left px-3 py-2">{h}</th>)}</tr></thead>
+                  <tbody>
+                    {reservationsAnnulees.map((r) => (
+                      <tr key={r.id} data-ligne={r.id} data-reservation-annulee className="border-t border-slate-100 align-top text-slate-600">
+                        <td className="px-3 py-2 font-semibold">{r.client}<div className="text-xs font-normal text-slate-500">{r.numero || ""} · du {dFR(r.date)}</div></td>
+                        <td className="px-3 py-2"><span className="inline-block px-2 py-0.5 rounded-full text-xs font-bold border bg-red-100 text-red-800 border-red-200">✖ Annulée le {dFR(r.date_annulation)}</span>{r.annulee_par && <div className="text-xs text-slate-500">par {r.annulee_par}</div>}{r.annulee_motif && <div className="text-xs text-slate-500">{r.annulee_motif}</div>}</td>
+                        <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap line-through">{fmt(r.montant)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{fmt(r.paye || 0)}</td>
+                        <td className="px-3 py-2 whitespace-nowrap">{r.rembourse ? <span className="text-green-700 font-semibold">✅ {fmt(r.rembourse.montant)} rendus ({r.rembourse.moyen}) le {dFR(r.rembourse.le)}</span> : Number(r.paye || 0) > 0 ? <span className="text-orange-700 font-semibold">⚠ {fmt(r.paye)} à rendre — pas encore noté</span> : <span className="text-slate-400">— rien versé</span>}</td>
+                        <CelluleActions>
+                          {!r.rembourse && Number(r.paye || 0) > 0 && estAdminPrincipal(db, profile) && <BoutonGeste icone="💵" nom="Noter l'argent rendu" teinte="vert" onClick={() => noterRemboursementTardif(r)} titre="Noter que l'argent versé a été rendu au client (sortie « Remboursement client »)" />}
+                        </CelluleActions>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </CarteRepliable>
           </div>
         )}
       </div>

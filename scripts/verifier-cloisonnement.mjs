@@ -5706,11 +5706,11 @@ titre("Doublons B1 et B4 : la question « Moyen de paiement » et le contrôle d
     !/LISTE_MOYENS_SAISIE/.test(ui) && execSync("grep -rl 'Espèces / Flooz / Mixx / Virement bancaire' src || true").toString().trim() === ""
     && /export const demanderMoyenPaiement = \(complement = "", defaut = "Espèces", libelle = "Moyen de paiement", beneficiaire = null\) =>\n  uChoix\(/.test(ui)
     && /moyensProposes\(defaut\)\)/.test(ui) && !/uPrompt\(`\$\{libelle\}/.test(ui));
-  test("★ les 15 questions passent par demanderMoyenPaiement (la 15e : 💵 Payer le loyer, 09/10/2026 ; plus aucun uPrompt « Moyen de … »)",
+  test("★ les 16 questions passent par demanderMoyenPaiement (la 16e : l'argent rendu à l'annulation d'une réservation, 30/11/2026 ; la 15e : 💵 Payer le loyer, 09/10/2026 ; plus aucun uPrompt « Moyen de … »)",
     // RETOURNÉ le 29/09/2026 : le versement d'une pose seule a déménagé dans
     // le geste commun components/encaissementPose.js — toujours 14.
     // RETOURNÉ le 09/10/2026 : « 💵 Payer le loyer » demande son moyen — 15.
-    execSync("grep -rho 'demanderMoyenPaiement(' src/screens src/lib src/components/encaissementPose.js | wc -l").toString().trim() === "15"
+    execSync("grep -rho 'demanderMoyenPaiement(' src/screens src/lib src/components/encaissementPose.js | wc -l").toString().trim() === "16" /* RETOURNÉ le 30/11/2026 : + l'argent rendu à l'annulation d'une réservation (Dettes.jsx) */
     && execSync("grep -rl 'uPrompt(.Moyen de' src || true").toString().trim() === "");
   // 12/09/2026 : le remboursement d'une avance de frais « avec le salaire » (Caisse.jsx) demande son mois — ×4.
   // ⚠ RETOURNÉ le 15/09/2026 : demanderDate passe de 3 à 4 — la date RÉELLE
@@ -5756,9 +5756,9 @@ titre("Doublons B2, B3, B5 : fabriquer un message, fabriquer une dépense automa
   // 12/09/2026 : la validation des dépenses (lib/validationDepenses.js) ajoute
   // quatre messages (à valider, validée, rejetée, avance remboursée) et deux
   // fabrications de dépense (la saisie de l'écran, le remboursement d'une avance).
-  test("★ nouveauMessage sert aux 36 fabrications (le brouillon envoyé ou supprimé à la place de son auteur, 12/10/2026 ; le brouillon préparé pour un autre, 12/10/2026 ; le brouillon confié à un collègue, 05/10/2026 ; les quatre de la validation des dépenses, 12/09/2026 ; la réponse WhatsApp, la réattribution d'une conversation et le PREMIER message à un client, 20/09/2026 ; le retour d'une conversation à tout le personnel, 21/09/2026 ; le pourcentage d'apporteur fixé par le principal, 29/09/2026), nouvelleDepense aux 18 dépenses (la saisie de l'écran Dépenses et le remboursement d'une avance de frais compris, 12/09/2026 ; le fonds de caisse remis par le DG, 14/09/2026 ; la sortie et la perte d'un outil, 17/09/2026 ; la retenue sur salaire d'un outil perdu, 18/09/2026 ; le retrait d'un compte mobile vers le tiroir, 21/09/2026 ; l'apport et le prélèvement de l'exploitant, 23/09/2026)",
+  test("★ nouveauMessage sert aux 36 fabrications (le brouillon envoyé ou supprimé à la place de son auteur, 12/10/2026 ; le brouillon préparé pour un autre, 12/10/2026 ; le brouillon confié à un collègue, 05/10/2026 ; les quatre de la validation des dépenses, 12/09/2026 ; la réponse WhatsApp, la réattribution d'une conversation et le PREMIER message à un client, 20/09/2026 ; le retour d'une conversation à tout le personnel, 21/09/2026 ; le pourcentage d'apporteur fixé par le principal, 29/09/2026), nouvelleDepense aux 19 dépenses (l'argent rendu à l'annulation d'une réservation, 30/11/2026 ; la saisie de l'écran Dépenses et le remboursement d'une avance de frais compris, 12/09/2026 ; le fonds de caisse remis par le DG, 14/09/2026 ; la sortie et la perte d'un outil, 17/09/2026 ; la retenue sur salaire d'un outil perdu, 18/09/2026 ; le retrait d'un compte mobile vers le tiroir, 21/09/2026 ; l'apport et le prélèvement de l'exploitant, 23/09/2026)",
     execSync("grep -rn 'nouveauMessage(' src/screens src/lib | grep -v 'src/lib/core.js' | wc -l").toString().trim() === "36" /* RETOURNÉ 12/10/2026 : + l'avis du brouillon préparé pour un autre ; + l'avis du brouillon envoyé ou supprimé à la place de son auteur */
-    && execSync("grep -rn 'nouvelleDepense(' src/screens src/lib | grep -v 'src/lib/core.js' | wc -l").toString().trim() === "21" /* RETOURNÉ le 29/10/2026 : + le remboursement d'une remise après-vente (lib/remiseApresVente.js) ; le 10/11/2026 : + la dotation de caisse (lib/remiseTiroir.js) */);
+    && execSync("grep -rn 'nouvelleDepense(' src/screens src/lib | grep -v 'src/lib/core.js' | wc -l").toString().trim() === "22" /* RETOURNÉ le 30/11/2026 : + l'argent rendu à l'annulation d'une réservation (lib/annulationReservation.js) ; RETOURNÉ le 29/10/2026 : + le remboursement d'une remise après-vente (lib/remiseApresVente.js) ; le 10/11/2026 : + la dotation de caisse (lib/remiseTiroir.js) */);
   const dep = readFileSync("src/screens/Depenses.jsx", "utf8");
   // ⚠ Timo (11/09/2026) : « pourquoi jusqu'à lors les versements sont
   // considérés comme dépense ? ». Sa règle du 10/09 (« un versement n'est
@@ -20599,6 +20599,29 @@ titre("☀️ HEURES EN PLEIN SOLEIL / HORS PLEIN SOLEIL (26/11/2026) : les batt
   test("un ancien appareil (sans heures_soleil) compte tout hors plein soleil : batteries comme avant", (() => { const v = app.map(({ heures_soleil, ...a }) => a); return Sol.besoinsSolaires(v, { ...r, heuresSeparees: true }).ahBatterie === avant.ahBatterie; })());
   test("les heures en plein soleil ne dépassent jamais le soleil réglé ni les heures de l'appareil", Sol.heuresPleinSoleil({ heures: 8, heures_soleil: 8 }, 5) === 5 && Sol.heuresPleinSoleil({ heures: 2, heures_soleil: 4 }, 5) === 2);
   test("interrupteur HEURES_SOLEIL_SEPAREES posé dans constants.js et lu par l'écran", /export const HEURES_SOLEIL_SEPAREES = (true|false);/.test(readFileSync("src/lib/constants.js", "utf8")) && /heuresSeparees: HEURES_SOLEIL_SEPAREES/.test(readFileSync("src/screens/dimensionnement/Solaire.jsx", "utf8")));
+}
+
+titre("📅 ANNULER UNE RÉSERVATION PRÉPAYÉE : l'argent versé est rendu au client, la trace reste (30/11/2026, « Cas 1 »)");
+{
+  const sortieAr = join("node_modules", ".cache", `bmi-annulation-${process.pid}.mjs`);
+  await build({ entryPoints: ["src/lib/annulationReservation.js"], bundle: true, format: "esm", platform: "node", outfile: sortieAr, logLevel: "silent" });
+  const { critiqueAnnulation, critiqueMotif, construireAnnulation, critiqueRemboursementTardif, construireRemboursementTardif, modifierFicheDette, critiqueFicheDette } = await import(pathToFileURL(sortieAr).href);
+  unlinkSync(sortieAr);
+  const r = { id: "R1", numero: "BMID-DET-2026-0018", type: "prepaye", client: "MR MOUSTAFA", boutique: "BMI DEMAKPOE", montant: 400000, paye: 100000, statut: "en_cours", paiements: [{ montant: 100000, paiement: "Espèces", date: "2026-11-30" }] };
+  const prof = { nom: "TIMO", role: "admin" };
+  const a = construireAnnulation(r, prof, { moyen: "Espèces", motif: "Client renonce", aujourdhui: "2026-11-30" });
+  test("★ annulée : statut, motif, qui, quand ; l'argent rendu est noté sur la réservation", a.dette.statut === "annulee" && a.dette.annulee_motif === "Client renonce" && a.dette.rembourse.montant === 100000 && a.dette.rembourse.depense_id === a.depense.id);
+  test("★ la sortie est un « Remboursement client » du MONTANT versé, hors charges, dans la caisse de la réservation, rattachée à elle", a.depense.categorie === "Remboursement client" && a.depense.montant === 100000 && a.depense.boutique === "BMI DEMAKPOE" && a.depense.reservation_ref === "R1" && a.depense.paiement === "Espèces");
+  test("★ les versements restent écrits (la recette du jour garde l'encaissement : la sortie le compense)", a.dette.paiements.length === 1 && a.dette.paye === 100000);
+  test("rien versé : aucune sortie d'argent", construireAnnulation({ ...r, paye: 0, paiements: [] }, prof, { motif: "Erreur" }).depense === null);
+  test("★ une réservation PAYÉE ne s'annule que par le principal ; sans argent versé, tout le monde", critiqueAnnulation(r, { principal: false }) !== null && critiqueAnnulation(r, { principal: true }) === null && critiqueAnnulation({ ...r, paye: 0 }, { principal: false }) === null);
+  test("jamais une livrée ni une déjà annulée ; le motif est obligatoire", critiqueAnnulation({ ...r, statut: "livree" }, { principal: true }) !== null && critiqueAnnulation({ ...r, statut: "annulee" }, { principal: true }) !== null && critiqueMotif("  ") !== null && critiqueMotif("Client renonce") === null);
+  const tardive = { ...a.dette, rembourse: undefined, annulee_motif: "" };
+  test("★ une réservation annulée AVANT la règle : l'argent se note rendu (principal), une seule fois", critiqueRemboursementTardif(tardive, { principal: true }) === null && critiqueRemboursementTardif(tardive, { principal: false }) !== null && critiqueRemboursementTardif(a.dette, { principal: true }) !== null && construireRemboursementTardif(tardive, prof, { moyen: "Espèces" }).depense.reservation_ref === "R1");
+  const m = modifierFicheDette({ id: "D", client: "AA", tel: "1", motif: "x", montant: 5, paye: 2 }, { client: "BB", montant: 9, paye: 9 });
+  test("★ modifier la fiche : client, téléphone, motif — jamais le montant ni le versé ; le nom reste obligatoire", m.dette.client === "BB" && m.dette.montant === 5 && m.dette.paye === 2 && critiqueFicheDette({ client: "AA" }, { client: " " }) !== null);
+  const cal = readFileSync("src/lib/calculs.js", "utf8"), dt = readFileSync("src/screens/Dettes.jsx", "utf8");
+  test("★ la sortie d'une annulation ne se supprime pas seule (reservation_ref) ; l'écran passe par la règle, garde le bloc « Réservations annulées » et le geste ✏️", /d\?\.reservation_ref/.test(cal) && /construireAnnulation\(fraiche, profile/.test(dt) && /data-reservations-annulees/.test(dt) && /modifierFiche\(d\)/.test(dt) && !/statut: "annulee", date_annulation: today\(\) \}/.test(dt));
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);

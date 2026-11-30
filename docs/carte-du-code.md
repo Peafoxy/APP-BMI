@@ -38,6 +38,7 @@ Si vous voyez une ligne fausse, c'est un défaut : on la corrige.
 | `lib/depensesChantier.js` | Les petites dépenses rattachées à un chantier de devis |
 | `lib/argentChantier.js` | L'argent remis à quelqu'un (pour un chantier ou hors chantier) : son détail, le reste rendu |
 | `lib/primeChantier.js` | La prime de chantier d'un employé de boutique : quels chantiers, prise sur la part de BMI |
+| `lib/annulationReservation.js` | Annuler une réservation prépayée (l'argent versé est rendu au client) et modifier la fiche d'une dette |
 | `lib/reprises.js` | La reprise d'un article par BMI (le client rend, l'argent repart) |
 | `lib/echanges.js` | L'échange d'un article vendu contre un autre : avoir, différence payée ou rendue, stock ou SAV |
 | `lib/ecritPar.js` | ✍️ Le compte qui a écrit un message (`ecrit_par`) : posé par save() et sur la file d'envoi — securite-47 ne laisse relire un message interne qu'à ses lecteurs et à celui qui l'a écrit |
