@@ -184,6 +184,11 @@ export const MODELES = {
   // 3 ok, 4 oui, 5 oui, lance »). UTILITY : une correction sur une
   // transaction DÉJÀ conclue, jamais une offre. Règle : lib/remiseApresVente.js.
   remise_apres_vente: { categorie: "utility", variables: ["client", "numero", "montant", "motif", "situation", "telephone"] },
+  // 📅 L'ANNULATION D'UNE RÉSERVATION (30/11/2026, Timo : « modèle Meta pour informer
+  // le client que sa réservation a été annulée et l'argent lui a été rendu s'il avait
+  // donné une avance ; sans avance, pas d'argent rendu »). UTILITY : une transaction
+  // en cours qui se termine. Règle : lib/annulationReservation.js.
+  reservation_annulee: { categorie: "utility", variables: ["client", "numero", "situation", "telephone"] },
   // 🧾 25/09/2026, Timo : « le bon de retour et de reprise n'envoie pas le
   // message WhatsApp automatiquement par le numéro de BMI », puis l'exemple
   // du bon d'EZO ENERGY → « lance les deux bons ». La FORME du bon imprimé,
@@ -408,6 +413,8 @@ export const MODELES_EN_SERVICE = [
   // ✏️ 29/10/2026 : la remise après-vente. En service AVANT l'accord de Meta :
   // d'ici là rien ne part, et l'écran le dit (même règle que le reçu de vente).
   "remise_apres_vente",
+  // 📅 30/11/2026 : l'annulation d'une réservation. En service AVANT l'accord de Meta.
+  "reservation_annulee",
   // 25/09/2026 : les bons de reprise et de retour. En service AVANT l'accord
   // de Meta : d'ici là rien ne part tout seul, et l'écran le dit.
   "bon_reprise", "bon_retour",
@@ -557,7 +564,7 @@ export function texteAccesAffiche(m, lecteur, acces) {
 // ⚠ Décision « a : non » : les lignes écrites AVANT restent telles quelles.
 // 💸 03/10/2026 : l'avis de salaire aussi — un salaire ne se lit pas par les
 // collègues qui voient la conversation (celui qui a payé et le principal).
-export const MODELES_PRIVES = ["recu_vente", "recu_vente_detail", "recu_depot_chantier", "bon_reprise", "bon_retour", "virement_salaire", "virement_salaire_credit", "rappel_confirmation_salaire", "commission_due", "commission_payee", "avancement_employe", "prime_installation_payee", "depense_rejetee4", "depense_validee", "tache_assignee", "tache_validee", "attestation_disponible", "fonds_remis", "remise_apres_vente", "nouveau_contact"];
+export const MODELES_PRIVES = ["reservation_annulee", "recu_vente", "recu_vente_detail", "recu_depot_chantier", "bon_reprise", "bon_retour", "virement_salaire", "virement_salaire_credit", "rappel_confirmation_salaire", "commission_due", "commission_payee", "avancement_employe", "prime_installation_payee", "depense_rejetee4", "depense_validee", "tache_assignee", "tache_validee", "attestation_disponible", "fonds_remis", "remise_apres_vente", "nouveau_contact"];
 const LIGNES_MASQUEES = {
   depense_rejetee4: "🔒 Avis de dépense rejetée envoyé — détail réservé à celui qui l'a envoyé et à l'administrateur principal.",
   depense_validee: "🔒 Avis de dépense validée envoyé — détail réservé à celui qui l'a envoyé et à l'administrateur principal.",
@@ -567,6 +574,7 @@ const LIGNES_MASQUEES = {
   tache_validee: "🔒 Avis de tâche validée envoyé — détail réservé à celui qui l'a envoyé et à l'administrateur principal.",
   attestation_disponible: "🔒 Avis d'attestation de fin de contrat envoyé — détail réservé à celui qui l'a envoyé et à l'administrateur principal.",
   prime_installation_payee: "🔒 Avis de paiement d'une part d'installation envoyé — détail réservé à celui qui a payé et à l'administrateur principal.",
+  reservation_annulee: "🔒 Avis d'annulation de réservation envoyé — détail réservé à celui qui l'a annulée et à l'administrateur principal.",
   remise_apres_vente: "🔒 Avis de remise après-vente envoyé — détail réservé à celui qui l'a accordée et à l'administrateur principal.",
   recu_vente: "🔒 Reçu de vente envoyé au client — détail réservé au vendeur et à l'administrateur principal.",
   recu_vente_detail: "🔒 Reçu de vente envoyé au client — détail réservé au vendeur et à l'administrateur principal.",
@@ -1065,6 +1073,7 @@ const LIGNES_ENVOI = {
   recu_depot_chantier: ([client, date, boutique, recu, montant, paiement]) => `Reçu de dépôt chantier N° ${recu} envoyé à ${client} : dépôt du ${date} à ${boutique}, devis de ${montant}, ${paiement}.`,
   recu_reglement: ([client, montant, date, paiement, numero, situation]) => `Reçu de versement N° ${numero} envoyé à ${client} : ${montant} le ${date} (${paiement}), ${situation}.`,
   recu_reservation: ([client, date, boutique, numero, montant, situation]) => `Reçu de réservation N° ${numero} envoyé à ${client} : ${montant} le ${date} à ${boutique}, ${situation}.`,
+  reservation_annulee: ([client, numero, situation]) => `Annulation de la réservation N° ${numero} annoncée à ${client} : ${situation}`,
   remise_apres_vente: ([client, numero, montant, motif, situation]) => `Remise après-vente de ${montant} accordée à ${client} sur le reçu N° ${numero} (${motif}) — ${situation}.`,
   bon_reprise: ([, , , numero, date, recu, client, article, motif, valeur, reglement]) => `Bon de reprise N° ${numero} envoyé à ${client} : ${article} repris le ${date} (reçu ${recu}), motif : ${motif}, valeur ${valeur}. ${reglement}.`,
   proforma: ([client, numero, date, boutique, articles, total, fin]) => `Proforma N° ${numero} envoyée à ${client} : ${articles}, total ${total}, du ${date} (${boutique}), valable jusqu'au ${fin}.`,
@@ -1963,6 +1972,38 @@ export function envoiRemiseApresVente({ client, tel, numero, montant, motif, sit
   return {
     modele: "remise_apres_vente",
     variables: [nomClientRecu(client), n, f(m), mo, s, texteVariable(boutique?.tel) || NUMERO_BMI_PRINCIPAL],
+  };
+}
+
+// ---------------------------------------------------------------
+// 📅 L'ANNULATION D'UNE RÉSERVATION (30/11/2026) — à créer chez YCloud mot pour mot
+// ---------------------------------------------------------------
+// UTILITY. Part tout seul du numéro BMI juste après l'annulation (sans question ni
+// repli), rien en formation, rien sans numéro. Le motif reste INTERNE : jamais écrit.
+export const TEXTE_RESERVATION_ANNULEE = [
+  "Bonjour {{1}},",
+  "Nous vous informons que votre réservation N° {{2}} chez BMI TOGO a été annulée.",
+  "{{3}}",
+  "Pour toute question, contactez-nous au {{4}}.",
+  "Merci de votre confiance.",
+  ...BLOC_CONTACT_COURT,
+].join("\n");
+// Où en est l'argent (trou 3), sur UNE ligne : l'avance rendue — avec le moyen par
+// lequel elle l'a été —, ou rien n'était versé. Une avance dont le remboursement
+// n'est pas noté n'est JAMAIS annoncée comme rendue : pas d'avis (null).
+export function envoiReservationAnnulee({ reservation, boutique, fmt, numeroDe, tel }) {
+  const r = reservation;
+  const numTel = tel || r?.tel;
+  if (!r || r.statut !== "annulee" || !String(numTel || "").replace(/\D/g, "")) return null;
+  const f = typeof fmt === "function" ? fmt : (n) => `${n} F`;
+  const paye = Math.max(0, Number(r.paye || 0));
+  let situation;
+  if (paye <= 0) situation = "Aucun versement n'avait été effectué : aucun remboursement n'est dû.";
+  else if (r.rembourse) situation = `Les ${f(paye)} que vous aviez versés vous ont été rendus (${moyenVersement(r.rembourse.moyen)}).`;
+  else return null;
+  return {
+    modele: "reservation_annulee",
+    variables: [nomClientRecu(r.client), numeroDeLaDette(r, numeroDe), situation, texteVariable(boutique?.tel) || NUMERO_BMI_PRINCIPAL],
   };
 }
 

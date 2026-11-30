@@ -18,7 +18,7 @@ import { BoutiqueTabs } from "../components/SelecteurBoutique";
 import { ChampSuggestions } from "../components/ChampSuggestions";
 import { clientsConnus, propositionsClients, propositionsNumeros } from "../lib/clientsConnus";
 import { detteEnRetard, joursDeDette, RETARD_DETTE_JOURS } from "../lib/rappels";
-import { envoiRappelDette, texteRappel, traceEnvoi, libelleTrace, envoiRecuReglement, envoiRecuReservation } from "../lib/whatsappModeles";
+import { envoiRappelDette, texteRappel, traceEnvoi, libelleTrace, envoiRecuReglement, envoiRecuReservation, envoiReservationAnnulee } from "../lib/whatsappModeles";
 import { soldeApresAcompte, prochaineEcheance, PLAN_ACCEPTE } from "../lib/reglement";
 import { envoyerModele, messagesAvecLigneEnvoi, envoyerRecuSansQuestion } from "../whatsapp";
 import { ROLES_VERSEMENT, cleReglement, versementDeReglement, etatVersementOrigine, moyenVersable, versementGeneralQuiEmporte, mentionVersementGeneral, ORIGINE_REGLEMENT, construireVersementOrigine, messagesVersement, libelleDestination, DEST_COMPTABLE, clesReglementsVersesValides, fondsAVerser, critiqueSortieTiroir } from "../lib/versements";
@@ -304,6 +304,12 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
     }
     const r2 = construireAnnulation(fraiche, profile, { moyen, motif });
     save({ ...db, dettes: db.dettes.map((x) => (x.id === fraiche.id ? r2.dette : x)), ...(r2.depense ? { depenses: [r2.depense, ...(db.depenses || [])] } : {}) }, phraseAnnulation(r2.dette));
+    // 📲 Le client est prévenu du numéro BMI (30/11/2026) : sans question ni repli, rien en formation.
+    const bqA = bqDe(r2.dette.boutique);
+    envoyerRecuSansQuestion({
+      envoi: envoiReservationAnnulee({ reservation: r2.dette, boutique: bqA, fmt, numeroDe: numeroRecuDette }),
+      tel: r2.dette.tel, nom: r2.dette.client, espaceFormation: !!bqA.formation, save, profile, ref: { dette_id: r2.dette.id },
+    }).then(setNoteRecuWa);
   };
   // L'argent d'une réservation annulée AVANT cette règle : le noter comme rendu.
   const noterRemboursementTardif = async (r) => {

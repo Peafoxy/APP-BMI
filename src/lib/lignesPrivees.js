@@ -13,13 +13,13 @@
 // vente) : la ligne dit ce qui est parti ce jour-là, pas ce que la dette est
 // devenue depuis.
 // ============================================================
-import { envoiBon, envoiVirementSalaire, envoiRappelConfirmationSalaire, envoiAvancement, envoiPrimeInstallationPayee, envoiDepenseRejetee, envoiDepenseValidee, envoiTacheAssignee, envoiTacheValidee, envoiAttestationDisponible, envoiFondsRemis, envoiRemiseApresVente, situationRemiseApresVente, envoiNouveauContact, ligneEnvoiModele, recuPdfDepuis } from "./whatsappModeles";
+import { envoiReservationAnnulee, envoiBon, envoiVirementSalaire, envoiRappelConfirmationSalaire, envoiAvancement, envoiPrimeInstallationPayee, envoiDepenseRejetee, envoiDepenseValidee, envoiTacheAssignee, envoiTacheValidee, envoiAttestationDisponible, envoiFondsRemis, envoiRemiseApresVente, situationRemiseApresVente, envoiNouveauContact, ligneEnvoiModele, recuPdfDepuis } from "./whatsappModeles";
 import { remisParDe } from "./payeDirectement";
 import { contactDepuisRef } from "./nouveauContact";
 import { attestationDe, momentFermeture, nomDocument } from "./attestationSortie";
 import { suiteRejetDepense, suiteValidationDepense, auteurDeLaDepense } from "./validationDepenses";
 import { libelleCaisse } from "./constants";
-import { fmt, dFR, numeroBulletin, numeroDuRecuDeVente } from "./core";
+import { fmt, dFR, numeroBulletin, numeroDuRecuDeVente, numeroRecuDette } from "./core";
 import { envoisRecuDeVente } from "./recuDeVente";
 import { bonsRepriseDeVente, bonRetour, retoursDeVente } from "./bons";
 import { libelleMoisFR } from "./calculs";
@@ -151,6 +151,13 @@ export function texteLignePrivee(m, db) {
     if (!u || !t) return "";
     const commun = { employe: u.nom_complet || u.nom, tel: m.wa_numero || u.tel || "90000000", tache: t };
     const e = m.wa_modele === "tache_assignee" ? envoiTacheAssignee({ ...commun, dFR }) : envoiTacheValidee({ ...commun, par: t.valide_par });
+    return e ? ligneEnvoiModele(e.modele, e.variables) : "";
+  }
+  // 📅 L'annulation d'une réservation : recomposée depuis la réservation annulée.
+  if (m.wa_modele === "reservation_annulee") {
+    const r = (db?.dettes || []).find((x) => x.id === m.dette_id);
+    if (!r) return "";
+    const e = envoiReservationAnnulee({ reservation: r, boutique: (db?.boutiques || []).find((b) => b.nom === r.boutique) || {}, fmt, numeroDe: numeroRecuDette, tel: m.wa_numero });
     return e ? ligneEnvoiModele(e.modele, e.variables) : "";
   }
   const idVente = m.vente_id || m.bon_vente_id;
