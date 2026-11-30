@@ -321,7 +321,12 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
     if (moyen === null) return;
     if (!await uConfirm(`Noter ${fmt(fraiche.paye)} rendus à ${fraiche.client} (${moyen}) ?\n\nUne sortie « Remboursement client » est enregistrée aujourd'hui dans la caisse de ${fraiche.boutique}.`)) return;
     const r2 = construireRemboursementTardif(fraiche, profile, { moyen });
-    save({ ...db, dettes: db.dettes.map((x) => (x.id === fraiche.id ? r2.dette : x)), depenses: [r2.depense, ...(db.depenses || [])] }, `Remboursement noté — réservation ${fraiche.numero || ""} de ${fraiche.client} : ${fmt(fraiche.paye)} rendus (${moyen})`);
+    save({ ...db, dettes: db.dettes.map((x) => (x.id === fraiche.id ? r2.dette : x)), depenses: [r2.depense, ...(db.depenses || [])] }, `Remboursement noté — réservation ${fraiche.numero || ""} de ${fraiche.client} : ${fmt(fraiche.paye)} rendus (${moyen})`);    // 📲 Le client est prévenu (30/11/2026, « envoie aussi l'avis quand je note l'argent rendu »).
+    const bqT = bqDe(r2.dette.boutique);
+    envoyerRecuSansQuestion({
+      envoi: envoiReservationAnnulee({ reservation: r2.dette, boutique: bqT, fmt, numeroDe: numeroRecuDette }),
+      tel: r2.dette.tel, nom: r2.dette.client, espaceFormation: !!bqT.formation, save, profile, ref: { dette_id: r2.dette.id },
+    }).then(setNoteRecuWa);
   };
   // ✏️ Modifier la fiche d'une dette ou d'une réservation : le client, son numéro, le motif.
   // Jamais un montant ni ce qui est versé (de l'argent : la base le garde).

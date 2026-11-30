@@ -8141,7 +8141,7 @@ console.log("\n88 🆕 Nouveau prospect / client : l'avis WhatsApp au chef d'éq
   const txt = M.TEXTE_RESERVATION_ANNULEE;
   test("★ le texte à créer chez YCloud : quatre trous 1 à 4 dans l'ordre, jamais le motif, avec les contacts de BMI", [1, 2, 3, 4].every((i, k) => txt.indexOf(`{{${i}}}`) > (k ? txt.indexOf(`{{${i - 1}}}`) : -1)) && !/motif/i.test(txt) && /contact@bmitogo\.com/.test(txt) && !txt.includes("{{5}}"));
   const dj = readFileSync("src/screens/Dettes.jsx", "utf8");
-  test("★ l'écran envoie l'avis APRÈS l'enregistrement de l'annulation, sans repli, sur l'espace de la boutique, et seulement par annulerReservation", /phraseAnnulation\(r2\.dette\)\);[^]*?envoyerRecuSansQuestion\(\{\s*envoi: envoiReservationAnnulee\(\{ reservation: r2\.dette[^]*?espaceFormation: !!bqA\.formation/.test(dj) && (dj.match(/envoiReservationAnnulee\(/g) || []).length === 1);
+  test("★ l'écran envoie l'avis APRÈS l'enregistrement de l'annulation, sans repli, sur l'espace de la boutique, et seulement par annulerReservation et par noterRemboursementTardif", /phraseAnnulation\(r2\.dette\)\);[^]*?envoyerRecuSansQuestion\(\{\s*envoi: envoiReservationAnnulee\(\{ reservation: r2\.dette[^]*?espaceFormation: !!bqA\.formation/.test(dj) && (dj.match(/envoiReservationAnnulee\(/g) || []).length === 2 /* RETOURNÉ le 30/11/2026 : + « Noter l'argent rendu » */ && /Noter l'argent rendu/.test(dj) && /bqT = bqDe\(r2\.dette\.boutique\)/.test(dj));
   const lp = readFileSync("src/lib/lignesPrivees.js", "utf8");
   test("★ la ligne du fil est privée et se recompose depuis la réservation annulée", M.MODELES_PRIVES.includes("reservation_annulee") && /m\.wa_modele === "reservation_annulee"/.test(lp) && /envoiReservationAnnulee\(\{ reservation: r,/.test(lp));
 }
