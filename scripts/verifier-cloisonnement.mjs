@@ -20650,5 +20650,13 @@ titre("📅 UNE RÉSERVATION ANNULÉE ET RENDUE NE FIGURE PLUS DANS LES ENCAISSE
   test("la règle est écrite UNE fois (versements.js) et lue par la clôture", /export function reservationsNeutralisees/.test(readFileSync("src/lib/versements.js", "utf8")) && (readFileSync("src/lib/cloture.js", "utf8").match(/reservationsNeutralisees\(db\)/g) || []).length === 2);
 }
 
+titre("⚙ PARAMÈTRES : chaque onglet n'est écrit qu'UNE fois (30/11/2026, capture : la carte « Administrateur principal » s'affichait deux fois)");
+{
+  const pj = readFileSync("src/screens/Parametres.jsx", "utf8");
+  const compte = (re) => (pj.match(re) || []).length;
+  test("★ la carte « 👑 Administrateur principal » et l'onglet 🎨 Apparence n'existent qu'une fois (la 2.101.783 avait laissé une copie de l'ancien Apparence)", compte(/👑 Administrateur principal<\/div>/g) === 1 && compte(/display: onglet === "apparence"/g) === 1, JSON.stringify([compte(/👑 Administrateur principal<\/div>/g), compte(/display: onglet === "apparence"/g)]));
+  test("★ aucun onglet de ⚙ Paramètres n'est écrit deux fois", ["boutiques", "catalogue", "appareils", "donnees_perso", "corbeille", "donnees", "apparence"].every((o) => compte(new RegExp(`display: onglet === "${o}"`, "g")) === 1) && compte(/display: onglet === "securite"/g) === 2 /* la carte du principal puis le contrôle Supabase : deux blocs voulus, dans le même onglet */);
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 process.exit(ko === 0 ? 0 : 1);
