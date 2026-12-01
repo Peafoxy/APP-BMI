@@ -43,11 +43,11 @@ export function rechercherGlobalement(db, profile, texte) {
     .filter((u) => correspond(`${u.nom_base || u.nom} ${u.tel || ""}`, q))
     .slice(0, 6);
 
-  const ventes = (db.ventes || [])
+  const ventesTous = (db.ventes || [])
     .filter((v) => bonneBoutique(v.boutique))
     .filter((v) => correspond(`${numeroRecu(v)} ${v.client || ""} ${v.tel || ""}`, q))
-    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
-    .slice(0, 6);
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const ventes = ventesTous.slice(0, 6);
 
   // Même règle de recherche que les champs à suggestions (lib/suggestions) :
   // accents et majuscules ignorés, chaque mot tapé dans n'importe quel ordre.
@@ -85,11 +85,14 @@ export function rechercherGlobalement(db, profile, texte) {
 
   // Proformas : mêmes yeux que la liste « Proformas émis » de l'onglet Ventes
   const voitProformas = ["vendeur", "gerant", "resp_commercial", "admin"].includes(profile.role);
-  const proformas = !voitProformas ? [] : (db.proformas || [])
+  const proformasTous = !voitProformas ? [] : (db.proformas || [])
     .filter((pf) => bonneBoutique(pf.boutique))
     .filter((pf) => correspond(`${pf.numero || ""} ${pf.client || ""} ${pf.tel || ""}`, q))
-    .sort((a, b) => String(b.ts || b.date).localeCompare(String(a.ts || a.date)))
-    .slice(0, 6);
+    .sort((a, b) => String(b.ts || b.date).localeCompare(String(a.ts || a.date)));
+  const proformas = proformasTous.slice(0, 6);
+  // 01/12/2026 : les boutiques qui ont un résultat (produit, vente ou proforma) — ma boutique d'abord, puis l'alphabet.
+  const boutiquesTrouvees = [...new Set([...produitsParBoutique.map((g) => g.boutique), ...ventesTous.map((v) => v.boutique), ...proformasTous.map((x) => x.boutique)].filter(Boolean))]
+    .sort((a, b) => (a === maBoutique) !== (b === maBoutique) ? (a === maBoutique ? -1 : 1) : comparerFr(a, b));
 
   const prospects = (db.prospects || [])
     .filter(bonEspace)
@@ -98,7 +101,7 @@ export function rechercherGlobalement(db, profile, texte) {
     .slice(0, 6);
 
   const total = clients.length + ventes.length + produits.length + autresBoutiques.reduce((n, g) => n + g.items.length, 0) + devis.length + prospects.length + proformas.length;
-  return { clients, ventes, produits, produitsParBoutique, autresBoutiques, devis, prospects, proformas, total };
+  return { clients, ventes, ventesTous, proformasTous, boutiquesTrouvees, produits, produitsParBoutique, autresBoutiques, devis, prospects, proformas, total };
 }
 
 // Les articles trouvés (`trouves`, déjà cherchés) dans les boutiques `autres`,
@@ -164,19 +167,27 @@ function ResultatsRecherche({ db, texte, resultats, onNaviguer }) {
         <div className="text-sm text-slate-400 text-center py-8">Aucun résultat pour « {texte} ».</div>
       ) : (
         <>
-          <Categorie titre="👤 Clients" tab="clients" items={resultats.clients} rendu={(u) => (
+          <div className="flex flex-wrap gap-2 mb-3" data-boutiques-recherche>
+            {resultats.boutiquesTrouvees.map((b) => (
+              <button key={b} type="button" data-choix-boutique={b} onClick={() => setBoutiqueChoisie(boutiqueChoisie === b ? "" : b)}
+                className={`rounded-full ${boutiqueChoisie === b ? "ring-2 ring-slate-700" : ""}`}>
+                <Badge boutique={b} />
+              </button>
+            ))}
+          </div>
+          {!boutiqueChoisie && <Categorie titre="👤 Clients" tab="clients" items={resultats.clients} rendu={(u) => (
             <>
               <span className="font-semibold text-sm">{u.nom_base || u.nom}</span>
               <span className="text-xs text-slate-400">{u.tel || ""}</span>
             </>
-          )} />
-          <Categorie titre="🧾 Ventes" tab="ventes" items={resultats.ventes} rendu={(v) => (
+          )} />}
+          <Categorie titre="🧾 Ventes" tab="ventes" items={boutiqueChoisie ? resultats.ventesTous.filter((v) => v.boutique === boutiqueChoisie) : resultats.ventes} rendu={(v) => (
             <>
               <span className="text-sm"><span className="font-mono text-xs text-slate-500">{numeroRecu(v)}</span> — <span className="font-semibold">{v.client || "Client"}</span></span>
               <span className="text-xs font-bold text-sky-800 whitespace-nowrap">{fmt(totalVente(v))}</span>
             </>
           )} />
-          <Categorie titre="📄 Proformas" tab="ventes" items={resultats.proformas} rendu={(pf) => (
+          <Categorie titre="📄 Proformas" tab="ventes" items={boutiqueChoisie ? resultats.proformasTous.filter((x) => x.boutique === boutiqueChoisie) : resultats.proformas} rendu={(pf) => (
             <>
               <span className="text-sm"><span className="font-mono text-xs text-slate-500">{pf.numero}</span> — <span className="font-semibold">{pf.client || "Client"}</span></span>
               <span className="text-xs font-bold text-sky-800 whitespace-nowrap">{fmt(pf.total)}</span>
@@ -185,14 +196,6 @@ function ResultatsRecherche({ db, texte, resultats, onNaviguer }) {
           {resultats.produits.length > 0 && (
             <div className="mb-3" data-produits-par-boutique>
               <div className="text-xs font-bold text-slate-500 uppercase px-1 mb-1">📦 Produits</div>
-              <div className="flex flex-wrap gap-2 mb-2" data-rangee-boutons data-boutiques-recherche>
-                {resultats.produitsParBoutique.map((g) => (
-                  <button key={g.boutique} type="button" data-choix-boutique={g.boutique} onClick={() => setBoutiqueChoisie(boutiqueChoisie === g.boutique ? "" : g.boutique)}
-                    className={`rounded-full ${boutiqueChoisie === g.boutique ? "ring-2 ring-slate-700" : ""}`}>
-                    <Badge boutique={g.boutique} /> <span className="text-xs font-bold text-slate-600">({g.total})</span>
-                  </button>
-                ))}
-              </div>
               {resultats.produitsParBoutique.filter((g) => !boutiqueChoisie || g.boutique === boutiqueChoisie).map((g) => (
                 <div key={g.boutique} className="mb-2" data-groupe-boutique={g.boutique}>
                   <div className="px-1 mb-1"><Badge boutique={g.boutique} /></div>
@@ -213,7 +216,7 @@ function ResultatsRecherche({ db, texte, resultats, onNaviguer }) {
               ))}
             </div>
           )}
-          {resultats.autresBoutiques.length > 0 && (
+          {!boutiqueChoisie && resultats.autresBoutiques.length > 0 && (
             <div className="mb-3" data-stock-autres-boutiques>
               <div className="text-xs font-bold text-slate-500 uppercase px-1 mb-1">📍 Stock des autres boutiques</div>
               {resultats.autresBoutiques.map((g) => (
@@ -232,13 +235,13 @@ function ResultatsRecherche({ db, texte, resultats, onNaviguer }) {
               <div className="text-xs text-slate-400 px-1 mt-1">Pour en obtenir : 📦 Stocks → ⇄ → « 📨 Demander à une autre boutique », ou depuis une vente.</div>
             </div>
           )}
-          <Categorie titre="📋 Devis" tab="tous_devis" items={resultats.devis} rendu={(d) => (
+          <Categorie titre="📋 Devis" tab="tous_devis" items={boutiqueChoisie ? [] : resultats.devis} rendu={(d) => (
             <>
               <span className="text-sm"><span className="font-semibold">{d.client?.nom_base || d.client?.nom}</span> — {libelleTypeDevis(d)}</span>
               <span className="text-xs font-bold text-sky-800 whitespace-nowrap">{fmt(d.total)}</span>
             </>
           )} />
-          <Categorie titre="🧲 Prospects" tab="prospects" items={resultats.prospects} rendu={(p) => (
+          <Categorie titre="🧲 Prospects" tab="prospects" items={boutiqueChoisie ? [] : resultats.prospects} rendu={(p) => (
             <>
               <span className="font-semibold text-sm">{p.nom}</span>
               <span className="text-xs text-slate-400">{p.tel || ""}</span>
