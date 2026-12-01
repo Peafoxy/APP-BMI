@@ -183,4 +183,3 @@ export const LIBELLE_STATUT_REMISE = {
 // comptoir). Rien d'autre n'accélère la lecture.
 export const attendUneReponseRemise = (boutiques, profile) => !!profile?.id
   && (boutiques || []).some((b) => demandesRemiseDe(b).some((d) => d.par_id === profile.id && d.statut === STATUT_ATTENTE_REMISE));
-export const INTERVALLE_ATTENTE_REMISE_MS = 4000;

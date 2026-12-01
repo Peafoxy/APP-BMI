@@ -88,7 +88,7 @@ import { TABLES, initialiserDonnees, amorcerSiVide, chargerTout, sauvegarderDiff
   memoriserDossier, lireDossier, oublierDossier, marquerSauvegardeAuto, heuresDepuisSauvegardeAuto, viderLocal, compterEnAttente, majComptesSecours, lireComptesSecours } from "./db";
 import { rebaser } from "./lib/rebase";
 import { faitRepartirDeZero } from "./lib/versionDistante";
-import { attendUneReponseRemise, INTERVALLE_ATTENTE_REMISE_MS } from "./lib/autorisationRemise";
+import { attendUneReponse, INTERVALLE_ATTENTE_MS } from "./lib/attenteReponse";
 import { demarrerSync, arreterSync, synchroniser, synchroniserOuverture, reinitialiserDistant, reconcilierMiroir, abandonnerGesteRefuse } from "./sync";
 import { planAbandon, resumeAbandon } from "./lib/abandonLot";
 import { idb } from "./db";
@@ -262,14 +262,15 @@ export default function App() {
     navigator.serviceWorker.addEventListener("message", ecouteur);
     return () => navigator.serviceWorker.removeEventListener("message", ecouteur);
   }, [profile, ouvrirDepuisNotification]);
-  // ⚡ 01/12/2026 (« le client attend au comptoir ») : tant que MA demande de remise
-  // attend la réponse de l'administrateur, on relit toutes les 4 s au lieu de 60 s.
-  const attendRemise = !!db && attendUneReponseRemise(db.boutiques, profile);
+  // ⚡ 01/12/2026 (« le client attend au comptoir ») : tant que MA demande de remise,
+  // de transfert ou ma commande attend une réponse, on relit toutes les 4 s au lieu
+  // de 60 s (lib/attenteReponse.js).
+  const attendReponse = attendUneReponse(db, profile);
   useEffect(() => {
-    if (!attendRemise) return undefined;
-    const m = setInterval(() => { synchroniser(); }, INTERVALLE_ATTENTE_REMISE_MS);
+    if (!attendReponse) return undefined;
+    const m = setInterval(() => { synchroniser(); }, INTERVALLE_ATTENTE_MS);
     return () => clearInterval(m);
-  }, [attendRemise]);
+  }, [attendReponse]);
   // La LIGNE visée : l'écran est ouvert, la page vient à elle et la marque
   // un instant (`allerALaLigne`, la règle « ce qu'on ouvre se voit »).
   useEffect(() => {

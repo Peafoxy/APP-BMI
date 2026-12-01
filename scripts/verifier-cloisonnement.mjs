@@ -7595,13 +7595,20 @@ titre("🏷 La remise ponctuelle autorisée À DISTANCE par un administrateur (T
   const caleb = { id: "a2", nom: "CALEB", role: "admin" };
   const panier = [{ produit_id: "p1", article: "BATTERIE", qte: 2, pu: 12000 }];
   const offre = { panier, remisePct: 10, tel: "+228 90 11 22 33" };
-  test("★★ (01/12/2026) le client attend au comptoir : tant que MA demande de remise attend, l'application relit toutes les 4 s (et pas 60 s) ; une notification reçue fait relire tout de suite ; décidée ou celle d'un autre, aucune accélération",
+  const AtR = await charger("src/lib/attenteReponse.js", "attente-reponse");
+  test("★★ (01/12/2026) le client attend au comptoir : tant que MA demande de remise, de transfert ou MA commande attend une réponse, l'application relit toutes les 4 s (et pas 60 s) ; une notification reçue fait relire tout de suite ; décidée, ou celle d'un autre, aucune accélération",
     (() => {
-      const bq = (statut, par_id) => [{ nom: "APESSITO", demandes_remise: [{ id: "d1", par_id, statut }] }];
+      const bq = (statut, par_id, type = "transfert", cle = "demandes") => [{ nom: "APESSITO", demandes_remise: [{ id: "d1", par_id, statut }], [cle]: cle === "demandes" ? [{ id: "t1", type, par_id, statut }] : undefined }];
       const app = readFileSync("src/App.jsx", "utf8"); const sw = readFileSync("public/push-sw.js", "utf8");
-      return Ar.attendUneReponseRemise(bq("en_attente", "v1"), kossi) && !Ar.attendUneReponseRemise(bq("accordee", "v1"), kossi) && !Ar.attendUneReponseRemise(bq("en_attente", "v9"), kossi) && !Ar.attendUneReponseRemise([], kossi)
-        && Ar.INTERVALLE_ATTENTE_REMISE_MS === 4000
-        && /attendRemise[\s\S]{0,260}setInterval\([\s\S]{0,60}synchroniser\(\)[\s\S]{0,40}INTERVALLE_ATTENTE_REMISE_MS/.test(app)
+      const remise = [{ nom: "APESSITO", demandes_remise: [{ id: "d1", par_id: "v1", statut: "en_attente" }] }];
+      return Ar.attendUneReponseRemise(remise, kossi) && !Ar.attendUneReponseRemise([{ nom: "A", demandes_remise: [{ par_id: "v1", statut: "accordee" }] }], kossi) && !Ar.attendUneReponseRemise(remise, { id: "v9" })
+        && AtR.attendUneReponse({ boutiques: remise, commandes: [] }, kossi)
+        && AtR.attendUneReponse({ boutiques: [{ nom: "B", demandes: [{ type: "transfert_stock", par_id: "v1", statut: "en_attente" }] }], commandes: [] }, kossi)
+        && AtR.attendUneReponse({ boutiques: [{ nom: "B", demandes: [{ type: "transfert", par_id: "v1", statut: "en_attente" }] }], commandes: [] }, kossi)
+        && AtR.attendUneReponse({ boutiques: [], commandes: [{ statut: "en_attente", commercial: "KOSSI" }] }, kossi)
+        && !AtR.attendUneReponse({ boutiques: [{ nom: "B", demandes: [{ type: "transfert", par_id: "v1", statut: "valide" }] }], commandes: [{ statut: "validee", commercial: "KOSSI" }, { statut: "en_attente", commercial: "AUTRE" }] }, kossi)
+        && !AtR.attendUneReponse({ boutiques: [], commandes: [] }, kossi) && !AtR.attendUneReponse(null, kossi) && AtR.INTERVALLE_ATTENTE_MS === 4000
+        && /attendReponse[\s\S]{0,260}setInterval\([\s\S]{0,60}synchroniser\(\)[\s\S]{0,40}INTERVALLE_ATTENTE_MS/.test(app)
         && /notification-recue"\) synchroniser\(\)/.test(app) && /type: "notification-recue"/.test(sw);
     })());
   test("★ besoinAutorisation : au-delà de la limite (générale OU d'un article) pour qui n'est pas administrateur ; jamais pour l'administrateur ; jamais à la limite",
