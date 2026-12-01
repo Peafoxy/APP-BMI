@@ -177,3 +177,10 @@ export const LIBELLE_STATUT_REMISE = {
   [STATUT_REFUSEE_REMISE]: "✖ Refusée",
   [STATUT_UTILISEE]: "🧾 Utilisée",
 };
+
+// ⚡ 01/12/2026 : tant que CETTE personne attend la réponse de l'administrateur,
+// l'application relit toutes les 4 s au lieu de 60 s (le client attend au
+// comptoir). Rien d'autre n'accélère la lecture.
+export const attendUneReponseRemise = (boutiques, profile) => !!profile?.id
+  && (boutiques || []).some((b) => demandesRemiseDe(b).some((d) => d.par_id === profile.id && d.statut === STATUT_ATTENTE_REMISE));
+export const INTERVALLE_ATTENTE_REMISE_MS = 4000;

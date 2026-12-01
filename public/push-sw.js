@@ -25,7 +25,13 @@ self.addEventListener("push", (evenement) => {
     renotify: !!d.tag,
     data: { ecran: d.ecran || "", cible: d.cible || null, pour: d.pour || "" },
   };
-  evenement.waitUntil(self.registration.showNotification(titre, options));
+  // ⚡ 01/12/2026 : l'application ouverte relit tout de suite (au lieu d'attendre
+  // sa lecture de 60 s) — une demande de remise à autoriser ne fait pas attendre
+  // le client au comptoir.
+  const prevenirLesPages = clients.matchAll({ type: "window", includeUncontrolled: true })
+    .then((fenetres) => fenetres.forEach((f) => f.postMessage({ type: "notification-recue" })))
+    .catch(() => {});
+  evenement.waitUntil(Promise.all([self.registration.showNotification(titre, options), prevenirLesPages]));
 });
 
 self.addEventListener("notificationclick", (evenement) => {

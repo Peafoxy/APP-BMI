@@ -88,6 +88,7 @@ import { TABLES, initialiserDonnees, amorcerSiVide, chargerTout, sauvegarderDiff
   memoriserDossier, lireDossier, oublierDossier, marquerSauvegardeAuto, heuresDepuisSauvegardeAuto, viderLocal, compterEnAttente, majComptesSecours, lireComptesSecours } from "./db";
 import { rebaser } from "./lib/rebase";
 import { faitRepartirDeZero } from "./lib/versionDistante";
+import { attendUneReponseRemise, INTERVALLE_ATTENTE_REMISE_MS } from "./lib/autorisationRemise";
 import { demarrerSync, arreterSync, synchroniser, synchroniserOuverture, reinitialiserDistant, reconcilierMiroir, abandonnerGesteRefuse } from "./sync";
 import { planAbandon, resumeAbandon } from "./lib/abandonLot";
 import { idb } from "./db";
@@ -253,10 +254,22 @@ export default function App() {
   }, [profile, !!db, cibleEnAttente, ouvrirDepuisNotification]);
   useEffect(() => {
     if (!profile || !("serviceWorker" in navigator)) return undefined;
-    const ecouteur = (e) => { if (e.data && e.data.type === "ouvrir-ecran") ouvrirDepuisNotification({ ecran: e.data.ecran, cible: e.data.cible, pour: e.data.pour }); };
+    const ecouteur = (e) => {
+      if (e.data && e.data.type === "ouvrir-ecran") ouvrirDepuisNotification({ ecran: e.data.ecran, cible: e.data.cible, pour: e.data.pour });
+      // ⚡ Une notification vient d'arriver : on relit tout de suite (voir public/push-sw.js).
+      if (e.data && e.data.type === "notification-recue") synchroniser();
+    };
     navigator.serviceWorker.addEventListener("message", ecouteur);
     return () => navigator.serviceWorker.removeEventListener("message", ecouteur);
   }, [profile, ouvrirDepuisNotification]);
+  // ⚡ 01/12/2026 (« le client attend au comptoir ») : tant que MA demande de remise
+  // attend la réponse de l'administrateur, on relit toutes les 4 s au lieu de 60 s.
+  const attendRemise = !!db && attendUneReponseRemise(db.boutiques, profile);
+  useEffect(() => {
+    if (!attendRemise) return undefined;
+    const m = setInterval(() => { synchroniser(); }, INTERVALLE_ATTENTE_REMISE_MS);
+    return () => clearInterval(m);
+  }, [attendRemise]);
   // La LIGNE visée : l'écran est ouvert, la page vient à elle et la marque
   // un instant (`allerALaLigne`, la règle « ce qu'on ouvre se voit »).
   useEffect(() => {
