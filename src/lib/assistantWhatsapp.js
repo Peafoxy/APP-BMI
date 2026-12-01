@@ -466,7 +466,7 @@ const requeteTension = (q) => String(q || "").replace(/(\d+(?:[.,]\d+)?)\s+v\b/g
 // Les cases cochées de la fiche se cherchent aussi (« convertisseur triphasé »,
 // « pompe hybride ») — toutes celles du registre, sans les nommer ici.
 const motsDesCases = (a) => CHAMPS_CLIENT.filter((c) => c.sorte === "case" && a?.[c.cle] === true).map((c) => c.mot).join(" ");
-export const MAX_ARTICLES_CITES = 6;
+export const MAX_ARTICLES_CITES = 15; // 01/12/2026 : 6 cachait les Compact 250A derrière les 125A et 200A (« compact » seul)
 export function chercherArticles(articles, requete) {
   const q = requeteTension(String(requete || "").trim());
   if (q.length < 2) return [];
