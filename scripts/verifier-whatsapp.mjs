@@ -1778,6 +1778,11 @@ titre("⑳ 🤖 L'ASSISTANT DU NUMÉRO WHATSAPP BMI (24/09/2026, « Lance »)");
     A.chercherArticles(Array.from({ length: 20 }, (_, i) => ({ nom: `Câble ${i}`, categorie: "", boutique: "D", prix: 1, disponible: i % 2 === 0 })), "cable").length === 15
     && A.chercherArticles(Array.from({ length: 20 }, (_, i) => ({ nom: `Câble ${i}`, categorie: "", boutique: "D", prix: 1, disponible: i % 2 === 0 })), "cable")[0].disponible === true
     && (() => { const st = ["125A", "200A", "250A"].flatMap((v) => ["1P", "2P"].flatMap((p) => ["DEMAKPOE", "APESSITO"].map((b) => ({ nom: `Compact ${v} ${p}`, categorie: "Disjoncteur", boutique: b, prix: 1, disponible: true })))); return A.chercherArticles(st, "compact").length === 12 && A.chercherArticles(st, "compact").some((x) => x.nom.includes("250A")); })());
+
+  // ── LES MOTS DU CLIENT (capture Timo, 24/09/2026 : « Je veux un devis » →
+  // « Je ne trouve pas… » — « la règle est trop rigide… il devrait se référer
+  // à sa liste de sélection »)
+  const libre = (etape, texte) => A.reponseAssistant({ etape, texte, articles, client: null });
   test("★★ « Je veux un devis » à l'étape produit N'EST PAS un nom d'article : c'est la demande de devis",
     libre(A.ETAPE_PRODUIT, "Je veux un devis").etape === A.ETAPE_DEVIS_BESOIN);
   test("★★ un mot du menu est un choix, à l'accueil comme au menu : conseiller, panne (SAV), devis, solaire",
