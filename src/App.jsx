@@ -317,6 +317,9 @@ export default function App() {
   // Vrai pendant le rechargement complet qui suit une connexion : l'écran
   // part de zéro et un bandeau explique que les données arrivent du serveur.
   const [syncInitiale, setSyncInitiale] = useState(false);
+  // ⏱ 01/12/2026 (Timo, « mesure d'abord ») : combien de temps prend chaque étape de la
+  // connexion. Montré 20 s à l'administrateur principal seulement, rien d'enregistré.
+  const [mesureConnexion, setMesureConnexion] = useState(null);
   // Apparence de l'écran de connexion rapportée par le serveur, pour un
   // appareil qui n'a pas encore les fiches boutiques (voir api/apparence.js).
   const [apparence, setApparence] = useState(null);
@@ -1223,17 +1226,24 @@ export default function App() {
       // et rien n'est supprimé. S'il reste des opérations à envoyer, elles
       // partent d'abord ; le miroir attendra qu'elles soient toutes parties.
       setSyncInitiale(true);
+      const t0 = performance.now(); let tRep = 0; let tSync = 0; let tMiroir = 0; let tCharge = 0; let repartDeZero = false;
+      const ms = (t) => Math.round(performance.now() - t);
       // ⚡ 08/11/2026 (Timo, « a+b+c lance ») : on ne repart de zéro que si le
       // compte (ou ce qui décide de ce que le serveur lui montre) a changé
       // depuis la dernière connexion réussie sur CET appareil — sinon,
       // seulement ce qui a changé. lib/versionDistante.js.
       try {
         if ((await compterEnAttente()) === 0 && faitRepartirDeZero(await compteSynchroNote(), u)) {
+          repartDeZero = true;
           await oublierCompteSynchro();
           await forcerResynchronisation();
         }
       } catch {}
+      tRep = ms(t0);
+      const t1 = performance.now();
       try { await synchroniserOuverture(); } catch {}
+      tSync = ms(t1);
+      const t2 = performance.now();
       // ⚠ 07/10/2026 : le miroir n'efface RIEN si la session n'est pas celle
       // de la personne qui vient d'entrer — avec les droits d'un autre, il
       // effaçait tout ce que cet autre ne voit pas.
@@ -1241,7 +1251,13 @@ export default function App() {
       try { if (await sessionDuCompteConnecte()) miroir = await reconcilierMiroir(); } catch {}
       // La note n'est posée qu'après un miroir RÉUSSI (file vide, tout lu).
       try { if (miroir && miroir.fait) await noterCompteSynchro(u); } catch {}
+      tMiroir = ms(t2);
+      const t3 = performance.now();
       setDb(await chargerEtReparer());
+      tCharge = ms(t3);
+      try { console.info("[mesure connexion]", { repartDeZero, preparation: tRep, envoiEtLecture: tSync, miroir: tMiroir, rechargement: tCharge, total: ms(t0) }); } catch {}
+      setMesureConnexion({ repartDeZero, preparation: tRep, envoiEtLecture: tSync, miroir: tMiroir, rechargement: tCharge, total: ms(t0) });
+      setTimeout(() => setMesureConnexion(null), 20000);
       majComptesSecours().then(() => lireComptesSecours().then(setSecours)).catch(() => {});
       setSyncInitiale(false);
     })();
@@ -1956,6 +1972,11 @@ export default function App() {
       {syncInitiale && (
         <div className="fixed top-0 inset-x-0 z-[9999] bg-sky-800 text-white text-center text-sm font-semibold py-2 shadow-lg">
           ⏳ Synchronisation avec le serveur — les données arrivent…
+        </div>
+      )}
+      {mesureConnexion && !syncInitiale && estAdminPrincipal(db, profile) && (
+        <div data-mesure-connexion className="fixed bottom-2 inset-x-2 z-[9997] bg-slate-900 text-white text-xs rounded-lg px-3 py-2 shadow-lg" onClick={() => setMesureConnexion(null)}>
+          ⏱ Connexion : {(mesureConnexion.total / 1000).toFixed(1)} s en tout — préparation {(mesureConnexion.preparation / 1000).toFixed(1)} s{mesureConnexion.repartDeZero ? " (relecture complète)" : ""} · envoi et lecture {(mesureConnexion.envoiEtLecture / 1000).toFixed(1)} s · miroir {(mesureConnexion.miroir / 1000).toFixed(1)} s · rechargement {(mesureConnexion.rechargement / 1000).toFixed(1)} s
         </div>
       )}
       {sessionAretablir && (

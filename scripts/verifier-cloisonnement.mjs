@@ -7595,6 +7595,8 @@ titre("🏷 La remise ponctuelle autorisée À DISTANCE par un administrateur (T
   const caleb = { id: "a2", nom: "CALEB", role: "admin" };
   const panier = [{ produit_id: "p1", article: "BATTERIE", qte: 2, pu: 12000 }];
   const offre = { panier, remisePct: 10, tel: "+228 90 11 22 33" };
+  test("★ (01/12/2026) la connexion se MESURE : chaque étape (préparation, envoi et lecture, miroir, rechargement) est chronométrée et montrée 20 s à l'administrateur principal seul, rien d'enregistré",
+    (() => { const a = readFileSync("src/App.jsx", "utf8"); return /tRep = ms\(t0\)/.test(a) && /tSync = ms\(t1\)/.test(a) && /tMiroir = ms\(t2\)/.test(a) && /tCharge = ms\(t3\)/.test(a) && /data-mesure-connexion[\s\S]{0,40}/.test(a) && /mesureConnexion && !syncInitiale && estAdminPrincipal\(db, profile\)/.test(a); })());
   const AtR = await charger("src/lib/attenteReponse.js", "attente-reponse");
   test("★★ (01/12/2026) le client attend au comptoir : tant que MA demande de remise, de transfert ou MA commande attend une réponse, l'application relit toutes les 4 s (et pas 60 s) ; une notification reçue fait relire tout de suite ; décidée, ou celle d'un autre, aucune accélération",
     (() => {
@@ -16949,8 +16951,9 @@ titre("🏗 La caisse CHANTIER (08/10/2026, « lance l'étape 1, clôture facult
     test("★★ ⚡ un SQL qui élargit la lecture se rattrape : le numéro des règles de lecture est DANS la signature",
       VD.signatureCompteSynchro(u).startsWith(`[${VD.REGLES_LECTURE_SERVEUR},`) && Number.isInteger(VD.REGLES_LECTURE_SERVEUR));
     const corpsCnx = app.slice(app.indexOf("setSyncInitiale(true);"), app.indexOf("setSyncInitiale(false);"));
+    // RETOURNÉ le 01/12/2026 : `repartDeZero = true;` (la mesure de la connexion) peut précéder l'oubli de la note.
     test("★★ ⚡ la connexion repart de zéro SEULEMENT si la signature diffère, efface la note AVANT, et ne la pose qu'après un miroir RÉUSSI",
-      /faitRepartirDeZero\(await compteSynchroNote\(\), u\)\) \{\s*await oublierCompteSynchro\(\);\s*await forcerResynchronisation\(\);/.test(corpsCnx)
+      /faitRepartirDeZero\(await compteSynchroNote\(\), u\)\) \{\s*(?:repartDeZero = true;\s*)?await oublierCompteSynchro\(\);\s*await forcerResynchronisation\(\);/.test(corpsCnx)
       && /if \(miroir && miroir\.fait\) await noterCompteSynchro\(u\)/.test(corpsCnx)
       && corpsCnx.indexOf("reconcilierMiroir()") < corpsCnx.indexOf("noterCompteSynchro(u)"));
     const sy = readFileSync("src/sync.js", "utf8");
