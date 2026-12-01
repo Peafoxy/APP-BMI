@@ -136,11 +136,13 @@ export function grouperProduitsParBoutique(produits, maBoutique = "") {
   });
   return [...groupes.entries()]
     .sort(([a], [b]) => (a === maBoutique) !== (b === maBoutique) ? (a === maBoutique ? -1 : 1) : comparerFr(a, b))
-    .map(([boutique, items]) => ({ boutique, items: [...items].sort((x, y) => comparerFr(x.nom, y.nom)).slice(0, PRODUITS_PAR_BOUTIQUE) }));
+    .map(([boutique, items]) => { const tous = [...items].sort((x, y) => comparerFr(x.nom, y.nom)); return { boutique, items: tous.slice(0, PRODUITS_PAR_BOUTIQUE), tous, total: tous.length }; });
 }
 
 // Les résultats eux-mêmes : écrits UNE fois, lus par la fenêtre de la loupe ET par la barre de l'en-tête.
 function ResultatsRecherche({ db, texte, resultats, onNaviguer }) {
+  // 01/12/2026 : un clic sur le bouton d'une boutique montre TOUS ses articles ; un second revient à la vue d'ensemble.
+  const [boutiqueChoisie, setBoutiqueChoisie] = useState("");
   const Categorie = ({ titre, tab, items, rendu }) => items.length === 0 ? null : (
     <div className="mb-3">
       <div className="text-xs font-bold text-slate-500 uppercase px-1 mb-1">{titre}</div>
@@ -183,11 +185,19 @@ function ResultatsRecherche({ db, texte, resultats, onNaviguer }) {
           {resultats.produits.length > 0 && (
             <div className="mb-3" data-produits-par-boutique>
               <div className="text-xs font-bold text-slate-500 uppercase px-1 mb-1">📦 Produits</div>
-              {resultats.produitsParBoutique.map((g) => (
+              <div className="flex flex-wrap gap-2 mb-2" data-rangee-boutons data-boutiques-recherche>
+                {resultats.produitsParBoutique.map((g) => (
+                  <button key={g.boutique} type="button" data-choix-boutique={g.boutique} onClick={() => setBoutiqueChoisie(boutiqueChoisie === g.boutique ? "" : g.boutique)}
+                    className={`rounded-full ${boutiqueChoisie === g.boutique ? "ring-2 ring-slate-700" : ""}`}>
+                    <Badge boutique={g.boutique} /> <span className="text-xs font-bold text-slate-600">({g.total})</span>
+                  </button>
+                ))}
+              </div>
+              {resultats.produitsParBoutique.filter((g) => !boutiqueChoisie || g.boutique === boutiqueChoisie).map((g) => (
                 <div key={g.boutique} className="mb-2" data-groupe-boutique={g.boutique}>
                   <div className="px-1 mb-1"><Badge boutique={g.boutique} /></div>
                   <div className="space-y-1">
-                    {g.items.map((p, i) => (
+                    {(boutiqueChoisie ? g.tous : g.items).map((p, i) => (
                       <button key={p.id || i} onClick={() => onNaviguer("stocks")} className="w-full text-left px-3 py-2 rounded-lg hover:bg-sky-50 border border-slate-100 flex items-center justify-between gap-2">
                         {/* Le prix et le stock accompagnent l'article (Timo, 08/09/2026 :
                             « le prix n'est pas accompagné »). */}
@@ -195,6 +205,9 @@ function ResultatsRecherche({ db, texte, resultats, onNaviguer }) {
                         <span className="text-xs font-bold text-sky-800 whitespace-nowrap">{fmt(p.prix_vente)}</span>
                       </button>
                     ))}
+                    {!boutiqueChoisie && g.total > g.items.length && (
+                      <button type="button" data-autres-articles onClick={() => setBoutiqueChoisie(g.boutique)} className="w-full text-center px-3 py-2 rounded-lg border border-dashed border-sky-400 text-xs text-sky-700">+ {g.total - g.items.length} autres… (toucher pour tout voir)</button>
+                    )}
                   </div>
                 </div>
               ))}

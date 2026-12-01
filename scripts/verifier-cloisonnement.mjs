@@ -16678,6 +16678,9 @@ titre("🔍 LA RECHERCHE GÉNÉRALE RANGE LES ARTICLES PAR BOUTIQUE (16/10/2026,
     (gDem.find((g) => g.boutique === "BMI APESSITO")?.items || []).map((p) => p.nom).join("|") === "Onduleur 650VA|Onduleur 1200VA|Onduleur 2000VA|Onduleur 3000VA");
   test("★★ 6 articles au plus PAR boutique (plus 6 au total : aucune boutique ne disparaît)",
     RRg?.PRODUITS_PAR_BOUTIQUE === 6 && gDem.find((g) => g.boutique === "BMI AGOE")?.items.length === 6 && gDem.length === 3);
+  test("★★ (01/12/2026) chaque boutique porte AUSSI la liste complète (`tous`, `total`) : un clic sur son bouton montre tout, sans limite de 6 ; l'écran a un bouton par boutique avec son nombre, et pas de bouton « Toutes »",
+    gDem.find((g) => g.boutique === "BMI AGOE")?.total > 6 && gDem.find((g) => g.boutique === "BMI AGOE")?.tous.length === gDem.find((g) => g.boutique === "BMI AGOE")?.total
+    && /data-boutiques-recherche/.test(readFileSync("src/components/RechercheGlobale.jsx", "utf8")) && /data-choix-boutique/.test(readFileSync("src/components/RechercheGlobale.jsx", "utf8")) && !/Toutes \(/.test(readFileSync("src/components/RechercheGlobale.jsx", "utf8")));
   const db = { users: [], ventes: [], proformas: [], prospects: [], boutiques: [{ nom: "BMI DEMAKPOE", type: "vente" }, { nom: "BMI APESSITO", type: "vente" }, { nom: "BMI AGOE", type: "vente" }], produits, ajustements: [], entrees: [] };
   const rendre = (profile) => { const e0 = console.error; console.error = () => {}; try { return String(RRg?.rendreRecherche(db, profile, "onduleur") || ""); } catch (e) { return "ERREUR " + (e?.message || e); } finally { console.error = e0; } };
   const hG = rendre({ id: "g1", nom: "ANGELE", role: "gerant", boutique: "BMI DEMAKPOE" });
