@@ -269,7 +269,7 @@ export const OUTILS_IA = [
     description: "Cherche des articles dans le stock des boutiques BMI TOGO par leur nom (marque, puissance, catégorie) ou leur métier (solaire, forage, garage…). Rend pour chacun : nom, catégorie, métier, boutique, prix en francs CFA, disponible (true) ou sur commande (false), et ce que la fiche porte quand c'est renseigné : tension, puissance (kW), pour une pompe la profondeur maximale (m), le débit maximal en surface (m³/h) et si elle est hybride, les garanties, le lien de la fiche technique, et une description écrite par BMI TOGO (ce que l'article est, à quoi il sert). Cherche aussi dans cette description : « moteur rideau » trouve un moteur central décrit ainsi. Ne rend jamais la quantité en stock.",
     input_schema: {
       type: "object",
-      properties: { recherche: { type: "string", description: "Les mots utiles, par exemple « panneau 400 » ou « batterie lithium »" } },
+      properties: { recherche: { type: "string", description: "Les mots utiles, par exemple « panneau 400 » ou « batterie lithium ». Si le nom exact n'apparaît pas, réessayer avec le seul nom et le calibre (« compact 250A ») avant de dire qu'il n'existe pas" } },
       required: ["recherche"],
     },
   },

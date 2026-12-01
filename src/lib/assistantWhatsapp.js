@@ -470,12 +470,27 @@ export const MAX_ARTICLES_CITES = 6;
 export function chercherArticles(articles, requete) {
   const q = requeteTension(String(requete || "").trim());
   if (q.length < 2) return [];
-  return (articles || [])
-    // On cherche aussi dans le MÉTIER (« pompe forage » trouve les pompes
-    // rangées dans Forage, 01/10/2026) et dans ce que la fiche dit.
-    .filter((a) => correspond(`${a.nom} ${a.categorie} ${a.metier || ""} ${motsDeTension(a)} ${a.description || ""} ${motsDesCases(a)}`, q))
-    .sort((a, b) => (a.disponible === b.disponible ? a.nom.localeCompare(b.nom, "fr") : a.disponible ? -1 : 1))
-    .slice(0, MAX_ARTICLES_CITES);
+  const texteDe = (a) => `${a.nom} ${a.categorie} ${a.metier || ""} ${motsDeTension(a)} ${a.description || ""} ${motsDesCases(a)}`;
+  const classer = (liste) => liste.sort((a, b) => (a.disponible === b.disponible ? a.nom.localeCompare(b.nom, "fr") : a.disponible ? -1 : 1));
+  // On cherche aussi dans le MÉTIER (« pompe forage » trouve les pompes
+  // rangées dans Forage, 01/10/2026) et dans ce que la fiche dit.
+  const stricts = (articles || []).filter((a) => correspond(texteDe(a), q));
+  if (stricts.length) return classer(stricts).slice(0, MAX_ARTICLES_CITES);
+  // Repli (01/12/2026, « disjoncteur DC compact 250A » ne trouvait pas
+  // « Compact 250A ») : un mot en trop ne doit pas tout faire échouer.
+  // Les mots qui portent un chiffre doivent TOUS correspondre, et au moins
+  // deux mots au total.
+  const mots = motsDe(q);
+  if (mots.length < 2) return [];
+  const chiffres = mots.filter((m) => /\d/.test(m));
+  const notes = (articles || []).map((a) => {
+    const t = texteDe(a);
+    if (chiffres.some((m) => !correspond(t, m))) return null;
+    return { a, n: mots.filter((m) => correspond(t, m)).length };
+  }).filter((x) => x && x.n >= 2);
+  if (!notes.length) return [];
+  const meilleur = Math.max(...notes.map((x) => x.n));
+  return classer(notes.filter((x) => x.n === meilleur).map((x) => x.a)).slice(0, MAX_ARTICLES_CITES);
 }
 
 // La fiche en une ligne, pour le menu à chiffres (l'IA la reçoit en clair).

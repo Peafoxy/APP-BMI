@@ -1766,6 +1766,14 @@ titre("⑳ 🤖 L'ASSISTANT DU NUMÉRO WHATSAPP BMI (24/09/2026, « Lance »)");
     A.reponseAssistant({ etape: A.ETAPE_PRODUIT, texte: "batterie", articles }).texte.includes("Batterie lithium 5 kWh (48 V) — 900 000 F — sur commande"));
   test("★ un article introuvable : il le DIT et propose un conseiller, il n'invente rien",
     A.reponseAssistant({ etape: A.ETAPE_PRODUIT, texte: "tondeuse", articles }).texte.startsWith("Je ne trouve pas « tondeuse »") && A.reponseAssistant({ etape: A.ETAPE_PRODUIT, texte: "tondeuse", articles }).texte.includes("« conseiller » (ou 8)"));
+  test("★ (01/12/2026) « disjoncteur DC compact 250A » trouve les Compact 250A, jamais les 125A / 200A ; un chiffre qui ne correspond pas ne trouve rien",
+    (() => {
+      const st = ["125A 1P", "125A 2P", "200A 1P", "200A 2P", "250A 1P", "250A 2P"].flatMap((v) => ["DEMAKPOE", "APESSITO"].map((b) => ({ nom: `Compact ${v}`, categorie: "Disjoncteur", boutique: b, prix: 15000, disponible: true })));
+      const r = A.chercherArticles(st, "disjoncteur DC compact 250A").map((a) => a.nom);
+      return r.length === 4 && r.every((n) => n.includes("250A"))
+        && A.chercherArticles(st, "disjoncteur DC compact 300A").length === 0
+        && A.chercherArticles(st, "compact 250A").length === 4;
+    })());
   test("★ au plus 6 articles cités, les disponibles d'abord",
     A.chercherArticles(Array.from({ length: 9 }, (_, i) => ({ nom: `Câble ${i}`, categorie: "", boutique: "D", prix: 1, disponible: i % 2 === 0 })), "cable").length === 6
     && A.chercherArticles(Array.from({ length: 9 }, (_, i) => ({ nom: `Câble ${i}`, categorie: "", boutique: "D", prix: 1, disponible: i % 2 === 0 })), "cable")[0].disponible === true);
