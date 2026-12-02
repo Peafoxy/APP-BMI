@@ -138,12 +138,14 @@ export function BlocAutresEquipements({ titre, autres, onAjouter, onAjouterCfVis
             <button onClick={() => onRetirer(a.id)} className="text-xs text-red-600 underline pb-2">Retirer</button>
           </div>
         ) : (
-          <div key={a.id} className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
+          <div key={a.id} className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-end">
             <Field label="Article">
               <ChampSuggestions placeholder={placeholder} valeur={a.nom} suggestions={propositions} onChange={(v) => onModifier(a.id, "nom", v)} />
             </Field>
             <Field label="Prix unitaire (F)"><input type="number" className={inputCls} value={a.prix} onChange={(e) => onModifier(a.id, "prix", e.target.value)} /></Field>
             <Field label="Quantité"><input type="number" min="1" className={inputCls} value={a.qte} onChange={(e) => onModifier(a.id, "qte", e.target.value)} /></Field>
+            {/* ➗ 02/12/2026 (Timo : « ajoute la colonne de sous-total ») : prix × quantité, la MÊME règle que le total du devis (totalAutres : quantité vide = 1). Affichage seul. */}
+            <Field label="Sous-total (F)"><div data-sous-total-autre className="px-3 py-2 rounded-lg bg-slate-100 text-sm font-bold tabular-nums text-slate-800 whitespace-nowrap">{fmt(Number(a.prix || 0) * Number(a.qte || 1))}</div></Field>
             <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 pb-2" title="Ne compte ni dans le chiffre d'affaires ni dans les commissions — pour un article que BMI facture sans qu'il vienne de son propre stock.">
               <input type="checkbox" checked={!!a.hors_boutique} onChange={(e) => onModifier(a.id, "hors_boutique", e.target.checked)} /> HB
             </label>

@@ -7597,7 +7597,11 @@ titre("🏷 La remise ponctuelle autorisée À DISTANCE par un administrateur (T
   const caleb = { id: "a2", nom: "CALEB", role: "admin" };
   const panier = [{ produit_id: "p1", article: "BATTERIE", qte: 2, pu: 12000 }];
   const offre = { panier, remisePct: 10, tel: "+228 90 11 22 33" };
-  const AtR = await charger("src/lib/attenteReponse.js", "attente-reponse");
+    test("★ (02/12/2026) « Autres équipements » (les trois volets) a sa colonne « Sous-total (F) » : prix × quantité, la MÊME règle que le total du devis (quantité vide = 1, totalAutres), affichage seul, six colonnes",
+    (() => { const src = readFileSync("src/screens/dimensionnement/Partages.jsx", "utf8"); const dc = readFileSync("src/screens/dimensionnement/devisCommun.js", "utf8");
+      return /<Field label="Sous-total \(F\)">[\s\S]{0,260}fmt\(Number\(a\.prix \|\| 0\) \* Number\(a\.qte \|\| 1\)\)/.test(src) && /grid-cols-2 sm:grid-cols-6 gap-2 items-end">\s*<Field label="Article">/.test(src)
+        && /Number\(a\.prix \|\| 0\) \* Number\(a\.qte \|\| 1\), 0\)/.test(dc); })());
+const AtR = await charger("src/lib/attenteReponse.js", "attente-reponse");
   test("★★ (01/12/2026) le client attend au comptoir : tant que MA demande de remise, de transfert ou MA commande attend une réponse, l'application relit toutes les 4 s (et pas 60 s) ; une notification reçue fait relire tout de suite ; décidée, ou celle d'un autre, aucune accélération",
     (() => {
       const bq = (statut, par_id, type = "transfert", cle = "demandes") => [{ nom: "APESSITO", demandes_remise: [{ id: "d1", par_id, statut }], [cle]: cle === "demandes" ? [{ id: "t1", type, par_id, statut }] : undefined }];
