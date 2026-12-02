@@ -3749,8 +3749,9 @@ titre("Le nom des documents : UNE règle — Type - Client - Numéro");
   // RETOURNÉ le 13/11/2026 : l'HISTORIQUE DES PAIEMENTS DE COMMISSION (« A c, B b, C oui ») — sept.
   // RETOURNÉ le 16/11/2026 : le DOCUMENT TECHNIQUE d'un devis solaire — huit.
   // RETOURNÉ le 17/11/2026 : l'HISTORIQUE DES INTERVENTIONS d'une installation — neuf.
-  test("les PDF téléchargés (devis, proforma, relevé, dossier personnel, inventaire, demande de prix, historique des commissions, document technique, historique des interventions) suivent la même règle",
-    (pdf.match(/doc\.save\(fichierPdf\(/g) || []).length === 9 && !/doc\.save\(`/.test(pdf));
+  test("les PDF téléchargés (devis, proforma, relevé, dossier personnel, inventaire, demande de prix, historique des commissions, document technique, historique des interventions, capital en stock) suivent la même règle",
+    // RETOURNÉ le 02/12/2026 : le capital en stock et le stock dormant sont le DIXIÈME PDF.
+    (pdf.match(/doc\.save\(fichierPdf\(/g) || []).length === 10 && !/doc\.save\(`/.test(pdf));
   test("le bouton du devis s'appelle « Devis PDF » (pour ne pas le confondre avec le contrat)",
     // RETOURNÉ le 15/10/2026 : un bouton rond, « 📄 Devis PDF » en libellé (au survol) ; RETOURNÉ le 18/11/2026 : « Tous les devis façon carnet », le geste s'écrit en mots (BoutonGeste).
     readFileSync("src/screens/TousLesDevis.jsx", "utf8").includes('<BoutonGeste data-devis-pdf icone="📄" nom="Devis PDF" onClick={() => telechargerPDF(d)} titre="📄 Devis PDF" />'));
@@ -5660,9 +5661,10 @@ titre("Doublons A8 et A9 : prospect devenu client, entête / total / pied des PD
     // RETOURNÉ le 26/09/2026 : le devis et la proforma passent la fiche de
     // leur boutique à l'en-tête (`d.bq` / `p.bq`) — toujours LA même brique.
     // RETOURNÉ le 17/11/2026 : l'HISTORIQUE DES INTERVENTIONS est le HUITIÈME (mêmes briques).
-    (pdf.match(/enteteSociete\(doc, logo, largeur(, (d|p)\.bq)?\);/g) || []).length === 8
+    // RETOURNÉ le 02/12/2026 : le capital en stock est le NEUVIÈME (mêmes briques).
+    (pdf.match(/enteteSociete\(doc, logo, largeur(, (d|p)\.bq)?\);/g) || []).length === 9
     && /enteteSociete\(doc, logo, largeur, p\.bq\);/.test(pdf) && /enteteSociete\(doc, logo, largeur, d\.bq\);/.test(pdf)
-    && (pdf.match(/= bandeauTitre\(doc, largeur, /g) || []).length === 8
+    && (pdf.match(/= bandeauTitre\(doc, largeur, /g) || []).length === 9
     // Retourné deux fois le 11/09/2026 : le devis a d'abord eu un second
     // rendu, puis UNE seule charpente pour les trois volets — on revient donc
     // à deux passages par brique (le devis, le proforma), sans recopie.
@@ -12075,7 +12077,8 @@ titre("🧰 Le matériel de travail : un outil est toujours sous le nom de quelq
     const usages = execSync("grep -rn 'className={champRecherche}' src/screens src/components | wc -l").toString().trim();
     const fenetres = execSync("grep -rn 'className={champRechercheFenetre}' src/screens src/components | wc -l").toString().trim();
     test("★ les 14 lignes de recherche de l'application y passent TOUTES — plus une seule largeur écrite à la main (w-48, w-52, w-56, w-64, max-w-[220px]…)",
-      Number(usages) === 13 && Number(fenetres) === 1
+      // RETOURNÉ le 02/12/2026 : 📈 Rentabilité cherche dans le capital en stock — quatorze.
+      Number(usages) === 14 && Number(fenetres) === 1
       && lignes.length >= 8
       && lignes.every((x) => /className=\{champRecherche(Fenetre)?\}/.test(x.l))
       && !lignes.some((x) => /\bw-\d|max-w-\[|max-w-xs|w-full/.test(x.l.replace(/champRecherche(Fenetre)?/g, "")))
@@ -15473,6 +15476,34 @@ titre("📊 Tableau de bord, 📈 Rentabilité, 🕘 Historique : l'espace regar
       /Onduleur<\/span><span[^>]*>50\s000\sF/.test(dashX) && !/Panneau 400W<\/span><span[^>]*>/.test(dashX.slice(dashX.indexOf("Top 5")))
       && /lignesAuChiffre\(v\)\.forEach\(\(l\) => \{ if \(l\.hors_boutique \|\| l\.rendu\) return; cumul\[l\.article\] = \(cumul\[l\.article\] \|\| 0\) \+ l\.ca; \}\)/.test(readFileSync("src/screens/Dashboard.jsx", "utf8"))
       && /Onduleur/.test(rentaX) && !/ERREUR/.test(rentaX), rentaX.slice(0, 200));
+    // 💰 02/12/2026 : le capital en stock par domaine et ce qui DORT (lib/capitalStock.js).
+    {
+      const CS = await import(pathToFileURL((await (async () => { const sortieCs = join("node_modules", ".cache", `bmi-capital-${process.pid}.mjs`); await build({ entryPoints: ["src/lib/capitalStock.js"], bundle: true, format: "esm", platform: "node", outfile: sortieCs, logLevel: "silent" }); return sortieCs; })())).href);
+      const doms = [{ id: "solaire", nom: "Solaire", icone: "☀️" }, { id: "forage", nom: "Forage", icone: "💧" }];
+      const arts = [
+        { id: "b1", nom: "Batterie", boutique: "DEMAKPOE", domaine: "solaire", categorie: "Batteries", prix_achat: 600000 },
+        { id: "p1", nom: "Panneau", boutique: "DEMAKPOE", domaine: "solaire", categorie: "Panneaux", prix_achat: 30000 },
+        { id: "p2", nom: "Panneau", boutique: "APESSITO", domaine: "solaire", categorie: "Panneaux", prix_achat: 30000 },
+        { id: "f1", nom: "Pompe", boutique: "DEMAKPOE", domaine: "forage", categorie: "Pompe", prix_achat: 100000 },
+        { id: "x1", nom: "Câble", boutique: "DEMAKPOE", domaine: "", categorie: "Câbles", prix_achat: 5000 },
+        { id: "v0", nom: "Vide", boutique: "DEMAKPOE", domaine: "solaire", categorie: "", prix_achat: 999 },
+      ];
+      const stocks = { b1: 3, p1: 12, p2: 10, f1: 2, x1: 4, v0: 0 };
+      const cp = CS.capitalParDomaine({ produits: arts, stockDe: (p) => stocks[p.id], vendus: new Set(["p1"]), derniereVente: new Map([["p1", "2026-11-30"]]), domaines: doms });
+      const sol = cp.domaines.find((l) => l.cle === "solaire");
+      test("★★ (02/12/2026) capital par domaine : valeur = stock × prix d'achat ; dormant = en stock ET non vendu sur la période, BOUTIQUE PAR BOUTIQUE (le panneau vendu à DEMAKPOE ne réveille pas celui d'APESSITO) ; un article à 0 en stock ne compte pas ; « Sans domaine » garde le reste ; le total est la somme",
+        sol.capital === 3 * 600000 + 12 * 30000 + 10 * 30000 && sol.dormant === 3 * 600000 + 10 * 30000 && sol.part === Math.round((2100000 / 2460000) * 1000) / 10
+        && cp.domaines.at(-1).cle === CS.SANS_DOMAINE && cp.domaines.at(-1).capital === 20000 && cp.total.capital === sol.capital + 200000 + 20000
+        && cp.enStock.length === 5 && !cp.enStock.some((a) => a.id === "v0") && cp.dormants.every((a) => a.id !== "p1") && cp.dormants.length === 4
+        && cp.enStock[0].id === "b1" && CS.lignesCsvDomaines(cp).at(-1)[0] === "TOTAL" && CS.lignesCsvArticles(cp.dormants, true)[0].length === CS.ENTETES_ARTICLES_DORMANTS.length
+        && CS.lignesCsvArticles([cp.enStock[1]], true)[0].at(-1) === "30/11/2026" && CS.lignesCsvArticles(cp.dormants, true).some((r) => r.at(-1) === "jamais vendu"));
+      let rentaCap = "";
+      try { R.setRegardeFormation(false); rentaCap = lisible(R.rendreRentabilite({ ...db, produits: [{ id: "q1", nom: "Batterie", boutique: "DEMAKPOE", domaine: "solaire", prix_achat: 600000, prix_vente: 800000, initial: 3, seuil: 1 }], ventes: [], depenses: [] }, timo)).replace(/[\u202f\u00a0]/g, " "); } catch (e) { rentaCap = "ERREUR " + e.message; }
+      const srcR = readFileSync("src/screens/Rentabilite.jsx", "utf8");
+      test("★★ 📈 Rentabilité RENDU : le capital par domaine, la valeur dormante, les deux listes (stock, dormants), chacune avec son export Excel ET PDF ; plus de limite de 25 lignes ; le même total dans la carte « Capital dormant »",
+        !/ERREUR/.test(rentaCap) && /Capital en stock par domaine/.test(rentaCap) && /Solaire/.test(rentaCap) && /1 800 000 F/.test(rentaCap) && /Tous les articles en stock/.test(rentaCap) && /Articles dormants/.test(rentaCap)
+        && /data-export-capital-csv/.test(srcR) && /data-export-capital-pdf/.test(srcR) && !/slice\(0, 25\)/.test(srcR) && /capitalDormant = cap\.total\.dormant/.test(srcR), rentaCap.slice(0, 200));
+    }
     test("★ l'argent rendu sur un échange ne se supprime pas seul de 📤 Dépenses (l'échange ne se défait pas)",
       /échange ECH-1 : il ne se supprime pas seul/.test(C.refusSuppressionDepense({}, { echange_ref: "ECH-1" }) || "") && C.refusSuppressionDepense({}, { categorie: "Transport" }) === null
       // Timo (14/10/2026, « même chose pour le remboursement client ») : l'argent rendu sur une reprise non plus.

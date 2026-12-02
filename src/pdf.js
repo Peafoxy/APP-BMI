@@ -1439,3 +1439,46 @@ export function genererDemandePrix(d, { fournisseur = "", bq = null, logo, forma
   doc.save(fichierPdf(d.langue === "fr" ? "Demande de prix" : "RFQ", { client: fournisseur, numero: d.numero }));
   return null;
 }
+
+// ============ 💰 LE CAPITAL EN STOCK, ET CE QUI DORT (02/12/2026) ============
+// Timo : « tous les articles en stock et dormants, avec possibilité d'exporter
+// chacun » → « oui, aussi en PDF ». Le PDF reprend l'écran TEL QUEL : les lignes
+// viennent de `lib/capitalStock.js` — AUCUN calcul de valeur ici. Une liste,
+// A4 paysage ; la colonne « Dernière vente » seulement pour les dormants.
+// `d` : { lignes, total (valeur), titre, avecDerniereVente }.
+export function genererCapitalStock(d, { periode = "", boutique = "", domaine = "", logo, formation = false, edite = "" } = {}, retournerDoc = false) {
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4", compress: true });
+  const largeur = doc.internal.pageSize.getWidth();
+  const hauteur = doc.internal.pageSize.getHeight();
+  const dFRl = (iso) => (iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "");
+  enteteSociete(doc, logo, largeur);
+  const yApres = bandeauTitre(doc, largeur, texteSurPdf(d.titre || "CAPITAL EN STOCK"), formation);
+  doc.setFontSize(9);
+  doc.setTextColor(60, 60, 60);
+  const filtres = [boutique ? `Boutique : ${boutique}` : "Toutes les boutiques", domaine ? `Domaine : ${domaine}` : "Tous les domaines", periode ? `Sans vente sur : ${periode}` : ""].filter(Boolean).join("  -  ");
+  doc.text(texteSurPdf(filtres), 14, yApres + 7);
+  if (edite) doc.text(`Édité le ${edite}`, largeur - 14, yApres + 7, { align: "right" });
+  const lignes = d.lignes || [];
+  const y = grandesCases(doc, yApres + 12, largeur, [
+    [`${fmtMontant(d.total)} F`, d.avecDerniereVente ? "Valeur du stock dormant" : "Valeur du stock"],
+    [String(lignes.length), "Articles"],
+  ]);
+  const avec = !!d.avecDerniereVente;
+  autoTable(doc, {
+    head: [["Article", "Domaine", "Boutique", "Stock", "Prix d'achat", "Valeur", ...(avec ? ["Dernière vente"] : [])]],
+    body: lignes.length
+      ? lignes.map((a) => [texteSurPdf(a.nom), texteSurPdf(a.domaine), texteSurPdf(a.boutique), String(a.stock), fmtMontant(a.prixAchat), fmtMontant(a.valeur), ...(avec ? [a.derniereVente ? dFRl(a.derniereVente) : "jamais vendu"] : [])])
+      : [["Aucun article.", "", "", "", "", "", ...(avec ? [""] : [])]],
+    foot: [["TOTAL", "", "", "", "", fmtMontant(d.total), ...(avec ? [""] : [])]],
+    startY: y + 2,
+    styles: { fontSize: 8, cellPadding: 1.6 },
+    headStyles: { fillColor: BLEU, textColor: 255, fontSize: 8 },
+    footStyles: { fillColor: GRIS_CLAIR, textColor: GRIS_TEXTE, fontStyle: "bold" },
+    columnStyles: { 3: { halign: "right", cellWidth: 16 }, 4: { halign: "right", cellWidth: 28 }, 5: { halign: "right", cellWidth: 30 }, 6: { cellWidth: 28 } },
+    margin: { left: 14, right: 14 },
+    didDrawPage: () => piedDePage(doc, largeur, hauteur),
+  });
+  if (retournerDoc) return doc;
+  doc.save(fichierPdf(avec ? "Stock dormant" : "Stock", { client: [boutique, domaine].filter(Boolean).join(" - ") || "tous", numero: periode || "" }));
+  return null;
+}

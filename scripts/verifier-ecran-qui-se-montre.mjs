@@ -302,7 +302,8 @@ console.log("\n📜 Un tableau montre 6 lignes, puis défile (clôtures, verseme
   const enTete = await page.evaluate(() => { const c = document.querySelector("[data-tableau-defilant]"); return Math.abs(c.querySelector("thead th").getBoundingClientRect().top - c.getBoundingClientRect().top) <= 1; });
   test("l'en-tête reste collé en haut pendant le défilement", enTete);
 }
-for (const [f, n] of [["src/screens/Caisse.jsx", 2], ["src/screens/Rentabilite.jsx", 1]]) {
+// RETOURNÉ le 02/12/2026 : 📈 Rentabilité a deux écritures de tableau défilant (capital par domaine, et les deux listes écrites une fois).
+for (const [f, n] of [["src/screens/Caisse.jsx", 2], ["src/screens/Rentabilite.jsx", 2]]) {
   const s = sansCommentaires(lire(f));
   test(`${f} : ${n} tableau(x) passent par TableauDefilant (clôtures, versements / produits dormants)`, (s.match(/<TableauDefilant>/g) || []).length === n);
 }

@@ -45,6 +45,7 @@ Si vous voyez une ligne fausse, c'est un défaut : on la corrige.
 | `lib/assistantDirection.js` | 🗂 L'assistant(e) de direction : les tables qu'il / elle peut écrire (garde de lecture seule dans save()), les gérants à qui il / elle donne des tâches, les tâches confiées — couple securite-48 |
 | `lib/carteFidelite.js` | La carte de fidélité à code-barres : numéro FID-, % sur la fiche du client, remplacement, scan dans l'espace regardé, remise fixe — couple securite-45 |
 | `lib/autorisationRemise.js` | La remise ponctuelle autorisée à distance : le vendeur ou le gérant demande (`demandes_remise`), tout administrateur accorde (`remises_autorisees`), pour ce panier, ce %, ce client, une fois — couple securite-44 |
+| `lib/capitalStock.js` | Le capital en stock par domaine et ce qui DORT (en stock, non vendu sur la période, boutique par boutique) : valeur au prix d'achat, listes complètes, lignes d'export Excel et PDF |
 | `lib/attenteReponse.js` | « J'attends la réponse de quelqu'un » : tant qu'une remise, un transfert ou une commande de CETTE personne attend, l'application relit toutes les 4 s au lieu de 60 s (une ligne par circuit) |
 | `lib/remiseApresVente.js` | La remise après-vente (gérant, admin) : un montant retiré d'une vente déjà encaissée, sans article rendu — dette réduite ou remboursement |
 | `lib/remiseTiroir.js` | La dotation de caisse d'une boutique (DG, BANQUE ou comptable) : le principal l'enregistre, le gérant confirme « ✅ Reçu », rien ne compte avant |

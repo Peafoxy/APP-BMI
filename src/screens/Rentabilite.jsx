@@ -4,9 +4,13 @@
 // ============================================================
 import { useState } from "react";
 import { fmt, today, inP, lignesAuChiffre, coutDesVentes, avertissementSansPrix } from "../lib/core";
-import { Field, inputCls, btnDark, Badge, Stat, TableauDefilant } from "../components/ui";
-import { stockActuel, periodes, filtreEspaceAffichage, afficheChiffresFormation, voitLesDeuxEspaces, boutiquesFormation, coutGarantie, boutiqueDuChantier } from "../lib/calculs";
+import { Field, inputCls, btnDark, Badge, Stat, TableauDefilant, champRecherche } from "../components/ui";
+import { domainesDefinis, stockActuel, periodes, filtreEspaceAffichage, afficheChiffresFormation, voitLesDeuxEspaces, boutiquesFormation, coutGarantie, boutiqueDuChantier } from "../lib/calculs";
 import { exportCSV } from "../lib/export";
+import { correspond } from "../lib/suggestions";
+import { capitalParDomaine, SANS_DOMAINE, ENTETES_ARTICLES_STOCK, ENTETES_ARTICLES_DORMANTS, ENTETES_DOMAINES, lignesCsvArticles, lignesCsvDomaines } from "../lib/capitalStock";
+import { genererCapitalStock } from "../pdf";
+import { LOGO } from "../lib/constants";
 import { ventesAuChiffre } from "../lib/depotChantier";
 
 // ============ RENTABILITÉ PAR PRODUIT ============
@@ -16,6 +20,10 @@ export function Rentabilite({ db, profile }) {
   const choix = P.find((p) => p[0].toLowerCase().includes(periode)) || P[0];
   const [, a, b] = choix;
   const [tri, setTri] = useState("marge");
+  // 💰 02/12/2026 : filtres du capital en stock (boutique, domaine, recherche).
+  const [filtreBq, setFiltreBq] = useState("");
+  const [filtreDom, setFiltreDom] = useState("");
+  const [rechCap, setRechCap] = useState("");
 
   // ⚠ Boutiques de formation (2.100.16) : exclues via la fonction centrale
   // ventesReelles() — même principe que le Tableau de bord, une vente
@@ -93,12 +101,35 @@ export function Rentabilite({ db, profile }) {
   // modèle qui revient trop souvent se verra ici. (Demande Timo, 31/08/2026.)
   const coutSav = coutGarantie(db, a, b, dansMonEspace);
 
-  const vendus = new Set(Object.keys(parProduit));
-  const dormants = (db.produits || []).filter(dansMonEspace)
-    .filter((p) => !vendus.has(p.nom) && stockActuel(db, p) > 0)
-    .map((p) => ({ p, valeur: stockActuel(db, p) * Number(p.prix_achat || 0) }))
-    .sort((x, y) => y.valeur - x.valeur);
-  const capitalDormant = dormants.reduce((s, x) => s + x.valeur, 0);
+  // 💰 02/12/2026 (Timo : « valeur du stock pour chaque domaine et valeur du stock
+  // dormant pour chaque domaine ») : le capital par domaine, lib/capitalStock.js.
+  // DORMANT = en stock et NON VENDU sur la période choisie, boutique par
+  // boutique (par identifiant d'article, plus par nom). Listes déjà filtrées par
+  // l'espace regardé — jamais db.produits en entier.
+  const produitsEspace = (db.produits || []).filter(dansMonEspace);
+  const vendusIds = new Set();
+  ventesP.forEach((v) => lignesAuChiffre(v).forEach((l) => {
+    if (l.hors_boutique || l.rendu || !(Number(l.qte || 0) > 0)) return;
+    const p = produitsEspace.find((x) => x.id === l.produit_id) || produitsEspace.find((x) => x.boutique === v.boutique && x.nom === l.article);
+    if (p) vendusIds.add(p.id);
+  }));
+  const derniereVente = new Map();
+  (db.ventes || []).filter(dansMonEspace).forEach((v) => (v.articles || []).forEach((l) => {
+    const p = produitsEspace.find((x) => x.id === l.produit_id) || produitsEspace.find((x) => x.boutique === v.boutique && x.nom === l.article);
+    if (p && String(v.date || "") > String(derniereVente.get(p.id) || "")) derniereVente.set(p.id, v.date);
+  }));
+  const cap = capitalParDomaine({ produits: produitsEspace, stockDe: (p) => stockActuel(db, p), vendus: vendusIds, derniereVente, domaines: domainesDefinis(db) });
+  const capitalDormant = cap.total.dormant;
+  const boutiquesCap = [...new Set(cap.enStock.map((a) => a.boutique))].sort((x, y) => String(x).localeCompare(String(y), "fr"));
+  const gardeCap = (a) => (!filtreBq || a.boutique === filtreBq) && (!filtreDom || a.domaineCle === filtreDom)
+    && (!rechCap.trim() || correspond(`${a.nom} ${a.categorie} ${a.domaine}`, rechCap));
+  const listeStock = cap.enStock.filter(gardeCap);
+  const listeDormants = cap.dormants.filter(gardeCap);
+  const sommeValeur = (l) => l.reduce((t, a) => t + a.valeur, 0);
+  const nomDomaineFiltre = filtreDom ? (filtreDom === SANS_DOMAINE ? "Sans domaine" : (domainesDefinis(db).find((d) => d.id === filtreDom)?.nom || filtreDom)) : "";
+  const pdfListe = (lignes, dormant) => genererCapitalStock({ lignes, total: sommeValeur(lignes), titre: dormant ? "STOCK DORMANT" : "CAPITAL EN STOCK", avecDerniereVente: dormant },
+    { periode: choix[0], boutique: filtreBq, domaine: nomDomaineFiltre, logo: LOGO, formation: enFormation, edite: today().split("-").reverse().join("/") });
+  const suffixeFichier = [filtreBq, nomDomaineFiltre].filter(Boolean).join("_").replace(/\s+/g, "-");
 
 
   return (
@@ -182,28 +213,89 @@ export function Rentabilite({ db, profile }) {
         )}
       </div>
 
-      {dormants.length > 0 && (
-        <div className="bg-white rounded-xl border border-orange-200 shadow-sm overflow-x-auto">
-          <div className="px-4 py-3 font-bold text-orange-800 border-b border-orange-200 bg-orange-50">
-            😴 Produits dormants — invendus sur la période, mais en stock ({fmt(capitalDormant)} immobilisés){dormants.length > 25 ? ` · les 25 plus lourds sur ${dormants.length}` : ""}
-          </div>
-          <TableauDefilant>
-          <table className="w-full text-sm min-w-[520px]">
-            <thead><tr className="text-xs text-slate-500 uppercase">{["Article", "Site", "Stock", "Valeur immobilisée"].map((h) => <th key={h} className="text-left px-3 py-2">{h}</th>)}</tr></thead>
-            <tbody>
-              {dormants.slice(0, 25).map(({ p, valeur }) => (
-                <tr key={p.id} className="border-t border-slate-100">
-                  <td className="px-3 py-2 font-semibold">{p.nom}</td>
-                  <td className="px-3 py-2"><Badge boutique={p.boutique} /></td>
-                  <td className="px-3 py-2 tabular-nums">{stockActuel(db, p)}</td>
-                  <td className="px-3 py-2 tabular-nums font-bold text-orange-600">{fmt(valeur)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </TableauDefilant>
+      <div className="bg-white rounded-xl border border-orange-200 shadow-sm overflow-x-auto" data-capital-domaines>
+        <div className="px-4 py-3 border-b border-orange-200 bg-orange-50 flex flex-wrap justify-between gap-2 items-center">
+          <span className="font-bold text-orange-800">💰 Capital en stock par domaine — au prix d'achat · dormant = non vendu sur « {choix[0]} »</span>
+          <button className={btnDark} onClick={() => exportCSV(`capital_par_domaine`, ENTETES_DOMAINES, lignesCsvDomaines(cap), choix[0])}>📄 Exporter</button>
         </div>
-      )}
+        <TableauDefilant>
+        <table className="w-full text-sm min-w-[620px]">
+          <thead><tr className="text-xs text-slate-500 uppercase">{["Domaine", "Valeur du stock", "Valeur dormante", "Part qui dort"].map((h, i) => <th key={h} className={`${i ? "text-right" : "text-left"} px-3 py-2`}>{h}</th>)}</tr></thead>
+          <tbody>
+            {cap.domaines.map((l) => (
+              <tr key={l.cle} data-domaine-capital={l.cle} onClick={() => setFiltreDom(filtreDom === l.cle ? "" : l.cle)}
+                className={`border-t border-slate-100 cursor-pointer ${filtreDom === l.cle ? "bg-sky-100" : "hover:bg-sky-50"}`}>
+                <td className="px-3 py-2 font-semibold">{l.icone} {l.nom} <span className="text-xs font-normal text-slate-500">({l.nbArticles} article{l.nbArticles > 1 ? "s" : ""})</span></td>
+                <td className="px-3 py-2 tabular-nums text-right">{fmt(l.capital)}</td>
+                <td className="px-3 py-2 tabular-nums text-right font-bold text-orange-600">{fmt(l.dormant)}</td>
+                <td className="px-3 py-2 tabular-nums text-right">{l.part} %</td>
+              </tr>
+            ))}
+            <tr className="border-t-2 border-slate-300 bg-slate-50 font-bold" data-capital-total>
+              <td className="px-3 py-2">TOTAL</td>
+              <td className="px-3 py-2 tabular-nums text-right">{fmt(cap.total.capital)}</td>
+              <td className="px-3 py-2 tabular-nums text-right text-orange-600">{fmt(cap.total.dormant)}</td>
+              <td className="px-3 py-2 tabular-nums text-right">{cap.total.part} %</td>
+            </tr>
+          </tbody>
+        </table>
+        </TableauDefilant>
+        <div className="px-4 py-2 text-xs text-slate-500 border-t border-slate-100">Un clic sur un domaine filtre les deux listes ci-dessous ; un second clic enlève le filtre.</div>
+      </div>
+
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-3 flex flex-wrap gap-3 items-end" data-filtres-capital>
+        <Field label="Boutique">
+          <select className={inputCls} value={filtreBq} onChange={(e) => setFiltreBq(e.target.value)}>
+            <option value="">Toutes</option>
+            {boutiquesCap.map((b) => <option key={b} value={b}>{b}</option>)}
+          </select>
+        </Field>
+        <Field label="Domaine">
+          <select className={inputCls} value={filtreDom} onChange={(e) => setFiltreDom(e.target.value)}>
+            <option value="">Tous</option>
+            {cap.domaines.map((l) => <option key={l.cle} value={l.cle}>{l.nom}</option>)}
+          </select>
+        </Field>
+        <input className={champRecherche} placeholder="Chercher un article…" value={rechCap} onChange={(e) => setRechCap(e.target.value)} />
+      </div>
+
+      {[
+        { cle: "stock", titre: "📦 Tous les articles en stock", liste: listeStock, dormant: false, couleur: "slate" },
+        { cle: "dormants", titre: "😴 Articles dormants — non vendus sur la période", liste: listeDormants, dormant: true, couleur: "orange" },
+      ].map((b) => (
+        <div key={b.cle} data-liste-capital={b.cle} className={`bg-white rounded-xl border shadow-sm overflow-x-auto ${b.dormant ? "border-orange-200" : "border-slate-200"}`}>
+          <div className={`px-4 py-3 font-bold border-b flex flex-wrap justify-between gap-2 items-center ${b.dormant ? "text-orange-800 border-orange-200 bg-orange-50" : "text-slate-800 border-slate-200 bg-slate-50"}`}>
+            <span>{b.titre} — {b.liste.length} article{b.liste.length > 1 ? "s" : ""} · {fmt(sommeValeur(b.liste))}</span>
+            <span className="flex gap-2">
+              <button className={btnDark} data-export-capital-csv={b.cle} onClick={() => exportCSV(b.dormant ? "stock_dormant" : "stock", b.dormant ? ENTETES_ARTICLES_DORMANTS : ENTETES_ARTICLES_STOCK, lignesCsvArticles(b.liste, b.dormant), suffixeFichier)}>📄 Exporter (Excel)</button>
+              <button className={btnDark} data-export-capital-pdf={b.cle} onClick={() => pdfListe(b.liste, b.dormant)}>🖨 PDF</button>
+            </span>
+          </div>
+          {b.liste.length === 0 ? (
+            <div className="text-sm text-slate-400 text-center py-6">Aucun article.</div>
+          ) : (
+            <TableauDefilant>
+            <table className="w-full text-sm min-w-[760px]">
+              <thead><tr className="text-xs text-slate-500 uppercase">{(b.dormant ? ENTETES_ARTICLES_DORMANTS : ENTETES_ARTICLES_STOCK).map((h, i) => <th key={h} className={`${i >= 4 && h !== "Dernière vente" ? "text-right" : "text-left"} px-3 py-2`}>{h}</th>)}</tr></thead>
+              <tbody>
+                {b.liste.map((a) => (
+                  <tr key={a.id} className="border-t border-slate-100">
+                    <td className="px-3 py-2 font-semibold">{a.nom}</td>
+                    <td className="px-3 py-2 text-slate-600">{a.domaine}</td>
+                    <td className="px-3 py-2 text-slate-500">{a.categorie || "—"}</td>
+                    <td className="px-3 py-2"><Badge boutique={a.boutique} /></td>
+                    <td className="px-3 py-2 tabular-nums text-right">{a.stock}</td>
+                    <td className="px-3 py-2 tabular-nums text-right">{fmt(a.prixAchat)}</td>
+                    <td className={`px-3 py-2 tabular-nums text-right font-bold ${b.dormant ? "text-orange-600" : ""}`}>{fmt(a.valeur)}</td>
+                    {b.dormant && <td className="px-3 py-2 text-slate-500 whitespace-nowrap">{a.derniereVente ? a.derniereVente.slice(0, 10).split("-").reverse().join("/") : "jamais vendu"}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            </TableauDefilant>
+          )}
+        </div>
+      ))}
     </div>
   );
 }
