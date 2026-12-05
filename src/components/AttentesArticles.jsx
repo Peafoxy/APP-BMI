@@ -30,6 +30,7 @@ export function AttentesArticles({ db, profile, save, enOnglet = false }) {
   const [tel, setTel] = useState("");
   const [lignes, setLignes] = useState([LIGNE_VIDE()]);
   const [msg, setMsg] = useState("");
+  const [filtre, setFiltre] = useState("toutes");
   const formation = !!espaceDuCompte(db, profile);
   const maintenant = maintenantISO();
   const noms = useMemo(() => boutiquesDAttente(db, profile), [db.boutiques, db.users, profile]);
@@ -64,6 +65,20 @@ export function AttentesArticles({ db, profile, save, enOnglet = false }) {
   const recentes = toutes.filter((a) => etatAttente(a, maintenant) === "attend" || (Date.parse(maintenant) - Date.parse(a.cree_le)) / 86400000 < 2 * JOURS_VALIDITE_ATTENTE)
     .sort((a, b) => String(b.cree_le).localeCompare(String(a.cree_le)));
   const ouvertes = recentes.filter((a) => etatAttente(a, maintenant) === "attend");
+  // 🔎 Le filtre (Timo, 05/12/2026) : en cours, déjà prévenus, annulées — et
+  // « autres » (fermées après 30 jours, ou refusées par WhatsApp).
+  const GROUPES = { en_cours: ["attend"], prevenues: ["prevenue"], annulees: ["fermee"], autres: ["expiree", "refusee"] };
+  const nombre = (cle) => toutes.filter((a) => GROUPES[cle].includes(etatAttente(a, maintenant))).length;
+  const visibles = filtre === "toutes" ? recentes
+    : toutes.filter((a) => GROUPES[filtre].includes(etatAttente(a, maintenant))).sort((x, y) => String(y.cree_le).localeCompare(String(x.cree_le)));
+  const barreFiltre = (
+    <div data-rangee-boutons data-filtre-attentes className="flex gap-2 flex-wrap">
+      {[["toutes", "Toutes", recentes.length], ["en_cours", "⏳ En cours", nombre("en_cours")], ["prevenues", "✅ Déjà prévenus", nombre("prevenues")], ["annulees", "✖ Annulées", nombre("annulees")], ["autres", "⌛ Expirées / refusées", nombre("autres")]].map(([cle, nomF, n]) => (
+        <button key={cle} type="button" data-filtre-attente={cle} onClick={() => setFiltre(cle)}
+          className={`px-3 py-1 rounded-lg text-xs font-bold ${filtre === cle ? "bg-sky-800 text-white" : "bg-white border border-slate-300 text-slate-600 hover:bg-slate-100"}`}>{nomF} ({n})</button>
+      ))}
+    </div>
+  );
 
   const majLigne = (i, patch) => setLignes((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const fermer = () => { setOuvert(false); setNom(""); setTel(""); setLignes([LIGNE_VIDE()]); setMsg(""); };
@@ -135,8 +150,9 @@ export function AttentesArticles({ db, profile, save, enOnglet = false }) {
               </div>
             </FormulaireRepliable>
           )}
-          {recentes.length === 0 && !formation && <div className="text-sm text-slate-500">Aucune attente notée pour le moment.</div>}
-          {recentes.map((a) => {
+          {!formation && barreFiltre}
+          {visibles.length === 0 && !formation && <div className="text-sm text-slate-500">{filtre === "toutes" ? "Aucune attente notée pour le moment." : "Aucune attente dans ce filtre."}</div>}
+          {visibles.map((a) => {
             const etat = etatAttente(a, maintenant);
             return (
               <div key={a.id} data-ligne={a.id} data-attente-article={etat} className="rounded-md bg-white border border-slate-200 p-2 text-sm flex flex-wrap items-start gap-3">
@@ -196,8 +212,9 @@ export function AttentesArticles({ db, profile, save, enOnglet = false }) {
               </div>
             </FormulaireRepliable>
           )}
-          {recentes.length === 0 && !formation && <div className="text-sm text-slate-500">Aucune attente notée pour le moment.</div>}
-          {recentes.map((a) => {
+          {!formation && barreFiltre}
+          {visibles.length === 0 && !formation && <div className="text-sm text-slate-500">{filtre === "toutes" ? "Aucune attente notée pour le moment." : "Aucune attente dans ce filtre."}</div>}
+          {visibles.map((a) => {
             const etat = etatAttente(a, maintenant);
             return (
               <div key={a.id} data-ligne={a.id} data-attente-article={etat} className="rounded-md bg-white border border-slate-200 p-2 text-sm flex flex-wrap items-start gap-3">
