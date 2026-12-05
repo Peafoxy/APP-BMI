@@ -10,6 +10,7 @@ import { useState, useEffect, Fragment } from "react";
 import { maintenantISO } from "../lib/horloge";
 // 🔔 Prévenir le client quand l'article attendu arrive (05/12/2026).
 import { AttentesArticles } from "../components/AttentesArticles";
+import { peutNoterAttente } from "../lib/attenteArticle";
 import { preparerAttente, rangerAttente, boutiquesDAttente } from "../components/gestesAttente";
 import { TOUTES_LES_BOUTIQUES, cleTelAttente } from "../lib/attenteArticle";
 import { correspond } from "../lib/suggestions";
@@ -2018,6 +2019,7 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
   // centrales en réel seulement.
   const voitGeneral = peutVoirInventaireGeneral(profile);
   const enGeneral = ongletVentes === "general" && voitGeneral;
+  const enAttente = ongletVentes === "attente" && peutNoterAttente(profile);
   const nomsGeneral = enGeneral ? boutiquesVisibles(db, profile, [...boutiquesVente(db), ...(db.boutiques || []).filter((b) => b.terrain)]).map((b) => b.nom) : [];
   const formationRegardee = enGeneral ? afficheChiffresFormation(db, profile) : false;
 
@@ -2052,14 +2054,17 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
   return (
     <div className="space-y-4">
       {!profile.boutique && <BoutiqueTabs ecran="ventes" db={db} value={enGeneral ? "" : bq} onChange={(nom) => { setBq(nom); if (ongletVentes === "general") setOngletVentes("inventaire"); }} profile={profile} />}
-      {peutVoirInventaire(profile) && (
+      {(peutVoirInventaire(profile) || peutNoterAttente(profile)) && (
         <div data-rangee-boutons className="flex gap-2 flex-wrap" data-onglets-ventes>
           <button onClick={() => setOngletVentes("vendre")} className={btnVue(ongletVentes === "vendre")} data-onglet-vendre>🛒 Vendre</button>
-          <button onClick={() => setOngletVentes("inventaire")} className={btnVue(ongletVentes === "inventaire")} data-onglet-inventaire>📋 Inventaire</button>
+          {peutVoirInventaire(profile) && <button onClick={() => setOngletVentes("inventaire")} className={btnVue(ongletVentes === "inventaire")} data-onglet-inventaire>📋 Inventaire</button>}
           {voitGeneral && <button onClick={() => setOngletVentes("general")} className={btnVue(enGeneral)} data-onglet-inventaire-general>📊 INVENTAIRE GÉNÉRAL</button>}
+          {/* 🔔 Un onglet à part, au bout de la ligne (05/12/2026) : la liste des attentes s'y ouvre d'office. */}
+          {peutNoterAttente(profile) && <button onClick={() => setOngletVentes("attente")} className={`${btnVue(enAttente)} sm:ml-auto`} data-onglet-attente>🔔 Noter une attente</button>}
         </div>
       )}
-      {enGeneral
+      {enAttente && <AttentesArticles db={db} profile={profile} save={save} enOnglet />}
+      {enAttente ? null : enGeneral
         ? <InventaireVentes key="general" db={db} general noms={nomsGeneral} avecCentrales={!formationRegardee} formationEspace={formationRegardee} />
         : ongletVentes === "inventaire" && peutVoirInventaire(profile) ? <InventaireVentes db={db} boutique={boutique} /> : (<>
       <Panel boutique={boutique}>
@@ -2067,8 +2072,6 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
         {/* 🏗 Un achat pour un chantier n'est pas une vente : la clôture ne le bloque pas. */}
         {blocageCloture && !enAchatChantier && <div className="mb-3 rounded-lg border-2 border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800">{blocageCloture}</div>}
         {noteRecuWa && <div data-recu-whatsapp className="mb-3 text-xs text-slate-600">{noteRecuWa}</div>}
-        {/* 🔔 Les clients qui attendent un article (05/12/2026). */}
-        <AttentesArticles db={db} profile={profile} save={save} />
         {/* 🏷 Les remises à autoriser (tout administrateur, 29/10/2026), dans
             les boutiques de l'espace regardé. */}
         {remisesAAutoriser.length > 0 && (

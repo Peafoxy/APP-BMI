@@ -23,7 +23,7 @@ import { preparerAttente, rangerAttente, boutiquesDAttente } from "./gestesAtten
 
 const LIGNE_VIDE = () => ({ article: "", qte: "1", boutique: TOUTES_LES_BOUTIQUES });
 
-export function AttentesArticles({ db, profile, save }) {
+export function AttentesArticles({ db, profile, save, enOnglet = false }) {
   const [ouvert, setOuvert] = useState(false);
   const [nom, setNom] = useState("");
   const [tel, setTel] = useState("");
@@ -81,6 +81,63 @@ export function AttentesArticles({ db, profile, save }) {
 
   return (
     <div data-attentes-articles className="mb-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+      {enOnglet ? (
+        <div data-attentes-onglet>
+          <div className="font-bold mb-2 flex items-center gap-2">🔔 Clients en attente d'un article {ouvertes.length ? <span data-attentes-ouvertes className="text-xs font-bold rounded-full bg-amber-100 text-amber-800 px-2 py-0.5">{ouvertes.length}</span> : null}</div>
+          <p className="text-xs text-slate-600 mb-2">Un client demande un article en rupture ? Notez-le : dès que le stock en a assez, il reçoit un WhatsApp du numéro BMI avec la boutique. Fermée toute seule après {JOURS_VALIDITE_ATTENTE} jours.</p>
+        <div className="space-y-2">
+          {formation && <div data-attentes-formation className="text-sm text-violet-800 bg-violet-50 rounded p-2">🎓 {MOTIF_ATTENTE_FORMATION}</div>}
+          {!formation && (
+            <FormulaireRepliable ouvert={ouvert} onOuvrir={() => setOuvert(true)} onFermer={fermer} bouton="➕ Noter une attente" titre="🔔 Nouvelle attente d'article"
+              apresBouton={msg ? <span data-attente-message className={`text-sm ${msg.startsWith("⚠") ? "text-red-700 font-semibold" : "text-emerald-700"}`}>{msg}</span> : null}>
+              <div className="grid sm:grid-cols-2 gap-3 mb-3">
+                <Field label="Nom du client"><input data-attente-nom className={inputCls} value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Facultatif" /></Field>
+                <Field label="Numéro WhatsApp du client"><input data-attente-tel className={inputCls} value={tel} onChange={(e) => setTel(e.target.value)} inputMode="tel" placeholder="+228 90 11 22 33" /></Field>
+              </div>
+              <div className="space-y-2 mb-3">
+                {lignes.map((l, i) => (
+                  <div key={i} data-attente-ligne className="grid sm:grid-cols-[1fr_90px_1fr_auto] gap-2 items-end">
+                    <Field label="Article">
+                      <ChampSuggestions valeur={l.article} onChange={(v) => majLigne(i, { article: v })} suggestions={suggestions} placeholder="Tapez le nom : « rail », « batterie »…" className={inputCls} />
+                    </Field>
+                    <Field label="Quantité"><input data-attente-qte type="number" min="0" step="any" className={inputCls} value={l.qte} onChange={(e) => majLigne(i, { qte: e.target.value })} /></Field>
+                    <Field label="Boutique voulue">
+                      <select data-attente-boutique className={inputCls} value={l.boutique} onChange={(e) => majLigne(i, { boutique: e.target.value })}>
+                        <option value={TOUTES_LES_BOUTIQUES}>{TOUTES_LES_BOUTIQUES}</option>
+                        {noms.map((n) => <option key={n} value={n}>{n}</option>)}
+                      </select>
+                    </Field>
+                    {lignes.length > 1 && <BoutonGeste icone="✕" nom="Retirer" titre="Retirer cet article" teinte="rouge" onClick={() => setLignes((ls) => ls.filter((_, j) => j !== i))} />}
+                  </div>
+                ))}
+              </div>
+              {msg.startsWith("⚠") && <div data-attente-refus className="mb-2 text-sm text-red-700 font-semibold">{msg}</div>}
+              <div className="flex gap-2 flex-wrap">
+                <button type="button" data-attente-ajouter className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-white" onClick={() => setLignes((ls) => [...ls, LIGNE_VIDE()])}>➕ Un autre article</button>
+                <button type="button" data-attente-enregistrer className={btnDark} onClick={enregistrer}>🔔 Enregistrer l'attente</button>
+              </div>
+            </FormulaireRepliable>
+          )}
+          {recentes.length === 0 && !formation && <div className="text-sm text-slate-500">Aucune attente notée pour le moment.</div>}
+          {recentes.map((a) => {
+            const etat = etatAttente(a, maintenant);
+            return (
+              <div key={a.id} data-ligne={a.id} data-attente-article={etat} className="rounded-md bg-white border border-slate-200 p-2 text-sm flex flex-wrap items-start gap-3">
+                <div className="flex-1 min-w-[220px]">
+                  <div className="font-bold">{a.nom || "Client sans nom"} <span className="font-normal text-slate-500">· {a.tel}</span></div>
+                  <div className="text-xs text-slate-700">{a.lignes.map((l) => `${motArticle(l)}${l.boutique ? ` (${l.boutique})` : ""}${l.prevenu_le ? ` — ✅ prévenu à ${l.prevenu_boutique || "?"}` : ""}`).join(" · ")}</div>
+                  <div className="text-xs text-slate-500 mt-1">
+                    {libelleEtatAttente(etat)} · notée le {dFR(String(a.cree_le).slice(0, 10))}{a.source === "assistant" ? " · 🤖 noté par l'assistant" : a.cree_par ? ` par ${a.cree_par}` : ""}
+                    {etat === "refusee" ? " — WhatsApp n'a pas accepté le message (modèle pas encore approuvé ?) : appelez le client" : ""}
+                  </div>
+                </div>
+                {etat === "attend" && peutAnnulerAttente(profile, a) && <BoutonGeste icone="✖" nom="Annuler l'attente" titre="Le client ne sera pas prévenu" teinte="rouge" onClick={() => annuler(a)} />}
+              </div>
+            );
+          })}
+        </div>
+        </div>
+      ) : (
       <CarteRepliable
         titre="🔔 Clients en attente d'un article"
         badge={ouvertes.length ? <span data-attentes-ouvertes className="text-xs font-bold rounded-full bg-amber-100 text-amber-800 px-2 py-0.5">{ouvertes.length}</span> : null}
@@ -141,6 +198,7 @@ export function AttentesArticles({ db, profile, save }) {
           })}
         </div>
       </CarteRepliable>
+      )}
     </div>
   );
 }

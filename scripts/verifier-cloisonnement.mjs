@@ -17711,7 +17711,9 @@ titre("📋 L'inventaire de 💰 Ventes : ventes, recettes, dépenses, versement
       && /\? inventaireGeneral\(db, noms, totalVente, periode\.bornes, auj, \{ avecCentrales \}\)/.test(srcI)
       && !/deuxPoches|fondsAVerser|ventesParMoyen|activiteDuJour/.test(srcI.replace(/\/\/.*$/gm, "")));
     test("★★ dans 💰 Ventes, deux boutons « 🛒 Vendre » / « 📋 Inventaire », gardés par peutVoirInventaire, l'inventaire à la place du reste",
-      /\{peutVoirInventaire\(profile\) && \(/.test(srcV) && /data-onglet-inventaire>📋 Inventaire<\/button>/.test(srcV) && /data-onglet-vendre>🛒 Vendre<\/button>/.test(srcV)
+      // RETOURNÉ le 05/12/2026 : la rangée s'ouvre aussi à qui peut noter une attente (un vendeur), « Inventaire » reste gardé par peutVoirInventaire, et « 🔔 Noter une attente » est au bout de la ligne.
+      /\{\(peutVoirInventaire\(profile\) \|\| peutNoterAttente\(profile\)\) && \(/.test(srcV) && /\{peutVoirInventaire\(profile\) && <button.*?data-onglet-inventaire>📋 Inventaire<\/button>/.test(srcV) && /data-onglet-vendre>🛒 Vendre<\/button>/.test(srcV)
+      && /sm:ml-auto`\} data-onglet-attente>🔔 Noter une attente<\/button>/.test(srcV) && /<AttentesArticles db=\{db\} profile=\{profile\} save=\{save\} enOnglet \/>/.test(srcV)
       && /: ongletVentes === "inventaire" && peutVoirInventaire\(profile\) \? <InventaireVentes db=\{db\} boutique=\{boutique\} \/> : \(<>/.test(srcV));
     // L'écran RENDU, sur des lignes du jour (la période d'ouverture est « Aujourd'hui »).
     const auj = new Date().toISOString().slice(0, 10);
