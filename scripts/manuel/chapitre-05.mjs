@@ -127,8 +127,13 @@ export const CHAPITRE = {
         ["Le client paie maintenant (réservation prépayée)", "Une réservation dans 🧾 Dettes, avec l'avance ou le total. Le stock sortira **à la livraison**."],
         ["Ravitaillement (demander au dépôt)", "Une demande part au magasin (🚚 Ravitaillement). **Le client ne paie rien aujourd'hui** ; le panier se vide ; on revient encaisser quand le stock est arrivé."],
         ["Transfert (demander à une autre boutique)", "On choisit la boutique **en voyant son stock** pour chaque article manquant. La demande ne porte que **ce qui manque** (8 voulus, 6 en stock → 2) ; elle part ; **le panier reste tel quel** ; on rappelle la boutique, et quand elle a validé, on reclique « 💳 Encaisser la vente ». Tant qu'elle n'a pas validé : « ⏳ … n'a pas encore validé ce transfert. »"],
+        ["🔔 Prévenir le client quand l'article arrive", "Rien n'est vendu ni demandé : on note le client (son numéro) et les articles qu'il attend, avec la boutique voulue ou « n'importe quelle boutique ». Voir l'encadré ci-dessous."],
         ["Annuler", "Rien ne part. Le panier reste."],
       ]}],
+      ["h3", "🔔 Clients en attente d'un article"],
+      ["p", "En haut de 💰 Ventes, le cadre **« 🔔 Clients en attente d'un article »** (fermé d'office ; un petit chiffre dit combien de clients attendent). **➕ Noter une attente** : le numéro WhatsApp du client (obligatoire), son nom, puis pour chaque article le **nom** (on tape, la liste propose le stock de chaque boutique), la **quantité** et la **boutique voulue** (« N'importe quelle boutique » d'office — le vendeur choisit). **Tout employé qui vend** peut noter ; le client et le comptable non."],
+      ["p", "**Dès que le stock reçoit assez** (la quantité demandée, le matériel réservé pour un chantier retiré), le client reçoit un **WhatsApp du numéro BMI** avec le nom de l'article et de la **boutique**. Le message part dans le quart d'heure qui suit quand WhatsApp est actif, sinon à la tournée de 7 h ou de 17 h. Il n'est envoyé qu'**une fois** par article ; l'attente se **ferme toute seule après 30 jours** ; un client qui a dit **STOP** n'est pas prévenu. Celui qui l'a notée, le gérant ou l'administrateur peut l'**annuler** (✖). En formation, rien n'est noté ni envoyé."],
+      ["p", "⚠ **À créer par l'administrateur chez YCloud** : le modèle `article_disponible` (marketing). Tant que Meta ne l'a pas approuvé, l'attente reste là et la ligne dit « ⚠ WhatsApp n'a pas accepté le message » : appelez le client."],
 
       ["h3", "E. Retrouver une vente, lire la recette"],
       ["ol", [

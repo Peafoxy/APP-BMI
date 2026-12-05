@@ -169,10 +169,11 @@ const ATTENDU = {
   rappel_proforma_expiration: { categorie: "marketing", n: 5 },
   intervention_ouverte: { categorie: "utility", n: 4 },
   intervention_resolue: { categorie: "utility", n: 4 },
+  article_disponible: { categorie: "marketing", n: 3 },
 };
 // ⚠ RETOURNÉ le 23/09/2026 : DIX modèles — les trois de Timo (mot de fidélité
 // avec et sans espace, reçu de vente) s'ajoutent aux sept.
-test("les soixante-neuf modèles sont là, et eux seuls (RETOURNÉ le 30/11/2026 : + `reservation_annulee`, l'annulation d'une réservation ; le 17/11/2026 : + `intervention_ouverte` et `intervention_resolue`, les deux avis d'une intervention ; le 15/11/2026, tard : + `suivi_installation`, le mot aux clients d'installation ; le 15/11/2026 au soir : + `nouveau_contact`, l'avis d'un nouveau prospect / client ; le 15/11/2026 : + `rappel_proforma_expiration`, le rappel d'expiration d'une proforma ; le 13/11/2026 au soir : + `proforma_modifiee_pdf`, la proforma modifiée renvoyée avec son PDF ; le 13/11/2026 : + `commission_payee`, la commission payée ; le 10/11/2026 : + `dotation_caisse` et `dotation_caisse_recue`, la dotation de caisse ; le 31/10/2026 : + `rappel_loyer_disponible`, le rappel au propriétaire ; + `rappel_confirmation_salaire`, la relance d'un salaire pas confirmé reçu ; le 29/10/2026 : + `remise_apres_vente`, la remise accordée après l'encaissement ; le 22/10/2026 : + `fonds_remis`, l'argent remis directement à quelqu'un ; le 19/10/2026 : + `recu_pdf` et `proforma_pdf`, le reçu et la proforma avec leur PDF ; le 17/10/2026 : + `devis_pdf`, le devis avec son PDF ; le 14/10/2026 : + `espace_portail`, puis + l'avis d'une tâche assignée et validée, puis + l'attestation de fin de contrat disponible ; le 13/10/2026 : + les deux avis de décision du DG sur une dépense, puis + l'avis et le rappel du chef d'une visite, puis + le reçu de dépôt chantier ; le 12/10/2026 au soir : + les cinq des rendez-vous ; le 12/10/2026 : + l'affectation à un chantier, son changement, le rappel de la veille au chef, puis l'avis au client et son changement de date ; le 10/10/2026 : + le loyer disponible ; le 07/10/2026 : + la part d'installation payée ; le 03/10/2026 : + l'avis de salaire, puis sa version avec crédit, puis la commission due, puis l'avis d'avancement, puis les vœux d'anniversaire, puis le rappel de la veille à l'administrateur ; le 01/10/2026 : + PV, avenant, accueil et relance d'un prospect ; le 30/09/2026 : + la proforma ; le 29/09/2026 : + le rappel du solde de pose ; le 26/09/2026 : + la relance automatique du 8e jour, puis + le rappel d'entretien, puis + la demande d'avis ; avant : dix + l'alerte + les deux reçus de dette et de réservation, le reçu de vente détaillé, les deux bons ; `devis_premier` RETIRÉ, refusé par Meta)", M.NOMS_MODELES.join(",") === Object.keys(ATTENDU).join(","));
+test("les soixante-dix modèles sont là, et eux seuls (RETOURNÉ le 05/12/2026 : + `article_disponible`, l'article attendu est disponible ; le 30/11/2026 : + `reservation_annulee`, l'annulation d'une réservation ; le 17/11/2026 : + `intervention_ouverte` et `intervention_resolue`, les deux avis d'une intervention ; le 15/11/2026, tard : + `suivi_installation`, le mot aux clients d'installation ; le 15/11/2026 au soir : + `nouveau_contact`, l'avis d'un nouveau prospect / client ; le 15/11/2026 : + `rappel_proforma_expiration`, le rappel d'expiration d'une proforma ; le 13/11/2026 au soir : + `proforma_modifiee_pdf`, la proforma modifiée renvoyée avec son PDF ; le 13/11/2026 : + `commission_payee`, la commission payée ; le 10/11/2026 : + `dotation_caisse` et `dotation_caisse_recue`, la dotation de caisse ; le 31/10/2026 : + `rappel_loyer_disponible`, le rappel au propriétaire ; + `rappel_confirmation_salaire`, la relance d'un salaire pas confirmé reçu ; le 29/10/2026 : + `remise_apres_vente`, la remise accordée après l'encaissement ; le 22/10/2026 : + `fonds_remis`, l'argent remis directement à quelqu'un ; le 19/10/2026 : + `recu_pdf` et `proforma_pdf`, le reçu et la proforma avec leur PDF ; le 17/10/2026 : + `devis_pdf`, le devis avec son PDF ; le 14/10/2026 : + `espace_portail`, puis + l'avis d'une tâche assignée et validée, puis + l'attestation de fin de contrat disponible ; le 13/10/2026 : + les deux avis de décision du DG sur une dépense, puis + l'avis et le rappel du chef d'une visite, puis + le reçu de dépôt chantier ; le 12/10/2026 au soir : + les cinq des rendez-vous ; le 12/10/2026 : + l'affectation à un chantier, son changement, le rappel de la veille au chef, puis l'avis au client et son changement de date ; le 10/10/2026 : + le loyer disponible ; le 07/10/2026 : + la part d'installation payée ; le 03/10/2026 : + l'avis de salaire, puis sa version avec crédit, puis la commission due, puis l'avis d'avancement, puis les vœux d'anniversaire, puis le rappel de la veille à l'administrateur ; le 01/10/2026 : + PV, avenant, accueil et relance d'un prospect ; le 30/09/2026 : + la proforma ; le 29/09/2026 : + le rappel du solde de pose ; le 26/09/2026 : + la relance automatique du 8e jour, puis + le rappel d'entretien, puis + la demande d'avis ; avant : dix + l'alerte + les deux reçus de dette et de réservation, le reçu de vente détaillé, les deux bons ; `devis_premier` RETIRÉ, refusé par Meta)", M.NOMS_MODELES.join(",") === Object.keys(ATTENDU).join(","));
 for (const [nom, a] of Object.entries(ATTENDU)) {
   test(`★ « ${nom} » : ${a.n} trous, catégorie ${a.categorie}`,
     M.MODELES[nom]?.variables.length === a.n && M.MODELES[nom]?.categorie === a.categorie);
@@ -210,7 +211,7 @@ test("★★ rappel_echeance est en service, et ne part QUE sur une échéance r
 // aussi, envoyée par le SERVEUR seul (la tournée de 7 h).
 // RETOURNÉ encore le 26/09/2026 : le rappel d'entretien aussi (même tournée).
 // RETOURNÉ le 29/09/2026 : + le rappel du solde d'une pose (tournée de 7 h).
-const SERVEUR_SEUL = ["alerte_conseiller", "relance_devis_expiration", "rappel_entretien", "demande_avis", "rappel_solde_pose", "anniversaire_employe", "rappel_anniversaire", "rappel_installation", "rappel_rendez_vous", "rappel_rendez_vous_prive", "rappel_visite_chef", "rappel_proforma_expiration"]; /* RETOURNÉ le 15/11/2026 : + le rappel d'expiration d'une proforma (tournée de 7 h) ; le 13/10/2026 : + le rappel du chef d'une visite ; le 12/10/2026 au soir : + les deux rappels de rendez-vous (tournées de 14 h et de 7 h) ; le 12/10/2026 : + le rappel d'installation de la veille au chef (tournée de 17 h) ; le 03/10/2026 : + les vœux d'anniversaire (tournée de 7 h), + le rappel de la veille (tournée de 17 h) */
+const SERVEUR_SEUL = ["article_disponible", "alerte_conseiller", "relance_devis_expiration", "rappel_entretien", "demande_avis", "rappel_solde_pose", "anniversaire_employe", "rappel_anniversaire", "rappel_installation", "rappel_rendez_vous", "rappel_rendez_vous_prive", "rappel_visite_chef", "rappel_proforma_expiration"]; /* RETOURNÉ le 15/11/2026 : + le rappel d'expiration d'une proforma (tournée de 7 h) ; le 13/10/2026 : + le rappel du chef d'une visite ; le 12/10/2026 au soir : + les deux rappels de rendez-vous (tournées de 14 h et de 7 h) ; le 12/10/2026 : + le rappel d'installation de la veille au chef (tournée de 17 h) ; le 03/10/2026 : + les vœux d'anniversaire (tournée de 7 h), + le rappel de la veille (tournée de 17 h) */
 test("tous les modèles sont en service pour les écrans, sauf ceux du serveur seul (l'alerte, la relance automatique, le rappel d'entretien, la demande d'avis)",
   M.NOMS_MODELES.filter((n) => !SERVEUR_SEUL.includes(n)).every((n) => M.MODELES_EN_SERVICE.includes(n))
   && SERVEUR_SEUL.every((n) => !M.MODELES_EN_SERVICE.includes(n)));
@@ -1436,7 +1437,7 @@ titre("⑱ 📲 UN ENVOI PAR MODÈLE S'ÉCRIT DANS LA CONVERSATION, QUI REMONTE 
   // ⚠ RETOURNÉ le 25/09/2026 : quatorze — le premier devis ; puis treize à nouveau, il a été retiré (refusé par Meta).
   // RETOURNÉ le 26/09/2026 : quatorze, avec la relance automatique.
   test("★ les modèles à ligne (RETOURNÉ le 30/11/2026 : + l'annulation d'une réservation ; le 13/11/2026 au soir : + la proforma modifiée renvoyée avec son PDF ; le 13/11/2026 : + l'avis de commission payée ; le 10/11/2026 : + les deux avis de la dotation de caisse ; le 31/10/2026 : + le rappel du loyer disponible ; + la relance de confirmation d'un salaire ; le 29/10/2026 : + la remise après-vente ; le 22/10/2026 : + l'argent remis directement ; le 01/10/2026 : + PV, avenant, accueil et relance prospect ; le 30/09/2026 : + la proforma) : devis, relance automatique, dette, mot de fidélité, les quatre reçus, les deux bons, le rappel d'entretien, la demande d'avis (RETOURNÉ le 26/09/2026) — jamais espace ni prise_de_contact",
-    M.MODELES_AVEC_LIGNE.slice().sort().join(",") === "accueil_prospect,affectation_chantier,anniversaire_employe,attestation_disponible,avancement_employe,avenant_reserves,bon_reprise,bon_retour,changement_affectation,commission_due,commission_payee,demande_avis,depense_rejetee4,depense_validee,devis_disponible,devis_pdf,devis_valide_paiement,dotation_caisse,dotation_caisse_recue,fonds_remis,installation_deplacee,installation_programmee,intervention_ouverte,intervention_resolue,lien_signature_pv,loyer_disponible,mot_fidelite,mot_fidelite_simple,nouveau_contact,prime_installation_payee,proforma,proforma_modifiee_pdf,proforma_pdf,rappel_confirmation_salaire,rappel_dette,rappel_echeance,rappel_entretien,rappel_loyer_disponible,rappel_proforma_expiration,rappel_solde_pose,recu_depot_chantier,recu_pdf,recu_reglement,recu_reservation,recu_vente,recu_vente_detail,relance_devis,relance_devis_expiration,relance_prospect,remise_apres_vente,rendez_vous_equipe,rendez_vous_modifie,reservation_annulee,suivi_installation,tache_assignee,tache_validee,virement_salaire,virement_salaire_credit,visite_chef,visite_client"); /* RETOURNÉ le 19/10/2026 : + recu_pdf, proforma_pdf ; le 17/10/2026 : + devis_pdf ; le 14/10/2026 : + les deux avis d'une tâche, + l'attestation de fin de contrat ; le 13/10/2026 : + les deux avis de décision du DG sur une dépense, + l'avis au chef d'une visite (son rappel, serveur, n'écrit rien), + le reçu de dépôt chantier ; le 12/10/2026 au soir : + les trois avis de rendez-vous envoyés par l'écran (les deux rappels du serveur n'écrivent rien) ; le 12/10/2026 : + l'affectation et son changement (le rappel de la veille n'écrit rien) ; le 10/10/2026 : + le loyer disponible ; le 07/10/2026 : + la part d'installation payée ; le 03/10/2026 : + l'avis de salaire (avec et sans crédit), + la commission due, + les vœux d'anniversaire, + l'avancement */
+    M.MODELES_AVEC_LIGNE.slice().sort().join(",") === "accueil_prospect,affectation_chantier,anniversaire_employe,article_disponible,attestation_disponible,avancement_employe,avenant_reserves,bon_reprise,bon_retour,changement_affectation,commission_due,commission_payee,demande_avis,depense_rejetee4,depense_validee,devis_disponible,devis_pdf,devis_valide_paiement,dotation_caisse,dotation_caisse_recue,fonds_remis,installation_deplacee,installation_programmee,intervention_ouverte,intervention_resolue,lien_signature_pv,loyer_disponible,mot_fidelite,mot_fidelite_simple,nouveau_contact,prime_installation_payee,proforma,proforma_modifiee_pdf,proforma_pdf,rappel_confirmation_salaire,rappel_dette,rappel_echeance,rappel_entretien,rappel_loyer_disponible,rappel_proforma_expiration,rappel_solde_pose,recu_depot_chantier,recu_pdf,recu_reglement,recu_reservation,recu_vente,recu_vente_detail,relance_devis,relance_devis_expiration,relance_prospect,remise_apres_vente,rendez_vous_equipe,rendez_vous_modifie,reservation_annulee,suivi_installation,tache_assignee,tache_validee,virement_salaire,virement_salaire_credit,visite_chef,visite_client"); /* RETOURNÉ le 19/10/2026 : + recu_pdf, proforma_pdf ; le 17/10/2026 : + devis_pdf ; le 14/10/2026 : + les deux avis d'une tâche, + l'attestation de fin de contrat ; le 13/10/2026 : + les deux avis de décision du DG sur une dépense, + l'avis au chef d'une visite (son rappel, serveur, n'écrit rien), + le reçu de dépôt chantier ; le 12/10/2026 au soir : + les trois avis de rendez-vous envoyés par l'écran (les deux rappels du serveur n'écrivent rien) ; le 12/10/2026 : + l'affectation et son changement (le rappel de la veille n'écrit rien) ; le 10/10/2026 : + le loyer disponible ; le 07/10/2026 : + la part d'installation payée ; le 03/10/2026 : + l'avis de salaire (avec et sans crédit), + la commission due, + les vœux d'anniversaire, + l'avancement */
 
   // LA VRAIE CHAÎNE : la ligne dans le fil, la conversation qui remonte,
   // le propriétaire qui ne bouge pas.
@@ -1754,7 +1755,7 @@ titre("⑳ 🤖 L'ASSISTANT DU NUMÉRO WHATSAPP BMI (24/09/2026, « Lance »)");
     articles.length === 2 && articles.every((a) => a.boutique === "DEMAKPOE"));
   // ⚠ RETOURNÉ le 01/10/2026 : + le métier (et la fiche quand elle est renseignée — contrôlée en ㊸).
   test("★★ un article cité ne porte QUE nom, catégorie, métier, boutique, prix, disponible (oui/non), tension, description — JAMAIS une quantité",
-    articles.every((a) => Object.keys(a).sort().join(",") === "boutique,categorie,description,disponible,metier,nom,prix,tension")
+    articles.every((a) => Object.keys(a).sort().join(",") === "boutique,categorie,description,disponible,metier,nom,prix,reste,tension") /* RETOURNÉ le 05/12/2026 : + `reste` (stock moins réservé), INTERNE — articlePourIA et texteArticles ne le rendent jamais (voir ★★ plus bas) */
     && articles.find((a) => a.nom.startsWith("Panneau")).disponible === true
     && articles.find((a) => a.nom.startsWith("Batterie")).disponible === false);
   test("★ le stock se calcule comme lib/calculs.js : initial + entrées − vendu + ajustements (10 + 2 − 5 − 1 = 6 ; 1 − 1 = 0)",
@@ -1825,8 +1826,8 @@ titre("⑳ 🤖 L'ASSISTANT DU NUMÉRO WHATSAPP BMI (24/09/2026, « Lance »)");
   // ⚠ RETOURNÉ le 14/10/2026 : + lib/horloge.js (l'heure du serveur, sans import elle aussi).
   // RETOURNÉ le 23/10/2026 : + choixSolaire.js (estCategorieConvertisseur — la catégorie d'un convertisseur).
   // ⚠ RETOURNÉ le 23/10/2026 (« a, lance ») : un cinquième import, le registre des cases de la fiche (lib/ficheArticle.js, sans import) ; pompes.js le lit aussi.
-  test("★★ la règle ne reçoit JAMAIS `db` : des listes déjà filtrées, et ses cinq imports sont la règle commune de recherche, celle des pompes, celle des convertisseurs, le registre de la fiche et l'heure du serveur",
-    !/\bdb\b/.test(codeA) && (codeA.match(/^import /mg) || []).length === 5 && /from "\.\/suggestions\.js"/.test(codeA) && /from "\.\/pompes\.js"/.test(codeA)
+  test("★★ la règle ne reçoit JAMAIS `db` : des listes déjà filtrées, et ses six imports sont la règle commune de recherche, celle des pompes, celle des convertisseurs, le registre de la fiche et l'heure du serveur",
+    !/\bdb\b/.test(codeA) && (codeA.match(/^import /mg) || []).length === 6 && /from "\.\/attenteArticle\.js"/.test(codeA) /* RETOURNÉ le 05/12/2026 : + le stock réservé */ && /from "\.\/suggestions\.js"/.test(codeA) && /from "\.\/pompes\.js"/.test(codeA)
     && /import \{ estCategorieConvertisseur \} from "\.\/choixSolaire\.js"/.test(codeA)
     && /from "\.\/ficheArticle\.js"/.test(codeA) && /from "\.\/horloge\.js"/.test(codeA)
     && (lire("src/lib/pompes.js").match(/^import /mg) || []).length === 1 && /from "\.\/ficheArticle\.js"/.test(lire("src/lib/pompes.js"))
@@ -1865,7 +1866,7 @@ titre("⑳ 🤖 L'ASSISTANT DU NUMÉRO WHATSAPP BMI (24/09/2026, « Lance »)");
     && /const articles = peutViserLeStock \? await chargerArticles\(\) : \[\];/.test(corpsR)
     // ⚠ RETOURNÉ le 24/09/2026 : les produits sont lus UNE fois
     // (chargerProduits), pour la recherche d'articles et pour l'estimation.
-    && /const chargerArticles = async \(\) => \{\s*if \(articlesCharges\) return articlesCharges;[\s\S]{0,200}chargerProduits\(\)/.test(corpsR)
+    && /const chargerArticles = async \(\{ avecReserve = false \} = \{\}\) => \{[\s\S]{0,900}chargerProduits\(\)/.test(corpsR) /* RETOURNÉ le 05/12/2026 : + `avecReserve` */
     && /const chargerProduits = async \(\) => \{\s*if \(!produitsBruts\) \{\s*const \{ data: prods \} = await admin\.from\("produits"\)/.test(corpsR));
   // ⚠ RETOURNÉ le 21/10/2026 (« Rendre à l'assistant ») : la fiche suit SANS propriétaire nouveau — elle garde
   // celui d'une conversation confiée puis rendue à l'assistant (sinon elle cesserait d'être grisée).
@@ -2051,8 +2052,8 @@ titre("㉒ 🗣 L'ASSISTANT QUI DISCUTE — l'IA bridée par les outils et par l
   // ⚠ RETOURNÉ le 24/09/2026 : un quatrième outil, estimer_solaire
   // (décisions de Timo « 1 valeur par défaut, 2 en fourchette, 3 solaire »).
   // ⚠ RETOURNÉ le 18/10/2026 : + adresses_boutiques (« b, NON pour les horaires »).
-  test("★★ neuf outils exactement (RETOURNÉ le 01/10/2026 : + calculer_total, + choisir_pompe, + panneaux_pour_pompe ; le 18/10/2026 : + adresses_boutiques, + guide_espace_client) — chercher un article, enregistrer une demande de devis, estimer le solaire, calculer un total, choisir une pompe, les panneaux d'une pompe, les adresses des boutiques, le mode d'emploi de l'espace client, passer la main — chacun avec son schéma",
-    I.OUTILS_IA.map((o) => o.name).join(",") === "chercher_article,enregistrer_demande_devis,estimer_solaire,calculer_total,choisir_pompe,panneaux_pour_pompe,adresses_boutiques,guide_espace_client,passer_conseiller"
+  test("★★ dix outils exactement (RETOURNÉ le 05/12/2026 : + noter_attente_article ; le 01/10/2026 : + calculer_total, + choisir_pompe, + panneaux_pour_pompe ; le 18/10/2026 : + adresses_boutiques, + guide_espace_client) — chercher un article, enregistrer une demande de devis, estimer le solaire, calculer un total, choisir une pompe, les panneaux d'une pompe, les adresses des boutiques, le mode d'emploi de l'espace client, passer la main — chacun avec son schéma",
+    I.OUTILS_IA.map((o) => o.name).join(",") === "chercher_article,enregistrer_demande_devis,estimer_solaire,calculer_total,choisir_pompe,panneaux_pour_pompe,adresses_boutiques,guide_espace_client,noter_attente_article,passer_conseiller"
     && I.OUTILS_IA.every((o) => o.input_schema?.type === "object" && Array.isArray(o.input_schema.required) && o.description.length > 40));
   const cherche = I.executerOutil("chercher_article", { recherche: "panneau 400" }, ctx);
   // ⚠ RETOURNÉ le 01/10/2026 : un champ VIDE (ici la tension) ne part plus — on n'écrit pas « tension : ».
@@ -2165,8 +2166,8 @@ titre("㉒ 🗣 L'ASSISTANT QUI DISCUTE — l'IA bridée par les outils et par l
   // LE calcul de l'application — trois imports, tous des règles sans réseau.
   // ⚠ RETOURNÉ le 01/10/2026 : + la règle des pompes (choisir_pompe).
   // ⚠ RETOURNÉ le 18/10/2026 : + le mode d'emploi de l'espace client (guide_espace_client).
-  test("★★ la règle ne parle JAMAIS au réseau et ne reçoit jamais `db` : aucun fetch, cinq imports (assistant à menu, lecture des appareils, choix du matériel, pompes, mode d'emploi de l'espace client)",
-    !/fetch\(/.test(codeI) && !/\bdb\b/.test(codeI) && (codeI.match(/^import /mg) || []).length === 5 && /from "\.\/pompes\.js"/.test(codeI) && /from "\.\/guideEspaceClient\.js"/.test(codeI)
+  test("★★ la règle ne parle JAMAIS au réseau et ne reçoit jamais `db` : aucun fetch, six imports (attente d'article, assistant à menu, lecture des appareils, choix du matériel, pompes, mode d'emploi de l'espace client)",
+    !/fetch\(/.test(codeI) && !/\bdb\b/.test(codeI) && (codeI.match(/^import /mg) || []).length === 6 && /from "\.\/attenteArticle\.js"/.test(codeI) /* RETOURNÉ le 05/12/2026 : + l'attente d'un article */ && /from "\.\/pompes\.js"/.test(codeI) && /from "\.\/guideEspaceClient\.js"/.test(codeI)
     && /from "\.\/assistantWhatsapp\.js"/.test(codeI) && /from "\.\/besoinSolaire\.js"/.test(codeI) && /from "\.\/choixSolaire\.js"/.test(codeI));
 
   // ── LE SERVEUR : l'IA d'abord, le menu en repli, et rien d'écrit avant l'envoi
@@ -2180,7 +2181,7 @@ titre("㉒ 🗣 L'ASSISTANT QUI DISCUTE — l'IA bridée par les outils et par l
   test("★★ l'IA reçoit la consigne, la mémoire du fil, et exécute les outils par `executerOutil` avec les articles RÉELS chargés à la demande ; sa réponse passe par le juge puis `reponseDepuisIA`",
     // ⚠ RETOURNÉ le 01/10/2026 : converserAvecJuge (une réponse jetée se réécrit une fois), le juge vient de lui.
     /converserAvecJuge\(\{\s*consigne: consignePour\(\{ client: clientIA, nouvelle, presentation, metiers: domainesPourIA\(boutiques\), memo: memoAssistant\(boutiques\), rendu: !!decision\.rendu, dejaVu: [^}]* \}\),\s*messages: messagesPourIA\(fil\),\s*appeler: \(corps\) => appelerIA\(corps, ia\),/.test(corpsR)
-    && /executerOutil\(nom, entree, \{[^}]*?articles: \["chercher_article", "calculer_total", "choisir_pompe", "panneaux_pour_pompe"\]\.includes\(nom\) \? await chargerArticles\(\) : \[\],/.test(corpsR)
+    && /executerOutil\(nom, entree, \{[^}]*?articles: \["chercher_article", "calculer_total", "choisir_pompe", "panneaux_pour_pompe", "noter_attente_article"\]\.includes\(nom\)\s*\? await chargerArticles\(\{ avecReserve: [^}]*\}\)\s*: \[\],/.test(corpsR) /* RETOURNÉ le 05/12/2026 */
     && /const juge = conv\.juge;[\s\S]{0,200}r = reponseDepuisIA\(\{ texte: conv\.texte, effets: conv\.effets, juge, nouvelle, presentation, nom: clientIA\?\.nom \|\| "" \}\);/.test(corpsR)
     && /articlesPourAssistant\(\{[\s\S]{0,300}boutiques,/.test(corpsR));
   test("★★ RIEN N'EST ÉCRIT TANT QUE LE MESSAGE N'EST PAS PARTI, IA comprise : un seul envoi YCloud, APRÈS l'IA et le menu, AVANT toute écriture",
@@ -3769,7 +3770,7 @@ titre("㊸ L'ASSISTANT VOIT NOS MÉTIERS ET LA FICHE DE TOUS LES ARTICLES, ET CH
   test("★★ les métiers arrivent dans la consigne AVEC leurs familles (« Forage (Pompe, Tuyaux) »), boutiques réelles seulement",
     /Forage \(Pompe, Tuyaux\)/.test(I.consignePour({ metiers: I.domainesPourIA(boutiques) })) && !/Entraînement/.test(I.consignePour({ metiers: I.domainesPourIA(boutiques) })));
   test("★ le serveur donne à choisir_pompe le MÊME stock et les frottements réglés (boutiques réelles)",
-    /\["chercher_article", "calculer_total", "choisir_pompe", "panneaux_pour_pompe"\]\.includes\(nom\) \? await chargerArticles\(\)/.test(lire("api/whatsapp-entrant.js"))
+    /\["chercher_article", "calculer_total", "choisir_pompe", "panneaux_pour_pompe", "noter_attente_article"\]\.includes\(nom\)\s*\? await chargerArticles\(/.test(lire("api/whatsapp-entrant.js")) /* RETOURNÉ le 05/12/2026 */
     && /pertesPct: \(reelles\.find\(\(b\) => Number\(b\.pertes_tuyau_pct\) > 0\)/.test(lire("api/whatsapp-entrant.js")));
 }
 
@@ -5318,7 +5319,7 @@ titre("60 🗣 L'ASSISTANT NE VOIT PLUS UNE MOITIÉ DE LA CONVERSATION (18/10/20
   const fautifs = fichiersApi.filter((f) => {
     const src = sansComm(lire(`api/${f}`));
     const lectures = src.match(/from\("messages"\)\s*\.select\([^)]*\)[^;]*/g) || [];
-    return lectures.some((l) => !/\.(eq|or|gte|range)\(/.test(l));
+    return lectures.some((l) => !/\.(eq|or|gte|range|like)\(/.test(l)); // RETOURNÉ le 05/12/2026 : + `like` (une lecture par PRÉFIXE d'id — les attentes d'articles — est bornée, pas entière)
   });
   test(`★★★ aucune fonction serveur ne lit la table des messages EN ENTIER (la base n'en rend que 1 000)${fautifs.length ? ` — fautif : ${fautifs.join(", ")}` : ""}`, fautifs.length === 0);
   const TB = sansComm(lire("api/_tables.js"));
@@ -6721,7 +6722,7 @@ titre("72 🎤 LES NOTES VOCALES ENVOYÉES PAR BMI, RANGÉES 30 JOURS DANS L'ESP
   test("★★ un espace absent ne fait pas tomber la tournée : un bilan avec son motif, jamais une erreur",
     bilanPanne.effaces === 0 && /Bucket not found/.test(bilanPanne.pourquoi || ""));
   test("★★ la tournée de 7 h appelle l'effacement et en rend le bilan",
-    /const vocaux = await purgerVocauxStockes\(admin, aujourdhui\)/.test(sansC(lire("api/rappels-du-matin.js"))) && /relances_assistant, vocaux, salaires: salaires\.bilan \}/.test(lire("api/rappels-du-matin.js")) /* RETOURNÉ le 31/10/2026 : + le bilan de la relance de salaire */);
+    /const vocaux = await purgerVocauxStockes\(admin, aujourdhui\)/.test(sansC(lire("api/rappels-du-matin.js"))) && /relances_assistant, attentes_articles, vocaux, salaires: salaires\.bilan \}/.test(lire("api/rappels-du-matin.js")) /* RETOURNÉ le 31/10/2026 : + le bilan de la relance de salaire */);
 
   // ---- Le SQL et les gardes ----
   const sql = lire("supabase/vocaux-1-espace.sql");
@@ -8153,6 +8154,48 @@ console.log("\n88 🆕 Nouveau prospect / client : l'avis WhatsApp au chef d'éq
   test("★ l'écran envoie l'avis APRÈS l'enregistrement de l'annulation, sans repli, sur l'espace de la boutique, et seulement par annulerReservation et par noterRemboursementTardif", /phraseAnnulation\(r2\.dette\)\);[^]*?envoyerRecuSansQuestion\(\{\s*envoi: envoiReservationAnnulee\(\{ reservation: r2\.dette[^]*?espaceFormation: !!bqA\.formation/.test(dj) && (dj.match(/envoiReservationAnnulee\(/g) || []).length === 2 /* RETOURNÉ le 30/11/2026 : + « Noter l'argent rendu » */ && /Noter l'argent rendu/.test(dj) && /bqT = bqDe\(r2\.dette\.boutique\)/.test(dj));
   const lp = readFileSync("src/lib/lignesPrivees.js", "utf8");
   test("★ la ligne du fil est privée et se recompose depuis la réservation annulée", M.MODELES_PRIVES.includes("reservation_annulee") && /m\.wa_modele === "reservation_annulee"/.test(lp) && /envoiReservationAnnulee\(\{ reservation: r,/.test(lp));
+}
+
+// ═══════════════════════════════════════════════════════════
+titre("86 🔔 PRÉVENIR LE CLIENT QUAND L'ARTICLE ARRIVE (05/12/2026, « 1 oui, 2 choix du vendeur, 3 oui, 4 fermeture après 30 jours, 5 OUI du client »)");
+{
+  const sortieAt = join(process.cwd(), "scripts", "_bundle-attente.tmp.mjs");
+  await build({ entryPoints: ["src/lib/attenteArticle.js"], bundle: true, format: "esm", platform: "node", outfile: sortieAt, logLevel: "silent", loader: { ".js": "jsx" }, external: ["react", "react-dom"] });
+  const A = await import(pathToFileURL(sortieAt).href);
+  unlinkSync(sortieAt);
+  const t0 = "2026-12-05T08:00:00.000Z";
+  const plus = (jours) => new Date(Date.parse(t0) + jours * 86400000).toISOString();
+  const att = A.construireAttente({ id: "waatt_90112233_x", tel: "+228 90 11 22 33", nom: "KOFFI", lignes: [{ article: "Rail 4,2 m", qte: 6, boutique: "" }], par: "ANGELE", par_id: "u1", maintenant: t0 });
+  const rail = { id: "p1", nom: "Rail 4,2 m", boutique: "BMI DEMAKPOE" };
+  const stock = (n) => () => n;
+  const ctx = (n, reserve = null) => ({ produits: [rail], reelles: new Set(["BMI DEMAKPOE"]), stockDe: stock(n), reserve });
+  test("★ « 1 oui » : prêt seulement quand le stock couvre LA QUANTITÉ demandée (5 pour 6 : rien ; 6 : un envoi)", A.groupesAPrevenir([att], ctx(5), t0).length === 0 && A.groupesAPrevenir([att], ctx(6), t0).length === 1);
+  const reserveCarte = new Map([[`${rail.boutique}|${rail.id}`, 2]]);
+  const cleRes = A.reserveDe(new Map([["x", 1]]), rail) === 0;
+  test("★ le matériel réservé pour un chantier ne compte pas (6 en stock, 2 réservés : 4 disponibles, rien ne part)", cleRes && A.disponibilitePour(att.lignes[0], { produits: [rail], stockDe: stock(6), reserve: { get: () => 2 } }) === null);
+  test("★ « 2 » : une boutique choisie ne se déclenche que par SA boutique ; « n'importe laquelle » par la boutique qui en a assez", A.groupesAPrevenir([A.construireAttente({ id: "waatt_1_a", tel: "90112233", lignes: [{ article: "Rail 4,2 m", qte: 1, boutique: "BMI APESSITO" }], maintenant: t0 })], ctx(9), t0).length === 0);
+  test("★ le mur : une boutique de formation n'envoie jamais (hors de `reelles`), une attente de formation non plus", A.groupesAPrevenir([att], { ...ctx(9), reelles: new Set(["AUTRE"]) }, t0).length === 0 && A.groupesAPrevenir([{ ...att, formation: true }], ctx(9), t0).length === 0 && /formation/i.test(A.critiqueAttente({ profile: { role: "vendeur" }, tel: "90112233", lignes: [{ article: "x", qte: 1 }], formation: true })));
+  test("★ « 3 oui » : tout employé qui vend note ; ni le client ni le comptable ; numéro, article et quantité exigés", A.peutNoterAttente({ role: "vendeur" }) && A.peutNoterAttente({ role: "gerant" }) && !A.peutNoterAttente({ role: "client" }) && !A.peutNoterAttente({ role: "comptable" }) && A.critiqueAttente({ profile: { role: "vendeur" }, tel: "123", lignes: [{ article: "x", qte: 1 }] }) !== "" && A.critiqueAttente({ profile: { role: "vendeur" }, tel: "90112233", lignes: [] }) !== "" && A.critiqueAttente({ profile: { role: "vendeur" }, tel: "90112233", lignes: [{ article: "x", qte: 0 }] }) !== "" && A.critiqueAttente({ profile: { role: "vendeur" }, tel: "90112233", lignes: [{ article: "x", qte: 2 }] }) === "");
+  test("★ « 4 » : fermée toute seule après 30 jours (29 : encore ouverte), rien n'est prévenu ensuite", A.etatAttente(att, plus(29)) === "attend" && A.etatAttente(att, plus(30)) === "expiree" && A.groupesAPrevenir([att], ctx(9), plus(31)).length === 0);
+  test("★ un refus de WhatsApp se retente une fois par jour au plus, trois fois en tout, puis « refusée »", (() => { let a = A.attenteApresRefus(att, plus(1)); const trop_tot = A.groupesAPrevenir([a], ctx(9), plus(1.5)).length === 0; const ok1 = A.groupesAPrevenir([a], ctx(9), plus(2)).length === 1; a = A.attenteApresRefus(A.attenteApresRefus(a, plus(2)), plus(3)); return trop_tot && ok1 && A.etatAttente(a, plus(4)) === "refusee" && A.groupesAPrevenir([a], ctx(9), plus(5)).length === 0; })());
+  const g = A.groupesAPrevenir([att], ctx(9), t0)[0];
+  const apres = A.attenteApresEnvoi(att, g, plus(1));
+  test("★ après l'envoi : la ligne est marquée prévenue avec sa boutique, l'attente passe « prévenue », plus aucun envoi (jamais deux fois)", apres.lignes[0].prevenu_boutique === "BMI DEMAKPOE" && A.etatAttente(apres, plus(1)) === "prevenue" && A.groupesAPrevenir([apres], ctx(9), plus(2)).length === 0);
+  const env = A.envoiDuGroupe(g, null);
+  test("★ le message : modèle `article_disponible`, trois trous dans l'ordre (client, articles, boutique), « 6 × Rail 4,2 m » ; sans nom « cher client »", env.modele === "article_disponible" && env.variables.length === 3 && env.variables[0] === "KOFFI" && env.variables[1] === "6 × Rail 4,2 m" && env.variables[2] === "BMI DEMAKPOE" && M.envoiArticleDisponible({ client: "", articles: ["x"], boutique: "B" }).variables[0] === "cher client");
+  const txt = M.TEXTE_ARTICLE_DISPONIBLE;
+  test("★ le texte à créer chez YCloud : {{1}}, {{2}}, {{3}} dans l'ordre, avec les contacts de BMI ; modèle commercial (🔕 STOP) et serveur seul", [1, 2, 3].every((i, k) => txt.indexOf(`{{${i}}}`) > (k ? txt.indexOf(`{{${i - 1}}}`) : -1)) && /contact@bmitogo\.com/.test(txt) && !txt.includes("{{4}}") && M.MODELES.article_disponible.categorie === "marketing");
+  const catalogue = [{ nom: "Rail 4,2 m", boutique: "BMI DEMAKPOE", reste: 2 }, { nom: "Panneau 550W", boutique: "BMI DEMAKPOE", reste: 40 }];
+  const ia1 = A.verifierAttenteIA({ demandes: [{ article: "rail 4,2 m", quantite: 6 }], articles: catalogue });
+  test("★ « 5 » assistant : note l'article du catalogue en rupture / insuffisant ; refuse l'inconnu, le déjà disponible, la quantité non dite", ia1.ok && ia1.lignes[0].qte === 6 && !A.verifierAttenteIA({ demandes: [{ article: "Fusée", quantite: 1 }], articles: catalogue }).ok && A.verifierAttenteIA({ demandes: [{ article: "Panneau 550W", quantite: 4 }], articles: catalogue }).dejaDisponible === true && !A.verifierAttenteIA({ demandes: [{ article: "Rail 4,2 m" }], articles: catalogue }).ok);
+  const wI = readFileSync("api/whatsapp-entrant.js", "utf8");
+  const aI = readFileSync("src/lib/assistantIA.js", "utf8");
+  test("★ « 5 OUI du client » : l'outil exige `accord_client` à vrai, la consigne dit de demander et d'attendre le oui, l'assistant ne dit JAMAIS la quantité en stock (`reste` interne)", /accord_client/.test(aI) && /accord_client/.test(wI + aI) && /ASSEZ_POUR|assez_pour_la_quantite_demandee/.test(aI) && !/\breste\b/.test(aI.slice(aI.indexOf("articlePourIA"), aI.indexOf("articlePourIA") + 600)));
+  const sA = readFileSync("api/_attentesArticles.js", "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  test("★ le serveur : rien n'est écrit avant l'accord de WhatsApp, la ligne est RÉSERVÉE d'abord, le STOP écarte, la formation n'est jamais lue", sA.indexOf("reserve_jusqua") < sA.indexOf("envoyerYCloud(") && sA.indexOf("envoyerYCloud(") < sA.indexOf("attenteApresEnvoi(") && /numeroEnStopSurLaBase/.test(sA) && /!b\.formation/.test(sA) && /MODELES_COMMERCIAUX/.test(readFileSync("src/lib/stopCommercial.js", "utf8")));
+  test("★ trois déclencheurs : l'adresse d'arrivée, la tournée de 7 h et celle de 17 h", /prevenirLesClientsAttente/.test(wI) && /prevenirLesClientsAttente/.test(readFileSync("api/rappels-du-matin.js", "utf8")) && /prevenirLesClientsAttente/.test(readFileSync("api/rappels-du-soir.js", "utf8")));
+  const vJ = readFileSync("src/screens/Ventes.jsx", "utf8");
+  test("★ 💰 Ventes porte le cadre des attentes, et le choix « Prévenir le client quand l'article arrive » quand le stock manque", /<AttentesArticles db=\{db\}/.test(vJ) && /Prévenir le client quand l'article arrive/.test(vJ));
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);

@@ -60,6 +60,7 @@ import { estPompe } from "./pompes.js";
 import { estCategorieConvertisseur } from "./choixSolaire.js";
 import { CHAMPS_CLIENT, CLES_CLIENT, valeurDiteDe, bouClair } from "./ficheArticle.js";
 import { maintenantISO } from "./horloge.js";
+import { reserveParBoutiqueProduit, reserveDe } from "./attenteArticle.js";
 
 export const NOM_ASSISTANT = "Assistant BMI TOGO";
 // Le `de_id` des lignes qu'il écrit : jamais celui d'une personne.
@@ -433,15 +434,22 @@ export const nomsDesMetiers = (boutiques) => {
   return m;
 };
 
-export function articlesPourAssistant({ produits = [], boutiques = [], ventes = [], ajustements = [] } = {}) {
+export function articlesPourAssistant({ produits = [], boutiques = [], ventes = [], ajustements = [], chantiers = null } = {}) {
   const reelles = new Set((boutiques || []).filter((b) => b && b.nom && !b.formation).map((b) => b.nom));
   const metiers = nomsDesMetiers(boutiques);
+  // 🔔 05/12/2026 : `reste` = le stock moins le matériel RÉSERVÉ pour un
+  // chantier (lib/attenteArticle.js). ⚠ Il ne sort JAMAIS vers le client :
+  // `articlePourIA` et `texteArticles` choisissent leurs champs un par un ;
+  // seul l'outil `noter_attente_article` le lit, pour savoir si la quantité
+  // demandée manque. `disponible` ne change pas (il ignore le réservé, comme avant).
+  const reserve = chantiers ? reserveParBoutiqueProduit(chantiers, ventes) : null;
   return (produits || [])
     .filter((p) => p && p.nom && reelles.has(p.boutique))
     .map((p) => ({
       nom: String(p.nom), categorie: String(p.categorie || ""), boutique: String(p.boutique),
       metier: p.domaine ? String(metiers[p.domaine] || p.domaine) : "",
       prix: Number(p.prix_vente || 0), disponible: stockDepuisLignes(p, ventes, ajustements) > 0,
+      reste: stockDepuisLignes(p, ventes, ajustements) - reserveDe(reserve, p),
       tension: String(p.tension || ""),
       description: noteAssistantDe(p),
       ...ficheArticleAssistant(p),

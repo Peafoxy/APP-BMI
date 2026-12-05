@@ -54,6 +54,11 @@ import { configurerWebPush, envoyerAuxPersonnes } from "./_push.js";
 // 🤖 La relance du client qui s'est tu (17/10/2026) : la règle vit dans
 // lib/relanceAssistant.js, le geste serveur dans api/_relanceAssistant.js.
 import { relancerLesConversations } from "./_relanceAssistant.js";
+// 🔔 Prévenir le client quand l'article attendu arrive (05/12/2026) : la règle
+// vit dans lib/attenteArticle.js, le geste serveur dans api/_attentesArticles.js.
+import { randomUUID } from "node:crypto";
+import { prevenirLesClientsAttente } from "./_attentesArticles.js";
+import { PREFIXE_ATTENTE, attentesDe, lignesNouvelles, construireAttente, idAttente, AUTEUR_ASSISTANT_ATTENTE } from "../src/lib/attenteArticle.js";
 
 // ---- 🤖 LA RELANCE, PROFITANT DES NOUVELLES DE WHATSAPP (17/10/2026) ----
 // Timo : « 20 h après la dernière discussion avec le client, il peut relancer ».
@@ -66,7 +71,23 @@ import { relancerLesConversations } from "./_relanceAssistant.js";
 const ECART_RELANCES_MS = 3 * 60 * 1000;
 const BUDGET_RELANCE_MS = 12000;
 let prochaineRelance = 0;
+// 🔔 05/12/2026 : le même appel regarde aussi si un article attendu est arrivé
+// en stock (au plus toutes les 15 minutes par serveur réveillé ; deux lectures
+// de tables seulement s'il existe une attente ouverte).
+const ECART_ATTENTES_MS = 15 * 60 * 1000;
+let prochaineAttente = 0;
+async function prevenirSiLeMoment(admin, debut, boutiques = null) {
+  if (Date.now() - debut > BUDGET_RELANCE_MS || Date.now() < prochaineAttente) return null;
+  prochaineAttente = Date.now() + ECART_ATTENTES_MS;
+  try {
+    return await prevenirLesClientsAttente(admin, { boutiques, limite: 3 });
+  } catch (e) {
+    console.error("[whatsapp-entrant] attentes d'articles", e?.message || e);
+    return null;
+  }
+}
 async function relancerSiLeMoment(admin, debut, boutiques = null) {
+  await prevenirSiLeMoment(admin, debut, boutiques);
   if (Date.now() - debut > BUDGET_RELANCE_MS || Date.now() < prochaineRelance) return null;
   prochaineRelance = Date.now() + ECART_RELANCES_MS;
   try {
@@ -477,20 +498,30 @@ export async function repondreParAssistant({ admin, boutiques, fil: filRecu, pro
     }
     return produitsBruts;
   };
-  const chargerArticles = async () => {
-    if (articlesCharges) return articlesCharges;
-    const [produits, { data: vts }, { data: ajs }] = await Promise.all([
-      chargerProduits(),
-      admin.from("ventes").select("id, data"),
-      admin.from("ajustements").select("data"),
-    ]);
-    articlesCharges = articlesPourAssistant({
-      produits,
-      boutiques,
-      ventes: (vts || []).map((l) => ({ ...(l.data || {}), id: l.id })).filter((v) => !estSupprime(v)),
-      ajustements: (ajs || []).map((l) => l.data || {}),
-    });
-    return articlesCharges;
+  // 🔔 `avecReserve` (05/12/2026) : le stock moins le matériel RÉSERVÉ pour un
+  // chantier — seulement pour noter une attente ou comparer à une quantité.
+  let ventesCharges = null;
+  let ajustementsCharges = null;
+  let articlesAvecReserve = null;
+  const chargerArticles = async ({ avecReserve = false } = {}) => {
+    if (avecReserve ? articlesAvecReserve : articlesCharges) return avecReserve ? articlesAvecReserve : articlesCharges;
+    if (!ventesCharges) {
+      const [{ data: vts }, { data: ajs }] = await Promise.all([
+        admin.from("ventes").select("id, data"),
+        admin.from("ajustements").select("data"),
+      ]);
+      ventesCharges = (vts || []).map((l) => ({ ...(l.data || {}), id: l.id })).filter((v) => !estSupprime(v));
+      ajustementsCharges = (ajs || []).map((l) => l.data || {});
+    }
+    const produits = await chargerProduits();
+    let chantiers = null;
+    if (avecReserve) {
+      const { data: chs } = await admin.from("clients_installes").select("id, data");
+      chantiers = (chs || []).map((l) => ({ ...(l.data || {}), id: l.id })).filter((c) => !estSupprime(c));
+    }
+    const liste = articlesPourAssistant({ produits, boutiques, ventes: ventesCharges, ajustements: ajustementsCharges, chantiers });
+    if (avecReserve) articlesAvecReserve = liste; else articlesCharges = liste;
+    return liste;
   };
   // ⚠ LE MUR : l'estimation ne regarde que les boutiques RÉELLES (une
   // boutique de formation a des prix d'entraînement) ; chacune chiffre avec
@@ -530,7 +561,9 @@ export async function repondreParAssistant({ admin, boutiques, fil: filRecu, pro
           // 🧮 Le total (calculer_total) lit le MÊME stock que la recherche.
           // 💧 Le choix d'une pompe aussi (01/10/2026) : les pompes du MÊME
           // stock, et les frottements réglés dans ⚙ Paramètres (réelles).
-          articles: ["chercher_article", "calculer_total", "choisir_pompe", "panneaux_pour_pompe"].includes(nom) ? await chargerArticles() : [],
+          articles: ["chercher_article", "calculer_total", "choisir_pompe", "panneaux_pour_pompe", "noter_attente_article"].includes(nom)
+            ? await chargerArticles({ avecReserve: nom === "noter_attente_article" || (nom === "chercher_article" && Number(entree?.quantite) > 0) })
+            : [],
           pertesPct: (reelles.find((b) => Number(b.pertes_tuyau_pct) > 0) || {}).pertes_tuyau_pct,
           client: clientIA,
           // 📍 Les adresses des boutiques (18/10/2026) : les RÉELLES (le mur).
@@ -611,6 +644,26 @@ export async function repondreParAssistant({ admin, boutiques, fil: filRecu, pro
     if (errP) console.error("[whatsapp-entrant] assistant : demande de devis non enregistrée", errP);
   }
 
+  // 🔔 L'attente d'un article, notée par l'assistant APRÈS l'accord du client
+  // (05/12/2026) : rangée seulement maintenant que sa réponse est PARTIE, et
+  // jamais deux fois le même article pour ce numéro.
+  if (r.attente && Array.isArray(r.attente.lignes) && r.attente.lignes.length) {
+    try {
+      const { data: deja } = await admin.from("messages").select("id, data").like("id", `${PREFIXE_ATTENTE}${cle}%`);
+      const nouvelles = lignesNouvelles(attentesDe((deja || []).map((l) => ({ ...(l.data || {}), id: l.id }))), from, r.attente.lignes, ts);
+      if (nouvelles.length) {
+        const att = construireAttente({
+          id: idAttente(from, randomUUID().slice(0, 8)), tel: String(from), nom: r.attente.nom || client?.nom || "",
+          lignes: nouvelles, source: "assistant", par: AUTEUR_ASSISTANT_ATTENTE.nom, par_id: AUTEUR_ASSISTANT_ATTENTE.id, formation: false, maintenant: ts,
+        });
+        const { error: errA } = await admin.from("messages").insert({ id: att.id, data: att, updated_at: ts });
+        if (errA) console.error("[whatsapp-entrant] attente d'article non enregistrée", errA.message);
+      }
+    } catch (e) {
+      console.error("[whatsapp-entrant] attente d'article", e?.message || e);
+    }
+  }
+
   // La fiche légère suit (dernier message). L'assistant ne s'approprie rien —
   // ⚠ et ne retire rien non plus (21/10/2026) : une conversation CONFIÉE puis
   // rendue à l'assistant garde son propriétaire sur la fiche, sinon elle
@@ -621,7 +674,7 @@ export async function repondreParAssistant({ admin, boutiques, fil: filRecu, pro
     const { error: errFiche } = await admin.from("messages").upsert({ id: fiche.id, data: fiche, updated_at: fiche.ts });
     if (errFiche) console.error("whatsapp-entrant : fiche de conversation non posée", errFiche);
   }
-  return { repondu: true, conseiller: !!r.conseiller, devis: !!r.demandeDevis, nom, etape: r.etape, ia: !!r.ia };
+  return { repondu: true, conseiller: !!r.conseiller, devis: !!r.demandeDevis, attente: !!r.attente, nom, etape: r.etape, ia: !!r.ia };
 }
 
 // ---------------------------------------------------------------

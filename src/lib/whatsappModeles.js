@@ -364,6 +364,12 @@ export const MODELES = {
   // résolue d'un coup n'envoie que « résolue »). lib/interventions.js.
   intervention_ouverte: { categorie: "utility", variables: ["client", "installation", "panne", "technicien"] },
   intervention_resolue: { categorie: "utility", variables: ["client", "installation", "date", "solution"] },
+  // 🔔 05/12/2026 (Timo : « un client qui demande si les rails sont disponibles,
+  // on dit non… on l'enregistre… dès que le stock reçoit une entrée, il reçoit
+  // un message : l'article est disponible, avec le nom de la boutique »).
+  // MARKETING (une invitation à acheter). SERVEUR SEUL (la règle de l'attente
+  // vit dans lib/attenteArticle.js) : pas dans MODELES_EN_SERVICE.
+  article_disponible: { categorie: "marketing", variables: ["client", "article", "boutique"] },
 };
 
 export const NOMS_MODELES = Object.keys(MODELES);
@@ -1059,6 +1065,7 @@ const LIGNES_ENVOI = {
   rappel_entretien: ([client, installation, date]) => `Rappel automatique de l'entretien de l'installation ${installation} de ${client}, prévu le ${date}.`,
   intervention_ouverte: ([client, installation, panne, technicien]) => `Intervention prise en charge sur l'installation ${installation} de ${client} : ${panne} (${technicien}).`,
   intervention_resolue: ([client, installation, date, solution]) => `Intervention résolue le ${date} sur l'installation ${installation} de ${client} : ${solution}`,
+  article_disponible: ([client, article, boutique]) => `Article disponible : ${client} prévenu que ${article} est disponible à ${boutique}.`,
   rappel_proforma_expiration: ([client, numero, date, montant, fin]) => `Rappel automatique : la proforma N° ${numero} du ${date} (${montant}) de ${client} expire le ${fin}, 📎 PDF joint.`,
   relance_devis_expiration: ([client, domaine, montant, date, fin]) => `Relance automatique du devis ${domaine} de ${montant} (établi le ${date}) à ${client} : offre valable jusqu'au ${fin}.`,
   devis_valide_paiement: ([client, montant, contrat, boutique]) => `Devis validé de ${montant} (contrat ${contrat}) : merci envoyé à ${client}, paiement en boutique ${boutique}.`,
@@ -1593,6 +1600,22 @@ const BLOC_CONTACT_COURT = [
   "",
   "BMI TOGO — Les bâtiments modernes et intelligents",
 ];
+// 🔔 L'ARTICLE ATTENDU EST DISPONIBLE (05/12/2026) — le texte PROPOSÉ à Timo,
+// à créer chez YCloud mot pour mot (marketing, fr). {{2}} = le ou les articles
+// (nom, avec la quantité quand elle dépasse 1), {{3}} = le nom de la boutique.
+export const TEXTE_ARTICLE_DISPONIBLE = [
+  "Bonjour {{1}}, bonne nouvelle : ce que vous attendiez est maintenant disponible chez BMI TOGO : {{2}}, boutique {{3}}.",
+  "Passez nous voir ou répondez simplement à ce message.",
+  "",
+  ...BLOC_CONTACT_COURT,
+].join("\n");
+export function envoiArticleDisponible({ client, articles, boutique }) {
+  const liste = (articles || []).map((a) => texteVariable(a)).filter(Boolean).join(", ");
+  if (!liste || !texteVariable(boutique)) return null;
+  const phrase = liste.length > 200 ? `${liste.slice(0, 197)}…` : liste;
+  return { modele: "article_disponible", variables: [texteVariable(client) || "cher client", phrase, texteVariable(boutique)] };
+}
+
 // 📎 Le texte de `devis_pdf` (17/10/2026), à créer chez YCloud mot pour mot.
 // Timo, le jour même : « pour toute question et éclaircissement : les contacts
 // et le site de BMI » — le bloc court commun, jamais recopié.

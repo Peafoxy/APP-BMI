@@ -43,6 +43,8 @@ export const MODELES_COMMERCIAUX = [
   "demande_avis",
   // ⌛ 15/11/2026 : le rappel d'expiration d'une proforma (une offre).
   "rappel_proforma_expiration",
+  // 🔔 05/12/2026 : l'article attendu est disponible (une invitation à acheter).
+  "article_disponible",
 ];
 export const estModeleCommercial = (modele) => MODELES_COMMERCIAUX.includes(String(modele || ""));
 

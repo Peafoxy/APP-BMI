@@ -58,6 +58,7 @@ import { fusionnerPaie } from "../src/lib/paie.js";
 import { rappelerLesRendezVous } from "./_rendezVous.js";
 import { attestationsEtFermetures } from "./_attestationSortie.js";
 import { relancerLesConversations } from "./_relanceAssistant.js";
+import { prevenirLesClientsAttente } from "./_attentesArticles.js";
 import { purgerVocauxStockes } from "./_vocauxStockes.js";
 import { relancesSalaireDuJour, notificationRelanceSalaire, paieApresRelance, ligneRelanceSalaire, enteteApresRelanceSalaire, MODELE_RELANCE_SALAIRE } from "../src/lib/relanceSalaire.js";
 
@@ -119,14 +120,16 @@ export default async function handler(req, res) {
     // 🤖 Le filet de la relance de l'assistant (17/10/2026) : les conversations
     // arrivées à leur 20e heure pendant la nuit, que personne n'a réveillées.
     const relances_assistant = await relancerLesConversations(admin, { boutiques: db.boutiques, limite: 5, delaiIA: 20000 }).catch((e) => ({ relances: 0, pourquoi: e?.message || "erreur" }));
+    // 🔔 Les articles attendus arrivés en stock : le client est prévenu (05/12/2026).
+    const attentes_articles = await prevenirLesClientsAttente(admin, { boutiques: db.boutiques, limite: 30 }).catch((e) => ({ envoyes: 0, pourquoi: e?.message || "erreur" }));
     // 🎤 Les notes vocales envoyées par BMI ne se gardent que 30 jours
     // (21/10/2026) : les jours plus vieux s'effacent de l'espace privé.
     const vocaux = await purgerVocauxStockes(admin, aujourdhui);
-    if (!configurerWebPush()) return res.status(500).json({ error: "Notifications non configurées sur le serveur (VAPID_PRIVATE_KEY).", relances, proformas, entretiens: entretiens.bilan, avis, soldes: soldes.bilan, anniversaires, rendez_vous, attestations: attestations.bilan, relances_assistant, vocaux, salaires: salaires.bilan });
+    if (!configurerWebPush()) return res.status(500).json({ error: "Notifications non configurées sur le serveur (VAPID_PRIVATE_KEY).", relances, proformas, entretiens: entretiens.bilan, avis, soldes: soldes.bilan, anniversaires, rendez_vous, attestations: attestations.bilan, relances_assistant, attentes_articles, vocaux, salaires: salaires.bilan });
     const envois = [...rappelsDuMatin(db, aujourdhui), ...entretiens.notifications, ...salaires.notifications, ...soldes.notifications, ...attestations.notifications,
       ...(finsDeContrat ? [fabriquerEnvoi({ ...finsDeContrat, ecran: "users" })].filter(Boolean) : [])];
     const bilan = envois.length ? await envoyerAuxPersonnes(admin, envois) : { appareils: 0, envoyes: 0, retires: 0 };
-    return res.status(200).json({ ok: true, jour: aujourdhui, rappels: envois.length, ...bilan, relances, proformas, entretiens: entretiens.bilan, avis, soldes: soldes.bilan, anniversaires, rendez_vous, attestations: attestations.bilan, relances_assistant, vocaux, salaires: salaires.bilan });
+    return res.status(200).json({ ok: true, jour: aujourdhui, rappels: envois.length, ...bilan, relances, proformas, entretiens: entretiens.bilan, avis, soldes: soldes.bilan, anniversaires, rendez_vous, attestations: attestations.bilan, relances_assistant, attentes_articles, vocaux, salaires: salaires.bilan });
   } catch (e) {
     return res.status(500).json({ error: e?.message || "Erreur serveur" });
   }

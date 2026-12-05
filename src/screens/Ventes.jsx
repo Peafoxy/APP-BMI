@@ -8,6 +8,10 @@ import { phraseRappelProforma } from "../lib/rappelProforma";
 import { useCible, useCibleBoutique } from "../components/cibleEcran";
 import { useState, useEffect, Fragment } from "react";
 import { maintenantISO } from "../lib/horloge";
+// 🔔 Prévenir le client quand l'article attendu arrive (05/12/2026).
+import { AttentesArticles } from "../components/AttentesArticles";
+import { preparerAttente, rangerAttente, boutiquesDAttente } from "../components/gestesAttente";
+import { TOUTES_LES_BOUTIQUES, cleTelAttente } from "../lib/attenteArticle";
 import { correspond } from "../lib/suggestions";
 import { genererProforma } from "../pdf";
 import { lignesAvecFiche } from "../lib/pompes.js";
@@ -1183,7 +1187,7 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
       // l'encaissement n'a lieu qu'une fois le stock réellement arrivé.
       const choix = await uChoix(
         `Stock insuffisant pour : ${noms}.\nIl manque : ${nomsManque}.\n\nComment voulez-vous procéder ?`,
-        ["Le client paie maintenant (réservation prépayée)", "Ravitaillement (demander au dépôt)", "Transfert (demander à une autre boutique)", "Annuler"]
+        ["Le client paie maintenant (réservation prépayée)", "Ravitaillement (demander au dépôt)", "Transfert (demander à une autre boutique)", "🔔 Prévenir le client quand l'article arrive", "Annuler"]
       );
       if (choix === "Le client paie maintenant (réservation prépayée)") {
         creerCommeReservation = true;
@@ -1231,6 +1235,30 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
         setTransfertEnAttente({ id: demandeT.id, dest });
         setMsg("");
         uAlert(`✅ Demande envoyée à ${dest}.\n\nLe panier reste tel quel — dès qu'${dest} aura validé, recliquez sur "Encaisser la vente" pour finaliser normalement.`);
+        return;
+      } else if (choix === "🔔 Prévenir le client quand l'article arrive") {
+        // 🔔 05/12/2026 (Timo) : le client ne veut pas attendre en boutique — on
+        // l'enregistre, et il reçoit un WhatsApp du numéro BMI dès que le stock
+        // a la QUANTITÉ demandée, avec le nom de la boutique. Le panier reste
+        // tel quel. Rien ne part en formation (aucun message aux clients).
+        let telAttente = String(f.tel || "");
+        if (cleTelAttente(telAttente).length < 8) {
+          const saisi = await uPrompt("Le numéro WhatsApp du client — c'est là que le message partira :", "");
+          if (saisi === null) return;
+          telAttente = String(saisi);
+        }
+        const choixBq = await uChoix("Dans quelle boutique le client veut-il l'article ?", [TOUTES_LES_BOUTIQUES, ...boutiquesDAttente(db, profile)]);
+        if (!choixBq) return;
+        const res = preparerAttente({
+          db, profile, tel: telAttente, nom: f.client || "",
+          lignes: manquants.map((l) => ({ article: l.article, qte: Number(l.qte), boutique: choixBq === TOUTES_LES_BOUTIQUES ? "" : choixBq })),
+          maintenant: maintenantISO(),
+        });
+        if (res.refus) { uAlert(`⚠ ${res.refus}`); return; }
+        if (!await uConfirm(`Prévenir ${f.client || telAttente} par WhatsApp (numéro BMI) dès que ${noms} ${manquants.length > 1 ? "seront disponibles" : "sera disponible"} ${choixBq === TOUTES_LES_BOUTIQUES ? "dans l'une de nos boutiques" : `à ${choixBq}`} ?\n\nLe panier reste tel quel.`)) return;
+        rangerAttente({ save, profile, attente: res.attente });
+        setMsg("");
+        uAlert("🔔 C'est noté : le client recevra un WhatsApp dès que l'article sera disponible. Vous le retrouvez dans « 🔔 Clients en attente d'un article » (en haut de cet écran).");
         return;
       } else {
         setMsg(`Stock insuffisant pour : ${noms}.`);
@@ -2039,6 +2067,8 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
         {/* 🏗 Un achat pour un chantier n'est pas une vente : la clôture ne le bloque pas. */}
         {blocageCloture && !enAchatChantier && <div className="mb-3 rounded-lg border-2 border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-800">{blocageCloture}</div>}
         {noteRecuWa && <div data-recu-whatsapp className="mb-3 text-xs text-slate-600">{noteRecuWa}</div>}
+        {/* 🔔 Les clients qui attendent un article (05/12/2026). */}
+        <AttentesArticles db={db} profile={profile} save={save} />
         {/* 🏷 Les remises à autoriser (tout administrateur, 29/10/2026), dans
             les boutiques de l'espace regardé. */}
         {remisesAAutoriser.length > 0 && (

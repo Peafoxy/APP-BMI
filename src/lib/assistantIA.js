@@ -42,6 +42,7 @@ import { etudePompe, AVERTISSEMENT_COURBE, PERTES_PCT_DEFAUT } from "./pompes.js
 import { lireAppareils } from "./besoinSolaire.js";
 import { estimationSolaire, texteEstimation, REGLAGES_ESTIMATION } from "./choixSolaire.js";
 import { SUJETS_GUIDE, texteGuide } from "./guideEspaceClient.js";
+import { verifierAttenteIA, texteAttenteNotee } from "./attenteArticle.js";
 
 // L'étape que porte une ligne écrite par l'IA : la mémoire est le fil
 // lui-même, il n'y a pas de « menu » ni de « produit » à retenir.
@@ -165,6 +166,7 @@ COMMENT TU T'Y PRENDS
 ${TEXTE_QUE_FAISONS_NOUS}
 ---
 - Pour un article : appelle chercher_article avec les mots utiles (par exemple « panneau 400 », « batterie lithium », « pompe forage ») — le métier compte aussi (« forage » trouve les articles rangés dans le métier Forage). S'il ne trouve rien, essaie un mot plus court ou plus général (« pompe », « batterie »), puis dis-le et propose un autre nom ou un conseiller.
+- 🔔 ARTICLE EN RUPTURE OU QUANTITÉ QUI MANQUE : si le client veut un article de NOTRE catalogue et que chercher_article rend « disponible: false » — ou, quand il a dit combien il en veut (passe alors « quantite » à chercher_article), « assez_pour_la_quantite_demandee: false » — dis-le simplement (« pas disponible pour le moment » ou « pas assez pour cette quantité »), sans jamais donner de quantité en stock, puis demande-lui s'il veut que tu le préviennes ici, sur ce numéro, dès que ce sera disponible (et combien il en veut, s'il ne l'a pas dit). SEULEMENT après son OUI, appelle noter_attente_article (accord_client vrai, le nom EXACT tel que l'outil l'a rendu, la quantité dite). Sans son accord, tu ne notes rien. Ne promets aucune date d'arrivée. Un article qui n'est pas dans notre catalogue ne se note pas : propose un devis ou un conseiller.
 - Si le client demande comment utiliser son espace client ou l'application gestion.bmitogo.com (se connecter, valider un devis, payer, télécharger son contrat, signer le PV de fin de travaux, écrire à BMI, parrainer, changer son mot de passe, ses données) : appelle guide_espace_client avec le sujet qui correspond (« ensemble » s'il demande tout ou si tu ne sais pas lequel), recopie ce qu'il rend tel quel, sans guillemets autour, puis demande s'il bloque à une étape. Ne dis jamais que tu n'as pas le détail de l'espace client.
 - Si le client demande où vous trouver, une adresse, le numéro d'une boutique ou comment venir : appelle adresses_boutiques et recopie ce qu'il rend, tel quel, sans guillemets autour. Ne dis jamais que tu ne peux pas te renseigner sur nos boutiques.
 - Pour les PANNEAUX d'une pompe solaire (« combien de panneaux pour cette pompe ? ») : appelle panneaux_pour_pompe avec le nom exact de la pompe ; recopie sa phrase sans changer un chiffre, sans guillemets autour.
@@ -269,7 +271,10 @@ export const OUTILS_IA = [
     description: "Cherche des articles dans le stock des boutiques BMI TOGO par leur nom (marque, puissance, catégorie) ou leur métier (solaire, forage, garage…). Rend pour chacun : nom, catégorie, métier, boutique, prix en francs CFA, disponible (true) ou sur commande (false), et ce que la fiche porte quand c'est renseigné : tension, puissance (kW), pour une pompe la profondeur maximale (m), le débit maximal en surface (m³/h) et si elle est hybride, les garanties, le lien de la fiche technique, et une description écrite par BMI TOGO (ce que l'article est, à quoi il sert). Cherche aussi dans cette description : « moteur rideau » trouve un moteur central décrit ainsi. Ne rend jamais la quantité en stock.",
     input_schema: {
       type: "object",
-      properties: { recherche: { type: "string", description: "Les mots utiles, par exemple « panneau 400 » ou « batterie lithium ». Si le nom exact n'apparaît pas, réessayer avec le seul nom et le calibre (« compact 250A ») avant de dire qu'il n'existe pas" } },
+      properties: {
+        recherche: { type: "string", description: "Les mots utiles, par exemple « panneau 400 » ou « batterie lithium ». Si le nom exact n'apparaît pas, réessayer avec le seul nom et le calibre (« compact 250A ») avant de dire qu'il n'existe pas" },
+        quantite: { type: "number", description: "Facultatif : le nombre d'unités que le client veut, s'il l'a dit. L'outil dit alors, pour chaque article, s'il y en a assez pour cette quantité (jamais combien il en reste)." },
+      },
       required: ["recherche"],
     },
   },
@@ -354,6 +359,30 @@ export const OUTILS_IA = [
       type: "object",
       properties: { sujet: { type: "string", enum: SUJETS_GUIDE, description: "La partie de l'espace client ; « ensemble » pour une vue d'ensemble" } },
       required: ["sujet"],
+    },
+  },
+  {
+    name: "noter_attente_article",
+    description: "Note, pour CE client, l'attente d'un ou plusieurs articles de NOTRE catalogue qui sont en rupture ou dont la quantité manque : dès qu'ils seront disponibles, l'application lui écrit sur ce numéro, avec le nom de la boutique. À appeler SEULEMENT après que le client a répondu OUI à ta question « voulez-vous que je vous prévienne dès que l'article arrive ? ». Donner le nom EXACT de chaque article tel que chercher_article l'a rendu, et la quantité dite par le client. Refuse un article hors catalogue, un article déjà disponible pour cette quantité, une quantité non dite, ou l'absence d'accord du client.",
+    input_schema: {
+      type: "object",
+      properties: {
+        accord_client: { type: "boolean", description: "Vrai seulement si le client a dit OUI à être prévenu" },
+        articles: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              article: { type: "string", description: "Le nom exact de l'article, tel que rendu par chercher_article" },
+              quantite: { type: "number", description: "Le nombre dit par le client (au moins 1)" },
+            },
+            required: ["article", "quantite"],
+          },
+        },
+        boutique: { type: "string", description: "Facultatif : la boutique précise où le client veut l'article. Vide = n'importe quelle boutique." },
+        nom: { type: "string", description: "Facultatif : le nom du client s'il l'a donné et qu'on ne le connaît pas" },
+      },
+      required: ["accord_client", "articles"],
     },
   },
   {
@@ -673,9 +702,19 @@ export function executerOutil(nom, entree = {}, contexte = {}) {
     const trouves = chercherArticles(contexte.articles || [], motsUtiles(brut) || brut);
     return {
       resultat: trouves.length
-        ? JSON.stringify(trouves.map(articlePourIA))
+        ? JSON.stringify(trouves.map((a) => ({ ...articlePourIA(a), ...(Number(e.quantite) > 0 && a.reste !== undefined ? { assez_pour_la_quantite_demandee: Number(a.reste) >= Number(e.quantite) } : {}) })))
         : "Aucun article trouvé pour cette recherche. Essayer un mot plus court ou plus général. Ne pas inventer de prix : proposer un autre nom ou un conseiller.",
       effets: { prix: trouves.map((a) => a.prix), demandeDevis: null, conseiller: false },
+    };
+  }
+  if (nom === "noter_attente_article") {
+    const vide = { prix: [], demandeDevis: null, conseiller: false };
+    if (e.accord_client !== true) return { resultat: "Refusé : le client n'a pas dit OUI. Lui demander s'il veut que tu le préviennes dès que l'article arrive, et n'appeler cet outil qu'après sa réponse positive.", effets: vide };
+    const v = verifierAttenteIA({ demandes: e.articles, articles: contexte.articles || [], boutique: String(e.boutique || "").trim() });
+    if (!v.ok) return { resultat: `Pas d'attente notée. ${v.motif}`, effets: vide };
+    return {
+      resultat: `Attente enregistrée. Dire au client, avec tes mots, que dès que ${v.lignes.length > 1 ? "ces articles seront disponibles" : "cet article sera disponible"} il recevra un message sur ce numéro avec le nom de la boutique. Ne promets aucune date d'arrivée, ne donne aucun prix ni aucune quantité en stock.`,
+      effets: { ...vide, attente: { lignes: v.lignes, nom: String(contexte.client?.nom || e.nom || "").trim().slice(0, 80) } },
     };
   }
   if (nom === "panneaux_pour_pompe") {
@@ -840,7 +879,7 @@ export function garderReponse(texte, { prixConnus = [], textesPermis = [] } = {}
 // ce qu'on a — un service qui boucle ne doit jamais coûter sans fin.
 export async function converserAvecIA({ consigne, messages, appeler, executer, outils = OUTILS_IA, maxTokens = MAX_TOKENS_REPONSE } = {}) {
   const suite = [...(messages || [])];
-  const effets = { prix: [], demandeDevis: null, conseiller: false, type: "", estimation: null, textesPermis: [] };
+  const effets = { prix: [], demandeDevis: null, conseiller: false, type: "", estimation: null, textesPermis: [], attente: null };
   let texte = "";
   let tours = 0;
   if (!suite.length || suite[suite.length - 1].role !== "user") return { texte: "", effets, tours, motif: "rien du client" };
@@ -863,6 +902,7 @@ export async function converserAvecIA({ consigne, messages, appeler, executer, o
       if (Array.isArray(ef.textesPermis)) effets.textesPermis.push(...ef.textesPermis);
       if (ef.demandeDevis && !effets.demandeDevis) effets.demandeDevis = ef.demandeDevis;
       if (ef.estimation) effets.estimation = ef.estimation;
+      if (ef.attente && !effets.attente) effets.attente = ef.attente;
       if (ef.conseiller) { effets.conseiller = true; effets.type = ef.type || effets.type || "conseiller"; }
     }
     suite.push({ role: "user", content: resultats });
@@ -877,7 +917,7 @@ export async function converserAvecIA({ consigne, messages, appeler, executer, o
 // sur un sujet réservé (la phrase fixe s'en charge) ni quand un outil a déjà
 // AGI (demande enregistrée, main passée : la phrase fixe le dit).
 export const noteDeReecriture = (motif) => `[Contrôle de BMI TOGO — message interne, pas du client] Ta réponse précédente n'a pas été envoyée : ${motif}. Réécris ta réponse au dernier message du client sans ce défaut (un montant en francs ne vient que d'un outil ; ne dis jamais que BMI TOGO ne fait pas quelque chose).`;
-export const peutReecrire = (juge, effets) => !!juge && !juge.ok && !juge.reserve && !(effets && (effets.demandeDevis || effets.conseiller));
+export const peutReecrire = (juge, effets) => !!juge && !juge.ok && !juge.reserve && !(effets && (effets.demandeDevis || effets.conseiller || effets.attente));
 export async function converserAvecJuge({ consigne, messages, appeler, executer, outils = OUTILS_IA, maxTokens = MAX_TOKENS_REPONSE } = {}) {
   const premier = await converserAvecIA({ consigne, messages, appeler, executer, outils, maxTokens });
   let juge = garderReponse(premier.texte, { prixConnus: premier.effets.prix, textesPermis: premier.effets.textesPermis });
@@ -888,6 +928,7 @@ export async function converserAvecJuge({ consigne, messages, appeler, executer,
     ...second.effets,
     prix: [...premier.effets.prix, ...second.effets.prix],
     estimation: second.effets.estimation || premier.effets.estimation,
+    attente: second.effets.attente || premier.effets.attente,
     textesPermis: [...(premier.effets.textesPermis || []), ...(second.effets.textesPermis || [])],
   };
   juge = garderReponse(second.texte, { prixConnus: effets.prix, textesPermis: effets.textesPermis });
@@ -932,7 +973,7 @@ export function reponseDepuisIA({ texte, effets, juge, nouvelle, presentation = 
   // L'estimation part avec la réponse (le serveur la range sur la ligne, pour
   // la retrouver sur la fiche 🧲 Prospects) — seulement si la réponse est
   // celle que l'IA a écrite : une phrase fixe ne la cite pas.
-  const pose = (t, etape, conseiller, repli) => ({ texte: avecPresentation(t, { nouvelle: !!presentation }), etape, conseiller, demandeDevis: ef.demandeDevis || null, ia: true, ...(repli ? { repli } : {}), ...(!repli && ef.estimation ? { estimation: ef.estimation } : {}) });
+  const pose = (t, etape, conseiller, repli) => ({ texte: avecPresentation(t, { nouvelle: !!presentation }), etape, conseiller, demandeDevis: ef.demandeDevis || null, attente: ef.attente || null, ia: true, ...(repli ? { repli } : {}), ...(!repli && ef.estimation ? { estimation: ef.estimation } : {}) });
   if (juge?.ok) {
     // 👨‍💼 Une marque « [Message de …] » recopiée par l'IA ne part jamais (19/10/2026).
     const propre = sansMarqueEquipe(texte);
@@ -945,6 +986,8 @@ export function reponseDepuisIA({ texte, effets, juge, nouvelle, presentation = 
   if (juge?.metierNie) return pose(TEXTE_RELAIS_CONSEILLER, ETAPE_CONSEILLER, true, juge.motif);
   if (ef.demandeDevis) return pose(texteDemandeEnregistree(ef.demandeDevis.nom), ETAPE_CONSEILLER, true, juge?.motif || "");
   if (ef.conseiller) return pose(TEXTE_RELAIS_CONSEILLER, ETAPE_CONSEILLER, true, juge?.motif || "");
+  // 🔔 Une attente notée mais une réponse jetée : la phrase fixe dit ce qui a été fait.
+  if (ef.attente) return pose(texteAttenteNotee(ef.attente.lignes), ETAPE_IA, false, juge?.motif || "");
   return null;
 }
 
