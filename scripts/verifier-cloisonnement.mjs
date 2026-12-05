@@ -10871,7 +10871,8 @@ titre("📦 Transfert de stock : la boutique qui reçoit VALIDE, l'article ne bo
   const importeursCC = execSync("grep -rlE 'from \"[^\"]*clientsConnus' src --include=*.jsx --include=*.js || true").toString().trim().split("\n").filter(Boolean).concat(["src/lib/clientsConnus.js"]).sort().join("|");
   test("★ la règle n'est recopiée nulle part : seuls les SEPT écrans et son propre fichier la connaissent (👥 Utilisateurs depuis le 16/09/2026 pour chercher par numéro, ⚙ Paramètres depuis le 18/09/2026 pour retrouver le client à effacer, 📲 WhatsApp depuis le 20/09/2026 pour proposer à qui écrire)",
     // RETOURNÉ le 12/10/2026 : + le choix du client d'un devis (dimensionnement/Partages.jsx), « comme dans Vente ».
-    importeursCC === "src/lib/clientsConnus.js|src/screens/Clients.jsx|src/screens/Dettes.jsx|src/screens/Parametres.jsx|src/screens/Travaux.jsx|src/screens/Utilisateurs.jsx|src/screens/Ventes.jsx|src/screens/Whatsapp.jsx|src/screens/dimensionnement/Partages.jsx");
+    // RETOURNÉ le 05/12/2026 : + src/components/AttentesArticles.jsx (clients connus à choisir pour une attente d'article).
+    importeursCC === "src/components/AttentesArticles.jsx|src/lib/clientsConnus.js|src/screens/Clients.jsx|src/screens/Dettes.jsx|src/screens/Parametres.jsx|src/screens/Travaux.jsx|src/screens/Utilisateurs.jsx|src/screens/Ventes.jsx|src/screens/Whatsapp.jsx|src/screens/dimensionnement/Partages.jsx");
 }
 
 // ═══════════════════════════════════════════════════════════

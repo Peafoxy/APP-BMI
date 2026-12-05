@@ -10,7 +10,8 @@
 // ============================================================
 import { useMemo, useState } from "react";
 import { stockActuel, bloquerSiLecture, espaceDuCompte } from "../lib/calculs";
-import { dFR } from "../lib/core";
+import { dFR, fmt } from "../lib/core";
+import { clientsConnus, propositionsClients, propositionsNumeros } from "../lib/clientsConnus";
 import { estSupprime } from "../lib/corbeille";
 import { maintenantISO } from "../lib/horloge";
 import { Field, inputCls, btnDark, CarteRepliable, FormulaireRepliable, BoutonGeste, uAlert, uConfirm } from "./ui";
@@ -45,6 +46,18 @@ export function AttentesArticles({ db, profile, save, enOnglet = false }) {
     });
     return [...parNom.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr")).map((x) => ({ cle: x.nom, valeur: x.nom, detail: x.parBoutique.join(" · ") }));
   }, [db.produits, db.ajustements, db.ventes, reelles]);
+
+  // Les clients déjà connus (Timo, 05/12/2026 : « si le client est déjà dans
+  // notre base, on le choisit ») : ceux des boutiques RÉELLES de l'espace
+  // regardé (le mur), un seul par client ; taper un nom OU un numéro propose,
+  // un clic remplit les deux cases, ce qui est tapé n'est jamais transformé.
+  const clients = useMemo(() => {
+    const vus = new Map();
+    noms.forEach((n) => clientsConnus(db, n).forEach((c) => { const k = c.cle; if (!vus.has(k) || String(c.derniere) > String(vus.get(k).derniere)) vus.set(k, c); }));
+    return [...vus.values()];
+  }, [db.ventes, db.dettes, db.clients_installes, noms]);
+  const propNoms = useMemo(() => propositionsClients(clients, { fmt, dFR }), [clients]);
+  const propNums = useMemo(() => propositionsNumeros(clients, { fmt, dFR }), [clients]);
 
   // Les attentes de l'espace regardé : rien en formation (aucun message n'y part).
   const toutes = formation ? [] : attentesDe(db.messages).filter((a) => !a.formation);
@@ -91,8 +104,12 @@ export function AttentesArticles({ db, profile, save, enOnglet = false }) {
             <FormulaireRepliable ouvert={ouvert} onOuvrir={() => setOuvert(true)} onFermer={fermer} bouton="➕ Noter une attente" titre="🔔 Nouvelle attente d'article"
               apresBouton={msg ? <span data-attente-message className={`text-sm ${msg.startsWith("⚠") ? "text-red-700 font-semibold" : "text-emerald-700"}`}>{msg}</span> : null}>
               <div className="grid sm:grid-cols-2 gap-3 mb-3">
-                <Field label="Nom du client"><input data-attente-nom className={inputCls} value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Facultatif" /></Field>
-                <Field label="Numéro WhatsApp du client"><input data-attente-tel className={inputCls} value={tel} onChange={(e) => setTel(e.target.value)} inputMode="tel" placeholder="+228 90 11 22 33" /></Field>
+                <Field label="Nom du client">
+                  <ChampSuggestions valeur={nom} onChange={setNom} onChoisir={(c) => { setNom(c.valeur); if (c.tel) setTel(c.tel); }} suggestions={propNoms} className={inputCls} placeholder="Tapez le nom ou le numéro : un client connu se choisit" />
+                </Field>
+                <Field label="Numéro WhatsApp du client">
+                  <ChampSuggestions type="tel" valeur={tel} onChange={setTel} onChoisir={(c) => { setTel(c.valeur); if (c.nom) setNom(c.nom); }} suggestions={propNums} className={inputCls} placeholder="+228 90 11 22 33" />
+                </Field>
               </div>
               <div className="space-y-2 mb-3">
                 {lignes.map((l, i) => (
