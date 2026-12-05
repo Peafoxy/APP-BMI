@@ -369,7 +369,7 @@ export const MODELES = {
   // un message : l'article est disponible, avec le nom de la boutique »).
   // MARKETING (une invitation à acheter). SERVEUR SEUL (la règle de l'attente
   // vit dans lib/attenteArticle.js) : pas dans MODELES_EN_SERVICE.
-  article_disponible: { categorie: "marketing", variables: ["client", "article", "boutique"] },
+  article_disponible: { categorie: "marketing", variables: ["client", "article", "boutique", "telephone"] },
 };
 
 export const NOMS_MODELES = Object.keys(MODELES);
@@ -1065,7 +1065,7 @@ const LIGNES_ENVOI = {
   rappel_entretien: ([client, installation, date]) => `Rappel automatique de l'entretien de l'installation ${installation} de ${client}, prévu le ${date}.`,
   intervention_ouverte: ([client, installation, panne, technicien]) => `Intervention prise en charge sur l'installation ${installation} de ${client} : ${panne} (${technicien}).`,
   intervention_resolue: ([client, installation, date, solution]) => `Intervention résolue le ${date} sur l'installation ${installation} de ${client} : ${solution}`,
-  article_disponible: ([client, article, boutique]) => `Article disponible : ${client} prévenu que ${article} est disponible à ${boutique}.`,
+  article_disponible: ([client, article, boutique, tel]) => `Article disponible : ${client} prévenu que ${article} est disponible à ${boutique}${tel ? ` (tél. ${tel})` : ""}.`,
   rappel_proforma_expiration: ([client, numero, date, montant, fin]) => `Rappel automatique : la proforma N° ${numero} du ${date} (${montant}) de ${client} expire le ${fin}, 📎 PDF joint.`,
   relance_devis_expiration: ([client, domaine, montant, date, fin]) => `Relance automatique du devis ${domaine} de ${montant} (établi le ${date}) à ${client} : offre valable jusqu'au ${fin}.`,
   devis_valide_paiement: ([client, montant, contrat, boutique]) => `Devis validé de ${montant} (contrat ${contrat}) : merci envoyé à ${client}, paiement en boutique ${boutique}.`,
@@ -1602,18 +1602,18 @@ const BLOC_CONTACT_COURT = [
 ];
 // 🔔 L'ARTICLE ATTENDU EST DISPONIBLE (05/12/2026) — le texte PROPOSÉ à Timo,
 // à créer chez YCloud mot pour mot (marketing, fr). {{2}} = le ou les articles
-// (nom, avec la quantité quand elle dépasse 1), {{3}} = le nom de la boutique.
+// (nom, avec la quantité quand elle dépasse 1), {{3}} = le nom de la boutique, {{4}} = son téléphone (sinon le numéro BMI).
 export const TEXTE_ARTICLE_DISPONIBLE = [
-  "Bonjour {{1}}, bonne nouvelle : ce que vous attendiez est maintenant disponible chez BMI TOGO : {{2}}, boutique {{3}}.",
+  "Bonjour {{1}}, bonne nouvelle : ce que vous attendiez est maintenant disponible chez BMI TOGO : {{2}}, boutique {{3}}, tél. {{4}}.",
   "Passez nous voir ou répondez simplement à ce message.",
   "",
   ...BLOC_CONTACT_COURT,
 ].join("\n");
-export function envoiArticleDisponible({ client, articles, boutique }) {
+export function envoiArticleDisponible({ client, articles, boutique, telBoutique }) {
   const liste = (articles || []).map((a) => texteVariable(a)).filter(Boolean).join(", ");
   if (!liste || !texteVariable(boutique)) return null;
   const phrase = liste.length > 200 ? `${liste.slice(0, 197)}…` : liste;
-  return { modele: "article_disponible", variables: [texteVariable(client) || "cher client", phrase, texteVariable(boutique)] };
+  return { modele: "article_disponible", variables: [texteVariable(client) || "cher client", phrase, texteVariable(boutique), texteVariable(telBoutique) || NUMERO_BMI_PRINCIPAL] };
 }
 
 // 📎 Le texte de `devis_pdf` (17/10/2026), à créer chez YCloud mot pour mot.

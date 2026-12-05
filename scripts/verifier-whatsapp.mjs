@@ -169,7 +169,7 @@ const ATTENDU = {
   rappel_proforma_expiration: { categorie: "marketing", n: 5 },
   intervention_ouverte: { categorie: "utility", n: 4 },
   intervention_resolue: { categorie: "utility", n: 4 },
-  article_disponible: { categorie: "marketing", n: 3 },
+  article_disponible: { categorie: "marketing", n: 4 },
 };
 // ⚠ RETOURNÉ le 23/09/2026 : DIX modèles — les trois de Timo (mot de fidélité
 // avec et sans espace, reçu de vente) s'ajoutent aux sept.
@@ -8182,9 +8182,9 @@ titre("86 🔔 PRÉVENIR LE CLIENT QUAND L'ARTICLE ARRIVE (05/12/2026, « 1 oui,
   const apres = A.attenteApresEnvoi(att, g, plus(1));
   test("★ après l'envoi : la ligne est marquée prévenue avec sa boutique, l'attente passe « prévenue », plus aucun envoi (jamais deux fois)", apres.lignes[0].prevenu_boutique === "BMI DEMAKPOE" && A.etatAttente(apres, plus(1)) === "prevenue" && A.groupesAPrevenir([apres], ctx(9), plus(2)).length === 0);
   const env = A.envoiDuGroupe(g, null);
-  test("★ le message : modèle `article_disponible`, trois trous dans l'ordre (client, articles, boutique), « 6 × Rail 4,2 m » ; sans nom « cher client »", env.modele === "article_disponible" && env.variables.length === 3 && env.variables[0] === "KOFFI" && env.variables[1] === "6 × Rail 4,2 m" && env.variables[2] === "BMI DEMAKPOE" && M.envoiArticleDisponible({ client: "", articles: ["x"], boutique: "B" }).variables[0] === "cher client");
+  test("★ le message : modèle `article_disponible`, trois trous dans l'ordre (client, articles, boutique), « 6 × Rail 4,2 m » ; sans nom « cher client »", env.modele === "article_disponible" && env.variables.length === 4 && env.variables[0] === "KOFFI" && env.variables[1] === "6 × Rail 4,2 m" && env.variables[2] === "BMI DEMAKPOE" && env.variables[3] === M.NUMERO_BMI_PRINCIPAL && A.envoiDuGroupe(g, null, "22 11 22 33").variables[3] === "22 11 22 33" && M.envoiArticleDisponible({ client: "", articles: ["x"], boutique: "B" }).variables[0] === "cher client");
   const txt = M.TEXTE_ARTICLE_DISPONIBLE;
-  test("★ le texte à créer chez YCloud : {{1}}, {{2}}, {{3}} dans l'ordre, avec les contacts de BMI ; modèle commercial (🔕 STOP) et serveur seul", [1, 2, 3].every((i, k) => txt.indexOf(`{{${i}}}`) > (k ? txt.indexOf(`{{${i - 1}}}`) : -1)) && /contact@bmitogo\.com/.test(txt) && !txt.includes("{{4}}") && M.MODELES.article_disponible.categorie === "marketing");
+  test("★ le texte à créer chez YCloud : {{1}} à {{4}} dans l'ordre, avec les contacts de BMI ; modèle commercial (🔕 STOP) et serveur seul", [1, 2, 3, 4].every((i, k) => txt.indexOf(`{{${i}}}`) > (k ? txt.indexOf(`{{${i - 1}}}`) : -1)) && /contact@bmitogo\.com/.test(txt) && !txt.includes("{{5}}") && M.MODELES.article_disponible.categorie === "marketing");
   const catalogue = [{ nom: "Rail 4,2 m", boutique: "BMI DEMAKPOE", reste: 2 }, { nom: "Panneau 550W", boutique: "BMI DEMAKPOE", reste: 40 }];
   const ia1 = A.verifierAttenteIA({ demandes: [{ article: "rail 4,2 m", quantite: 6 }], articles: catalogue });
   test("★ « 5 » assistant : note l'article du catalogue en rupture / insuffisant ; refuse l'inconnu, le déjà disponible, la quantité non dite", ia1.ok && ia1.lignes[0].qte === 6 && !A.verifierAttenteIA({ demandes: [{ article: "Fusée", quantite: 1 }], articles: catalogue }).ok && A.verifierAttenteIA({ demandes: [{ article: "Panneau 550W", quantite: 4 }], articles: catalogue }).dejaDisponible === true && !A.verifierAttenteIA({ demandes: [{ article: "Rail 4,2 m" }], articles: catalogue }).ok);

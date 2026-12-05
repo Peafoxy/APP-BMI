@@ -208,10 +208,11 @@ export function groupesAPrevenir(attentes, ctx, maintenant) {
 
 // Les mots du message : « 2 × Rail 4,2 m » quand la quantité dépasse 1.
 export const motArticle = (l) => (Number(l.qte) > 1 ? `${Number.isInteger(Number(l.qte)) ? Number(l.qte) : String(l.qte).replace(".", ",")} × ${l.article}` : l.article);
-export const envoiDuGroupe = (groupe, compte) => envoiArticleDisponible({
+export const envoiDuGroupe = (groupe, compte, telBoutique = "") => envoiArticleDisponible({
   client: compte ? nomPourClient(compte) : groupe.attente.nom,
   articles: groupe.lignes.map((x) => motArticle(x.ligne)),
   boutique: groupe.boutique,
+  telBoutique,
 });
 
 // ---- CE QUI S'ÉCRIT APRÈS L'ENVOI RÉUSSI (jamais avant) ----

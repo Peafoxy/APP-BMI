@@ -109,7 +109,7 @@ export async function prevenirLesClientsAttente(admin, { boutiques = null, limit
       if (errR) throw errR;
       if (!prise || !prise.length) { bilan.ignores++; continue; }
 
-      const envoi = envoiDuGroupe(groupe, compte);
+      const envoi = envoiDuGroupe(groupe, compte, (bqs || []).find((b) => b && b.nom === g.boutique)?.tel || "");
       const destinataire = numeroWhatsApp(courante.tel);
       if (!envoi || !destinataire) { bilan.ignores++; continue; }
       const retour = await envoyerYCloud(cleYCloud, {
