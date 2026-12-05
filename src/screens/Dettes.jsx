@@ -5,7 +5,7 @@
 // ============================================================
 import { useCible, useCibleBoutique } from "../components/cibleEcran";
 import { useFiltrePeriode } from "../components/FiltrePeriode";
-import { useState, Fragment } from "react";
+import { useState, useEffect, Fragment } from "react";
 import { uid, fmt, today, dFR, heureCourte, telDigits, normPaiement, prochainNumeroVente, prochainNumeroDette, numeroRecuDette, totalVente, lignesDette, statutDette, FILTRES_STATUT_DETTE, detteDansFiltre } from "../lib/core";
 import { PAIEMENTS } from "../lib/constants";
 import { critiqueAnnulation, critiqueMotif, construireAnnulation, critiqueRemboursementTardif, construireRemboursementTardif, phraseAnnulation, critiqueFicheDette, modifierFicheDette } from "../lib/annulationReservation";
@@ -63,6 +63,17 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
   // 📱 Sur téléphone, une CARTE par dette (la charte des listes : components/ListeCarnet.jsx).
   const telephone = useTelephone(telephoneInitial);
   const [retardSeul, setRetardSeul] = useState(false);
+  // 🔍 Un résultat de la loupe (05/12/2026) : la dette trouvée est dépliée, sur la bonne page, avec le bon statut.
+  const [detteVisee, setDetteVisee] = useState(null);
+  useCible(cible, "dettes", (c) => {
+    if (!c.ouvrir) return;
+    const d = (db.dettes || []).find((x) => x.id === c.ouvrir);
+    const reste = d ? Number(d.montant || 0) - Number(d.paye || 0) : 1;
+    setRetardSeul(false);
+    setFiltreStatut(reste <= 0 ? "Payée" : "Tout");
+    setDetteDepliee(c.ouvrir);
+    setDetteVisee(c.ouvrir);
+  });
 
   const ajouter = () => {
     if (!f.client || !f.montant) { uAlert("Veuillez saisir le nom du client et le montant."); return; }
@@ -443,6 +454,12 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
   const listeAffichee = liste.filter((x) => periode.dans(x.date) && detteDansFiltre(x, filtreStatut) && (!retardSeul || detteEnRetard(x, today())));
   const horsPeriode = periode.actif ? liste.filter((x) => !periode.dans(x.date) && Math.max(0, x.montant - x.paye) > 0) : [];
   const { pageItems: listePage, page, setPage, totalPages } = usePagination(listeAffichee, 50);
+  useEffect(() => {
+    if (!detteVisee) return;
+    const i = listeAffichee.findIndex((x) => x.id === detteVisee);
+    if (i >= 0) setPage(Math.floor(i / 50) + 1);
+    setDetteVisee(null);
+  }, [detteVisee]);
   const mesReservations = db.dettes.filter((x) => x.boutique === boutique && estReservation(x) && x.statut !== "annulee");
   const reservationsAnnulees = db.dettes.filter((x) => x.boutique === boutique && estReservation(x) && x.statut === "annulee");
   const statut = statutDette;

@@ -8,9 +8,9 @@ import { createPortal } from "react-dom";
 import { libelleTypeDevis } from "../screens/TousLesDevis";
 import { Ventes } from "../screens/Ventes";
 import { Clients } from "../screens/Clients";
-import { totalVente, numeroRecu, fmt, col } from "../lib/core";
+import { totalVente, numeroRecu, numeroRecuDette, fmt, col } from "../lib/core";
 import { Badge } from "../components/ui";
-import { normNom, espaceDuCompte, boutiquesVisibles, stockActuel } from "../lib/calculs";
+import { normNom, espaceDuCompte, boutiquesVisibles, stockActuel, dettesClassiques } from "../lib/calculs";
 import { correspond } from "../lib/suggestions";
 
 // ============ RECHERCHE GLOBALE ============
@@ -90,8 +90,15 @@ export function rechercherGlobalement(db, profile, texte) {
     .filter((pf) => correspond(`${pf.numero || ""} ${pf.client || ""} ${pf.tel || ""}`, q))
     .sort((a, b) => String(b.ts || b.date).localeCompare(String(a.ts || a.date)));
   const proformas = proformasTous.slice(0, 6);
+  // 📋 Dettes (05/12/2026) : mêmes yeux que 📋 Dettes (la boutique, le mur), hors corbeille.
+  const dettesTous = dettesClassiques(db)
+    .filter((d) => !d.supprime_le && bonneBoutique(d.boutique))
+    .filter((d) => correspond(`${numeroRecuDette(d)} ${d.client || ""} ${d.tel || ""}`, q))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const dettes = dettesTous.slice(0, 6);
+
   // 01/12/2026 : les boutiques qui ont un résultat (produit, vente ou proforma) — ma boutique d'abord, puis l'alphabet.
-  const boutiquesTrouvees = [...new Set([...produitsParBoutique.map((g) => g.boutique), ...ventesTous.map((v) => v.boutique), ...proformasTous.map((x) => x.boutique)].filter(Boolean))]
+  const boutiquesTrouvees = [...new Set([...produitsParBoutique.map((g) => g.boutique), ...ventesTous.map((v) => v.boutique), ...proformasTous.map((x) => x.boutique), ...dettesTous.map((x) => x.boutique)].filter(Boolean))]
     .sort((a, b) => (a === maBoutique) !== (b === maBoutique) ? (a === maBoutique ? -1 : 1) : comparerFr(a, b));
 
   const prospects = (db.prospects || [])
@@ -100,8 +107,8 @@ export function rechercherGlobalement(db, profile, texte) {
     .filter((p) => correspond(`${p.nom} ${p.tel || ""}`, q))
     .slice(0, 6);
 
-  const total = clients.length + ventes.length + produits.length + autresBoutiques.reduce((n, g) => n + g.items.length, 0) + devis.length + prospects.length + proformas.length;
-  return { clients, ventes, ventesTous, proformasTous, boutiquesTrouvees, produits, produitsParBoutique, autresBoutiques, devis, prospects, proformas, total };
+  const total = clients.length + ventes.length + produits.length + autresBoutiques.reduce((n, g) => n + g.items.length, 0) + devis.length + prospects.length + proformas.length + dettes.length;
+  return { clients, ventes, ventesTous, proformasTous, dettesTous, dettes, boutiquesTrouvees, produits, produitsParBoutique, autresBoutiques, devis, prospects, proformas, total };
 }
 
 // Les articles trouvés (`trouves`, déjà cherchés) dans les boutiques `autres`,
@@ -146,12 +153,12 @@ export function grouperProduitsParBoutique(produits, maBoutique = "") {
 function ResultatsRecherche({ db, texte, resultats, onNaviguer }) {
   // 01/12/2026 : un clic sur le bouton d'une boutique montre TOUS ses articles ; un second revient à la vue d'ensemble.
   const [boutiqueChoisie, setBoutiqueChoisie] = useState("");
-  const Categorie = ({ titre, tab, items, rendu }) => items.length === 0 ? null : (
+  const Categorie = ({ titre, tab, items, rendu, vers }) => items.length === 0 ? null : (
     <div className="mb-3">
       <div className="text-xs font-bold text-slate-500 uppercase px-1 mb-1">{titre}</div>
       <div className="space-y-1">
         {items.map((item, i) => (
-          <button key={i} onClick={() => onNaviguer(tab)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-sky-50 border border-slate-100 flex items-center justify-between gap-2">
+          <button key={i} data-resultat={tab} onClick={() => onNaviguer(tab, vers ? vers(item) : undefined)} className="w-full text-left px-3 py-2 rounded-lg hover:bg-sky-50 border border-slate-100 flex items-center justify-between gap-2">
             {rendu(item)}
           </button>
         ))}
@@ -175,22 +182,28 @@ function ResultatsRecherche({ db, texte, resultats, onNaviguer }) {
               </button>
             ))}
           </div>
-          {!boutiqueChoisie && <Categorie titre="👤 Clients" tab="clients" items={resultats.clients} rendu={(u) => (
+          {!boutiqueChoisie && <Categorie titre="👤 Clients" tab="clients" items={resultats.clients} vers={(u) => ({ recherche: u.nom_base || u.nom })} rendu={(u) => (
             <>
               <span className="font-semibold text-sm">{u.nom_base || u.nom}</span>
               <span className="text-xs text-slate-400">{u.tel || ""}</span>
             </>
           )} />}
-          <Categorie titre="🧾 Ventes" tab="ventes" items={boutiqueChoisie ? resultats.ventesTous.filter((v) => v.boutique === boutiqueChoisie) : resultats.ventes} rendu={(v) => (
+          <Categorie titre="🧾 Ventes" tab="ventes" vers={(v) => ({ boutique: v.boutique, vente: v.id, recherche: numeroRecu(v) })} items={boutiqueChoisie ? resultats.ventesTous.filter((v) => v.boutique === boutiqueChoisie) : resultats.ventes} rendu={(v) => (
             <>
               <span className="text-sm"><span className="font-mono text-xs text-slate-500">{numeroRecu(v)}</span> — <span className="font-semibold">{v.client || "Client"}</span></span>
               <span className="text-xs font-bold text-sky-800 whitespace-nowrap">{fmt(totalVente(v))}</span>
             </>
           )} />
-          <Categorie titre="📄 Proformas" tab="ventes" items={boutiqueChoisie ? resultats.proformasTous.filter((x) => x.boutique === boutiqueChoisie) : resultats.proformas} rendu={(pf) => (
+          <Categorie titre="📄 Proformas" tab="ventes" vers={(pf) => ({ boutique: pf.boutique, proforma: pf.id, recherche: pf.numero })} items={boutiqueChoisie ? resultats.proformasTous.filter((x) => x.boutique === boutiqueChoisie) : resultats.proformas} rendu={(pf) => (
             <>
               <span className="text-sm"><span className="font-mono text-xs text-slate-500">{pf.numero}</span> — <span className="font-semibold">{pf.client || "Client"}</span></span>
               <span className="text-xs font-bold text-sky-800 whitespace-nowrap">{fmt(pf.total)}</span>
+            </>
+          )} />
+          <Categorie titre="📋 Dettes" tab="dettes" vers={(d) => ({ boutique: d.boutique, ouvrir: d.id })} items={boutiqueChoisie ? resultats.dettesTous.filter((d) => d.boutique === boutiqueChoisie) : resultats.dettes} rendu={(d) => (
+            <>
+              <span className="text-sm"><span className="font-mono text-xs text-slate-500">{numeroRecuDette(d)}</span> — <span className="font-semibold">{d.client || "Client"}</span></span>
+              <span className="text-xs font-bold text-amber-800 whitespace-nowrap">reste {fmt(Math.max(0, Number(d.montant || 0) - Number(d.paye || 0)))}</span>
             </>
           )} />
           {resultats.produits.length > 0 && (
@@ -201,7 +214,7 @@ function ResultatsRecherche({ db, texte, resultats, onNaviguer }) {
                   <div className="px-1 mb-1"><Badge boutique={g.boutique} /></div>
                   <div className="space-y-1">
                     {(boutiqueChoisie ? g.tous : g.items).map((p, i) => (
-                      <button key={p.id || i} onClick={() => onNaviguer("stocks")} className="w-full text-left px-3 py-2 rounded-lg hover:bg-sky-50 border border-slate-100 flex items-center justify-between gap-2">
+                      <button key={p.id || i} data-resultat="stocks" onClick={() => onNaviguer("stocks", { boutique: p.boutique, ouvrir: p.id, recherche: p.nom })} className="w-full text-left px-3 py-2 rounded-lg hover:bg-sky-50 border border-slate-100 flex items-center justify-between gap-2">
                         {/* Le prix et le stock accompagnent l'article (Timo, 08/09/2026 :
                             « le prix n'est pas accompagné »). */}
                         <span className="text-sm"><span className="font-semibold">{p.nom}</span> <span className="text-xs text-slate-500 whitespace-nowrap">— {stockActuel(db, p)} en stock</span></span>
@@ -224,7 +237,7 @@ function ResultatsRecherche({ db, texte, resultats, onNaviguer }) {
                   <div className="px-1 mb-1"><Badge boutique={g.boutique} /></div>
                   <div className="space-y-1">
                     {g.items.map((a, i) => (
-                      <button key={i} onClick={() => onNaviguer("stocks")} className="w-full text-left px-3 py-2 rounded-lg hover:bg-sky-50 border border-slate-100 flex items-center justify-between gap-2" data-stock-ailleurs>
+                      <button key={i} data-resultat="stocks" onClick={() => onNaviguer("stocks", { boutique: g.boutique, recherche: a.nom })} className="w-full text-left px-3 py-2 rounded-lg hover:bg-sky-50 border border-slate-100 flex items-center justify-between gap-2" data-stock-ailleurs>
                         <span className="text-sm"><span className="font-semibold">{a.nom}</span> <span className="text-xs text-slate-500 whitespace-nowrap">— {a.stock} en stock</span></span>
                         {!a.chezMoi && <span className="text-xs text-amber-700 whitespace-nowrap" data-pas-chez-moi>pas chez vous</span>}
                       </button>
@@ -235,13 +248,13 @@ function ResultatsRecherche({ db, texte, resultats, onNaviguer }) {
               <div className="text-xs text-slate-400 px-1 mt-1">Pour en obtenir : 📦 Stocks → ⇄ → « 📨 Demander à une autre boutique », ou depuis une vente.</div>
             </div>
           )}
-          <Categorie titre="📋 Devis" tab="tous_devis" items={boutiqueChoisie ? [] : resultats.devis} rendu={(d) => (
+          <Categorie titre="📋 Devis" tab="tous_devis" vers={(d) => ({ ouvrir: d.id, recherche: d.client?.nom_base || d.client?.nom || "" })} items={boutiqueChoisie ? [] : resultats.devis} rendu={(d) => (
             <>
               <span className="text-sm"><span className="font-semibold">{d.client?.nom_base || d.client?.nom}</span> — {libelleTypeDevis(d)}</span>
               <span className="text-xs font-bold text-sky-800 whitespace-nowrap">{fmt(d.total)}</span>
             </>
           )} />
-          <Categorie titre="🧲 Prospects" tab="prospects" items={boutiqueChoisie ? [] : resultats.prospects} rendu={(p) => (
+          <Categorie titre="🧲 Prospects" tab="prospects" vers={(p) => ({ ouvrir: p.id, recherche: p.nom })} items={boutiqueChoisie ? [] : resultats.prospects} rendu={(p) => (
             <>
               <span className="font-semibold text-sm">{p.nom}</span>
               <span className="text-xs text-slate-400">{p.tel || ""}</span>
@@ -305,7 +318,7 @@ export function BarreRecherche({ db, profile, onNaviguer, texteInitial = "", ouv
     window.addEventListener("resize", placer);
     return () => { document.removeEventListener("mousedown", dehors); window.removeEventListener("resize", placer); };
   }, [ouverte]);
-  const aller = (t) => { setOuverte(false); setTexte(""); onNaviguer(t); };
+  const aller = (t, c) => { setOuverte(false); setTexte(""); onNaviguer(t, c); };
   // 🌗 Timo (21/11/2026) : la liste suit le mode clair / sombre et se lit à travers un fond flouté.
   // L'en-tête garde ses couleurs (`data-garder-clair`) : la liste est donc posée HORS de lui (portail),
   // sinon elle resterait claire la nuit. Sans navigateur (le banc), elle reste sous la barre.

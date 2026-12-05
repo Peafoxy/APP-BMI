@@ -16742,6 +16742,18 @@ titre("🔍 LA RECHERCHE GÉNÉRALE RANGE LES ARTICLES PAR BOUTIQUE (16/10/2026,
     /data-produits-par-boutique/.test(hG) && ordreRendu(hG) === "BMI DEMAKPOE" && ordreRendu(hA) === "BMI AGOE|BMI APESSITO|BMI DEMAKPOE", `${ordreRendu(hG)} / ${ordreRendu(hA)}`);
 }
 
+titre("🔍 UN RÉSULTAT DE LA LOUPE MÈNE À SA LIGNE (05/12/2026, « pourquoi la fiche ne s'ouvre pas ? »)");
+{
+  const lireF = (f) => readFileSync(f, "utf8");
+  const R = lireF("src/components/RechercheGlobale.jsx"), A = lireF("src/App.jsx");
+  test("★★ chaque catégorie de la loupe passe une CIBLE (boutique + fiche) à onNaviguer : clients, ventes, proformas, dettes, produits, stock d'ailleurs, devis, prospects", (R.match(/vers=\{/g) || []).length === 6 && /onNaviguer\("stocks", \{ boutique: p\.boutique, ouvrir: p\.id/.test(R) && /onNaviguer\("stocks", \{ boutique: g\.boutique, recherche: a\.nom/.test(R) && /onNaviguer\(tab, vers \? vers\(item\) : undefined\)/.test(R));
+  test("★★ 📋 Dettes est cherchée (numéro du reçu, client, téléphone), dans les boutiques de l'espace regardé, corbeille exclue — et définie AVANT les boutiques trouvées (un ordre faux faisait tomber la loupe)", /dettesClassiques\(db\)/.test(R) && /!d\.supprime_le && bonneBoutique\(d\.boutique\)/.test(R) && R.indexOf("const dettesTous") < R.indexOf("const boutiquesTrouvees"));
+  test("★★ l'application ouvre l'écran AVEC la cible (la loupe en fenêtre ET la barre de l'en-tête), la ligne est marquée par allerALaLigne", /ouvrirDepuisRecherche\(t, c\)/.test(A) && (A.match(/ouvrirDepuisRecherche\(/g) || []).length === 2 && /ligne: c\.ouvrir \|\| c\.vente \|\| c\.proforma/.test(A) && /cible=\{cible\} onModifierDevis/.test(A) && /<M\.Prospects[^>]*cible=\{cible\}/.test(A) && /<M\.Clients db=\{db\} save=\{save\} profile=\{profile\} cible=\{cible\}/.test(A));
+  const ecrans = { "src/screens/Ventes.jsx": /useCible\(cible, "ventes"[^]*?setProformaDepliee\(c\.proforma\)[^]*?setVenteDepliee\(c\.vente\)/, "src/screens/Stocks.jsx": /useCible\(cible, "stocks"[^]*?setArticleDeplie\(c\.ouvrir\)/, "src/screens/TousLesDevis.jsx": /useCible\(cible, "tous_devis"[^]*?setOuvert\(c\.ouvrir\)/, "src/screens/Prospects.jsx": /useCible\(cible, "prospects"[^]*?setBesoinDeplie\(c\.ouvrir\)/, "src/screens/Clients.jsx": /useCible\(cible, "clients"[^]*?setQ\(c\.recherche\)/, "src/screens/Dettes.jsx": /useCible\(cible, "dettes"[^]*?setDetteDepliee\(c\.ouvrir\)[^]*?setPage\(Math\.floor\(i \/ 50\) \+ 1\)/ };
+  Object.entries(ecrans).forEach(([f, re]) => test(`★★ ${f.split("/").pop()} déplie la fiche visée par la loupe`, re.test(lireF(f))));
+  test("★★ les lignes de ventes et de proformas portent data-ligne (sinon la page ne vient pas à elles)", /<tr data-ligne=\{v\.id\} data-ligne-vente/.test(lireF("src/screens/Ventes.jsx")) && /<tr key=\{pf\.id\} data-ligne=\{pf\.id\}/.test(lireF("src/screens/Ventes.jsx")));
+}
+
 titre("📍 LA LOUPE MONTRE LE STOCK DES AUTRES BOUTIQUES À QUI A UNE BOUTIQUE (Timo, 30/10/2026, « a »)");
 {
   const sortieRa = join("node_modules", ".cache", `bmi-rendu-recherche-ail-${process.pid}.mjs`);

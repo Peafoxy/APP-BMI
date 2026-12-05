@@ -45,6 +45,13 @@ export function Stocks({ db, save, profile, cible = null, telephoneInitial = fal
   const bq = boutiqueRetenue(db, profile, bqSel, { ecran: "stocks" });
   // 🔔 Une notification cliquée (16/10/2026) : la boutique ou le magasin visé.
   useCibleBoutique(cible, "stocks", setBqSel, profile);
+  // 🔍 Un résultat de la loupe (05/12/2026) : l'article trouvé est déplié dans la liste de sa boutique.
+  useCible(cible, "stocks", (c) => {
+    if (!c.recherche) return;
+    setCategorieActive("");
+    setRechercheStock(c.recherche);
+    if (c.ouvrir) setArticleDeplie(c.ouvrir);
+  });
   const [f, setF] = useState({ nom: "", domaine: "", categorie: "", fournisseur: "", initial: "", seuil: "", stock_cible: "", prix_achat: "", prix_vente: "", code: "", tension: "", puissance_kw: "", profondeur_max_m: "", debit_max_m3h: "", hybride: false, triphase: false, parallele: false, garantie_boutique: "", garantie_fabricant: "", conditions_garantie: "", fiche_technique: "", notes: "", note_assistant: "" });
   const [autresInfosOuvert, setAutresInfosOuvert] = useState(false);
   // ⚠ DEMANDE TIMO (25/08/2026), capture « BZTTERIE LITHUIM 25,6V300AH » :

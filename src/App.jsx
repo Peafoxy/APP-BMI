@@ -237,6 +237,15 @@ export default function App() {
   const [cible, setCible] = useState(null);
   const compteurCible = useRef(0);
   const ongletsAffichesRef = useRef([]);
+  // 🔍 Un résultat de la loupe mène à SA ligne (05/12/2026) : même mécanique
+  // qu'une notification — l'écran s'ouvre, la boutique est posée, la fiche se
+  // déplie et la page vient à elle (`ouvrir`, `vente`, `proforma`, `recherche`).
+  const ouvrirDepuisRecherche = useCallback((t, c) => {
+    setTab(t);
+    if (!c) return;
+    compteurCible.current += 1;
+    setCible({ ...c, ligne: c.ouvrir || c.vente || c.proforma || "", ecran: t, n: compteurCible.current });
+  }, []);
   const ouvrirDepuisNotification = useCallback(({ ecran, cible: c, pour }) => {
     if (!profile) return;
     const affiches = ongletsAffichesRef.current;
@@ -1715,7 +1724,7 @@ export default function App() {
       )}
       {ongletsVisites.tous_devis && (
         <div className="anim-ecran" style={{ display: tab === "tous_devis" ? "block" : "none" }}>
-          <M.TousLesDevis db={db} save={save} profile={profile} onModifierDevis={(devis, client) => { setDevisAReprendre({ devis, client }); setTab("dimensionnement"); }}
+          <M.TousLesDevis db={db} save={save} profile={profile} cible={cible} onModifierDevis={(devis, client) => { setDevisAReprendre({ devis, client }); setTab("dimensionnement"); }}
             onEncaisserCommande={(pre) => { setPreRempli(pre); setTab("ventes"); }} />
         </div>
       )}
@@ -1736,7 +1745,7 @@ export default function App() {
       )}
       {ongletsVisites.clients && (
         <div className="anim-ecran" style={{ display: tab === "clients" ? "block" : "none" }}>
-          <M.Clients db={db} save={save} profile={profile} />
+          <M.Clients db={db} save={save} profile={profile} cible={cible} />
         </div>
       )}
       {ongletsVisites.nouveau_client && (
@@ -1888,7 +1897,7 @@ export default function App() {
       )}
       {ongletsVisites.prospects && (isAdmin || isCommercial || isTechnicien || isTechnicienBMI || isRespCom) && (
         <div className="anim-ecran" style={{ display: tab === "prospects" ? "block" : "none" }}>
-          <M.Prospects db={db} save={save} profile={profile} isAdmin={isAdmin}
+          <M.Prospects db={db} save={save} profile={profile} isAdmin={isAdmin} cible={cible}
             onPreparerDevis={(pseudoDevis) => { setDevisAReprendre(pseudoDevis); setTab("dimensionnement"); }}
             onPlanifierVisite={(prospect) => { setRdvPreRempli({ prospect }); setTab("rendez_vous"); }}
             onVoirDevis={() => setTab("tous_devis")} />
@@ -1973,7 +1982,7 @@ export default function App() {
           db={db}
           profile={profile}
           onFermer={() => setRechercheOuverte(false)}
-          onNaviguer={(t) => { setTab(t); setRechercheOuverte(false); }}
+          onNaviguer={(t, c) => { ouvrirDepuisRecherche(t, c); setRechercheOuverte(false); }}
         />
       )}
 
@@ -2042,7 +2051,7 @@ export default function App() {
                 : <span className="text-xs font-semibold text-amber-400 whitespace-nowrap">🔌 Hors ligne{sync.enAttente ? ` · ${sync.enAttente}` : ""}</span>}
             </span>
             {/* 🔍 Timo (21/11/2026) : la barre reste AU MILIEU (là où elle était), mais sur la ligne des boutons ; on tape dedans. */}
-            {BARRE_RECHERCHE && <span data-barre-centree className="hidden lg:flex flex-1 min-w-0 justify-center xl:flex-none xl:absolute xl:left-1/2 xl:top-1/2 xl:-translate-x-1/2 xl:-translate-y-[calc(50%+4px)]"><BarreRecherche db={db} profile={profile} onNaviguer={(t) => setTab(t)} /></span>}
+            {BARRE_RECHERCHE && <span data-barre-centree className="hidden lg:flex flex-1 min-w-0 justify-center xl:flex-none xl:absolute xl:left-1/2 xl:top-1/2 xl:-translate-x-1/2 xl:-translate-y-[calc(50%+4px)]"><BarreRecherche db={db} profile={profile} onNaviguer={(t, c) => ouvrirDepuisRecherche(t, c)} /></span>}
             {/* Timo (18/11/2026) : sur ordinateur, le nom et la boutique passent à droite de la ligne des boutons, sous « Verrouiller » et la date. */}
             <span data-nom-boutique-droite className="hidden lg:flex shrink-0 items-center gap-3 ml-auto">
               {profile?.nom && <span className="font-bold text-orange-500 text-sm [text-shadow:0_0_6px_rgba(249,115,22,0.95),0_0_14px_rgba(249,115,22,0.6)]">{profile.nom}</span>}

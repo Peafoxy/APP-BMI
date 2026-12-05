@@ -33,6 +33,7 @@ import { TYPES_PORTAIL, LABEL_FREQUENCE } from "./dimensionnement/Garage";
 import { STATUT_DEVIS } from "../lib/libellesStatuts";
 import { titreAutoDevis, titreDuDevis } from "../lib/titreDevis";
 import { useFiltrePeriode } from "../components/FiltrePeriode";
+import { useCible } from "../components/cibleEcran";
 import { STATUT_SANS_SUITE, estSansSuite, peutClasserDevis, critiqueClassement, classerSansSuite, critiqueReouverture, rouvrirDevis, avecDevis, devisDans } from "../lib/devisSansSuite";
 import { mettreDevisALaCorbeille, critiqueSuppressionDevis, critiqueSuppressionDevisDans, DUREE_CORBEILLE_JOURS } from "../lib/corbeille";
 import { useRetour } from "../retour";
@@ -173,7 +174,7 @@ export function fichierPdfDuDevis(db, d) {
   return { nom: fichierPdf("Devis", { client: donnees.client, numero: donnees.numero }), mime: "application/pdf", taille: Math.floor(base64.length * 3 / 4), donnees: base64 };
 }
 
-export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCommande = null, ouvertInitial = null, telephoneInitial = false }) {
+export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCommande = null, ouvertInitial = null, telephoneInitial = false, cible = null }) {
   // 🗂 + l'assistant(e) de direction (01/11/2026) : elle / il regarde tout, en lecture seule.
   const voitTout = profile.role === "admin" || profile.role === "resp_commercial" || profile.role === "assistant_direction";
 
@@ -304,6 +305,13 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
   const [filtreType, setFiltreType] = useState("");
   const [recherche, setRecherche] = useState("");
   const [relanceSeule, setRelanceSeule] = useState(false);
+  // 🔍 Un résultat de la loupe (05/12/2026) : le devis trouvé est déplié, la liste réduite à son client.
+  useCible(cible, "tous_devis", (c) => {
+    if (!c.ouvrir) return;
+    setFiltreStatut(""); setFiltreType(""); setRelanceSeule(false); setFiltreAuteur("");
+    setRecherche(c.recherche || "");
+    setOuvert(c.ouvrir);
+  });
   // 📅 Le filtre de période (Timo, 05/10/2026 : « Toute période » à chaque
   // ouverture) — sur la DATE du devis. Les compteurs des pastilles le suivent ;
   // la bande des devis sans réponse, non (c'est une alerte).

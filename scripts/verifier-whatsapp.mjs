@@ -1592,7 +1592,7 @@ titre("⑲ 💙 LE MOT DE FIDÉLITÉ DEPUIS 📋 CLIENTS, ET 🧾 LE REÇU AUTOM
   test("★★ 📋 Clients : la ligne s'écrit sur l'état COURANT, seulement si parti du numéro BMI, et DONNE la conversation (donnerAuSender) ; le repli se dit",
     /if \(!r\.auto\) return;/.test(corps) && /save\(\(etat\) => \(\{\s*\.\.\.etat,\s*messages: messagesAvecLigneEnvoi\(etat\.messages, \{ profile, tel: c\.tel, nom, modele: envoi\.modele, variables: envoi\.variables, donnerAuSender: true, envoi: r \}\)/.test(corps)
     && /prevenir: uAlert/.test(corps) && !/uAlert\(messageRepli/.test(corps)
-    && /<M\.Clients db=\{db\} save=\{save\} profile=\{profile\} \/>/.test(lire("src/App.jsx")));
+    && /<M\.Clients db={db} save={save} profile={profile}( cible={cible})? \/>/.test(lire("src/App.jsx")) /* RETOURNÉ le 05/12/2026 : + cible (la loupe) */);
   // 🏗 LE MOT AUX CLIENTS D'INSTALLATION — `suivi_installation` (15/11/2026, « texte ok, lance et donne les trous »)
   {
     const doms = [{ id: "solaire", nom: "Solaire" }, { id: "garage", nom: "Garage" }, { id: "forage", nom: "Forage" }, { id: "autre", nom: "Autre" }];

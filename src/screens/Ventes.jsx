@@ -1965,6 +1965,14 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
   // 🔔 Une notification cliquée (16/10/2026) : un achat pour un chantier
   // réglé → la boutique qui l'a remis, la liste « 🏗 Achats chantier ».
   useCibleBoutique(cible, "ventes", setBq, profile, "ventes", () => { setOngletVentes("vendre"); setVueListe("achats"); });
+  // 🔍 Un résultat de la loupe (05/12/2026) : la vente ou la proforma trouvée est dépliée dans SA liste.
+  useCible(cible, "ventes", (c) => {
+    if (!c.vente && !c.proforma) return;
+    setOngletVentes("vendre");
+    setVueListe(c.proforma ? "proformas" : "ventes");
+    setRechercheListe(c.recherche || "");
+    if (c.proforma) setProformaDepliee(c.proforma); else setVenteDepliee(c.vente);
+  });
   const [rechercheListe, setRechercheListe] = useState("");
   // ⚠ Demande Timo (capture Ventes) : filtre par période (jour/semaine/
   // mois/année) + onglets par mode de paiement, en plus de la recherche —
@@ -2424,7 +2432,7 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
                 const ouverte = proformaDepliee === pf.id;
                 const vs = ventesDeProforma(db, pf);
                 return (
-                <tr key={pf.id} data-ligne-proforma={ouverte ? "deplie" : "replie"} onClick={() => setProformaDepliee(ouverte ? null : pf.id)} className={`border-t border-slate-100 cursor-pointer align-top ${classeLigneDepliable(ouverte, i)}`}>
+                <tr key={pf.id} data-ligne={pf.id} data-ligne-proforma={ouverte ? "deplie" : "replie"} onClick={() => setProformaDepliee(ouverte ? null : pf.id)} className={`border-t border-slate-100 cursor-pointer align-top ${classeLigneDepliable(ouverte, i)}`}>
                   <td className={`px-3 py-2 min-w-[150px] ${celluleFigee(fondLigneDepliable(ouverte, i), ouverte)}`}>
                     <div className="font-bold text-slate-800">{pf.client || <span className="text-slate-400 font-normal">—</span>}</div>
                     {pf.tel && <div className="text-xs text-slate-500">{pf.tel}</div>}
@@ -2489,7 +2497,7 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
               </tr>
             ) : (
               <Fragment key={v.id}>
-              <tr data-ligne-vente={v.id} data-vente-grisee={ventesGrisees.has(v.id) ? "" : undefined} onClick={() => setVenteDepliee((d) => (d === v.id ? null : v.id))} className={`border-t border-slate-100 align-middle cursor-pointer ${classeLigneDepliable(venteDepliee === v.id, i, ventesGrisees.has(v.id) ? FOND_GRISE : "")}`} title={lignesVente(v).length > ARTICLES_VISIBLES ? (venteDepliee === v.id ? "Cliquer pour replier" : "Cliquer pour voir tous les articles") : undefined}>
+              <tr data-ligne={v.id} data-ligne-vente={v.id} data-vente-grisee={ventesGrisees.has(v.id) ? "" : undefined} onClick={() => setVenteDepliee((d) => (d === v.id ? null : v.id))} className={`border-t border-slate-100 align-middle cursor-pointer ${classeLigneDepliable(venteDepliee === v.id, i, ventesGrisees.has(v.id) ? FOND_GRISE : "")}`} title={lignesVente(v).length > ARTICLES_VISIBLES ? (venteDepliee === v.id ? "Cliquer pour replier" : "Cliquer pour voir tous les articles") : undefined}>
                 <td data-vente-client className={`px-3 py-2 min-w-[150px] ${celluleFigee(fondLigneDepliable(venteDepliee === v.id, i, ventesGrisees.has(v.id) ? FOND_GRISE : ""), venteDepliee === v.id)}${texteGrise(v)}`}>{v.client && v.client !== "Client non renseigné" ? <div className="font-semibold text-slate-800">{v.client}</div> : <div className="text-slate-400">—</div>}{v.tel ? <div className="text-xs text-slate-500">{v.tel}</div> : null}</td>
                 <td className={`px-3 py-2 whitespace-nowrap${texteGrise(v)}`}><div className="font-semibold text-slate-800">{dFR(v.date)}</div>{v.heure && <div className="text-xs text-slate-400">{v.heure}</div>}</td>
                 <td className={`px-3 py-2 whitespace-nowrap font-mono text-xs text-slate-600${texteGrise(v)}`}>{numeroRecu(v)}{v.numero_avant_collision && <span title={`Renuméroté après collision hors ligne — le reçu papier remis au client porte le n° ${v.numero_avant_collision}`} className="ml-1 px-1 rounded bg-amber-100 text-amber-800 font-sans font-semibold">ex {v.numero_avant_collision}</span>}</td>

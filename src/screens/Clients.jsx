@@ -5,6 +5,7 @@
 // Extrait de App.jsx (refactorisation) — copié tel quel.
 // ============================================================
 import React, { useState } from "react";
+import { useCible } from "../components/cibleEcran";
 import { correspond } from "../lib/suggestions";
 // UNE règle pour « les clients que cette boutique connaît » — celle que
 // 💰 Ventes, 💳 Dettes et 🛠 Travaux proposent dans leur case Client
@@ -207,7 +208,7 @@ export function CreerClient({ db, save, profile }) {
   );
 }
 
-export function Clients({ db, save, profile, telephoneInitial = false }) {
+export function Clients({ db, save, profile, telephoneInitial = false, cible = null }) {
   const premiere = boutiqueParDefaut(db, profile, { ecran: "clients" });
   const [bq, setBq] = useState(profile.boutique || premiere);
   // ⚠ Voir boutiqueRetenue (lib/calculs.js) : la valeur mémorisée peut être
@@ -242,6 +243,8 @@ export function Clients({ db, save, profile, telephoneInitial = false }) {
   // règle de 💰 Ventes). ⚠ « Client non renseigné » n'est PAS un client :
   // ses ventes viennent de personnes différentes, la ligne ne s'ouvre pas.
   const [ficheOuverte, setFicheOuverte] = useState(null);
+  // 🔍 Un résultat de la loupe (05/12/2026) : la liste se réduit au client trouvé.
+  useCible(cible, "clients", (c) => { if (c.recherche) { setSeuilFideles(0); setQ(c.recherche); } });
   // ⬅ La touche retour referme la fiche (Timo, 13/10/2026, « A a »).
   useRetour(!!ficheOuverte, () => setFicheOuverte(null));
   const sansIdentite = (c) => !telDigits(c.tel) && /non renseign|^\(sans nom\)$/i.test(String(c.nom || "").trim());

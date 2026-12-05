@@ -4,6 +4,7 @@
 // détection des dormants, conversion en client.
 // ============================================================
 import { useState } from "react";
+import { useCible } from "../components/cibleEcran";
 import { correspond } from "../lib/suggestions";
 import { Clients } from "../screens/Clients";
 import { useFiltrePeriode } from "../components/FiltrePeriode";
@@ -29,7 +30,7 @@ import { derniereActivite, joursSansActivite, estDormant, toucher, aDroit, bloqu
 
 // ============ PROSPECTS (rôle Commercial + vue Admin) ============
 // `commercialInitial` : pour le banc seul (l'écran rendu avec un commercial choisi).
-export function Prospects({ db, save, profile, isAdmin, onPreparerDevis, onVoirDevis, onPlanifierVisite, commercialInitial = "", telephoneInitial = false, blocsOuverts = false, ouvertInitial = null }) {
+export function Prospects({ db, save, profile, isAdmin, onPreparerDevis, onVoirDevis, onPlanifierVisite, commercialInitial = "", telephoneInitial = false, blocsOuverts = false, ouvertInitial = null, cible = null }) {
   const estChef = !!profile.chef_equipe;
   const voitTout = isAdmin || estChef || profile.role === "resp_commercial";
   const categories = db.categories_prospects.filter((c) => c.actif !== false);
@@ -62,6 +63,13 @@ export function Prospects({ db, save, profile, isAdmin, onPreparerDevis, onVoirD
   const [q, setQ] = useState("");
   // Le besoin d'UN prospect déplié à la fois (règle de dépliage de 💰 Ventes).
   const [besoinDeplie, setBesoinDeplie] = useState(ouvertInitial);
+  // 🔍 Un résultat de la loupe (05/12/2026) : le prospect trouvé est déplié, la liste réduite à son nom.
+  useCible(cible, "prospects", (c) => {
+    if (!c.ouvrir) return;
+    setFiltreRelance(false);
+    setQ(c.recherche || "");
+    setBesoinDeplie(c.ouvrir);
+  });
   // 📅 LE filtre de période (05/10/2026, « ajoute aussi le filtre de période
   // dans Prospects ») : « Toute période » à chaque ouverture. Il suit la date
   // du prospect, et celle du dernier devis pour les comptes avec devis ; le
