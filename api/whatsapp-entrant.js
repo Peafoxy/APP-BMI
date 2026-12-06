@@ -100,6 +100,14 @@ async function relancerSiLeMoment(admin, debut, boutiques = null) {
 
 // Les formes que YCloud peut donner à un message entrant. On cherche le
 // numéro, le texte et l'identifiant — le reste ne nous sert pas.
+// 📱 Le numéro QUI A REÇU le message (YCloud : `whatsappInboundMessage.to`).
+// Sert à écarter ce qu'on écrit au NUMÉRO CENTRAL des salaires : ce n'est pas
+// un client, l'assistant ne doit jamais lui répondre. "" si la forme est inconnue.
+export function lireDestinataire(corps) {
+  const m = corps?.whatsappInboundMessage || corps?.message || corps || {};
+  return String(m.to || m.wabaPhone || corps?.to || "");
+}
+
 export function lireEntrant(corps) {
   const c = corps || {};
   const m = c.whatsappInboundMessage || c.inboundMessage || c.message || c.data || c;
@@ -150,6 +158,12 @@ export default async function handler(req, res) {
   const suivi = lireStatut(req.body);
   if (suivi) return traiterSuivi(req, res, suivi, debut);
 
+  // 📱 Un message écrit au NUMÉRO CENTRAL des salaires n'est pas un client :
+  // on ne l'écrit pas dans le fil et l'assistant ne répond jamais.
+  const central = process.env.WHATSAPP_NUMERO_CENTRAL || "";
+  if (central && cleConversation(lireDestinataire(req.body)) === cleConversation(central)) {
+    return res.status(200).json({ ignore: true, pourquoi: "message reçu sur le numéro central des salaires" });
+  }
   const { from, texte, media, id, wamid, ts } = lireEntrant(req.body);
   // 👤 Le nom que le client s'est donné dans SON WhatsApp (06/10/2026).
   const profil = lireNomProfil(req.body);

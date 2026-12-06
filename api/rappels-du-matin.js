@@ -259,7 +259,7 @@ async function rappelerLesEntretiens(admin, db, aujourdhui) {
   const bilan = { a_rappeler: liste.length, messages: 0, refuses: 0, taches: 0 };
   const notifications = [];
   if (!liste.length) return { bilan, notifications };
-  const { cle, expediteurBrut } = configYCloud();
+  const { cle, expediteurBrut } = configYCloud("rappel_confirmation_salaire"); // 📱 numéro central des salaires
   const expediteur = numeroWhatsApp(expediteurBrut);
   for (const r of liste) {
     try {

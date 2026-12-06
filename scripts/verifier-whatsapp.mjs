@@ -8201,5 +8201,25 @@ titre("86 🔔 PRÉVENIR LE CLIENT QUAND L'ARTICLE ARRIVE (05/12/2026, « 1 oui,
   test("★ 💰 Ventes porte le cadre des attentes, et le choix « Prévenir le client quand l'article arrive » quand le stock manque", /<AttentesArticles db=\{db\}/.test(vJ) && /Prévenir le client quand l'article arrive/.test(vJ));
 }
 
+// ═══════════════════════════════════════════════════════════
+titre("87 📱 LE NUMÉRO CENTRAL DES SALAIRES (06/12/2026, « 1 » : salaires confidentiels sur un numéro à part, clients et boutiques sur le numéro BMI)");
+{
+  const C = { central: "+228 90 00 00 01", bmi: "+228 99 96 84 88" };
+  test("★ les messages confidentiels entre BMI et un employé partent du numéro CENTRAL : salaire, salaire avec retenue de crédit, avancement, relance de confirmation", ["virement_salaire", "virement_salaire_credit", "avancement_employe", "rappel_confirmation_salaire"].every((m) => M.expediteurPourModele(m, C) === C.central));
+  test("★ tout le reste part du numéro BMI (devis, reçus, accès, relances, avis de dépense, tâches…) — et le numéro central ne sert à AUCUN modèle client", ["devis_pdf", "recu_vente", "recu_pdf", "espace", "relance_devis", "prise_de_contact", "depense_validee", "tache_assignee", "article_disponible", "", undefined].every((m) => M.expediteurPourModele(m, C) === C.bmi) && M.MODELES_NUMERO_CENTRAL.every((m) => Object.keys(M.MODELES).includes(m)));
+  test("★ numéro central pas réglé : les salaires partent du numéro BMI comme avant (rien ne casse)", M.expediteurPourModele("virement_salaire", { central: "", bmi: C.bmi }) === C.bmi && M.expediteurPourModele("virement_salaire", { central: "  ", bmi: C.bmi }) === C.bmi);
+  const avant = { c: process.env.WHATSAPP_NUMERO_CENTRAL, b: process.env.WHATSAPP_NUMERO_BMI };
+  process.env.WHATSAPP_NUMERO_CENTRAL = C.central; process.env.WHATSAPP_NUMERO_BMI = C.bmi;
+  const Y = await import(pathToFileURL(join(process.cwd(), "api/_ycloud.js")).href);
+  test("★ la VRAIE porte YCloud choisit le numéro d'après le modèle (configYCloud)", Y.configYCloud("virement_salaire").expediteurBrut === C.central && Y.configYCloud("devis_pdf").expediteurBrut === C.bmi && Y.configYCloud().expediteurBrut === C.bmi);
+  if (avant.c === undefined) delete process.env.WHATSAPP_NUMERO_CENTRAL; else process.env.WHATSAPP_NUMERO_CENTRAL = avant.c;
+  if (avant.b === undefined) delete process.env.WHATSAPP_NUMERO_BMI; else process.env.WHATSAPP_NUMERO_BMI = avant.b;
+  const sansC = (t) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const wS = sansC(lire("api/whatsapp.js")), mS = sansC(lire("api/rappels-du-matin.js")), eS = sansC(lire("api/whatsapp-entrant.js"));
+  test("★ l'envoi de l'application passe le nom du modèle à configYCloud, la relance de salaire de 7 h aussi", /configYCloud\(reponseLibre \? "" : nom\)/.test(wS) && /configYCloud\("rappel_confirmation_salaire"\)/.test(mS));
+  test("★ aucun écran ne connaît le numéro central (variable serveur, jamais VITE_)", !/WHATSAPP_NUMERO_CENTRAL/.test(["src/App.jsx", "src/whatsapp.js", "src/lib/constants.js"].map(lire).join("")) && !/VITE_WHATSAPP_NUMERO_CENTRAL/.test(lire("vercel.json")));
+  test("★ un message écrit AU numéro central n'est ni écrit dans le fil ni répondu par l'assistant (le webhook l'écarte avant tout)", /process\.env\.WHATSAPP_NUMERO_CENTRAL/.test(eS) && eS.indexOf("numéro central des salaires") > -1 && eS.indexOf("WHATSAPP_NUMERO_CENTRAL") < eS.indexOf("lireEntrant(req.body)") && /export function lireDestinataire/.test(eS));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 process.exit(ko === 0 ? 0 : 1);
