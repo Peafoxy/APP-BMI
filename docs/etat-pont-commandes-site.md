@@ -74,6 +74,19 @@ p_client_telephone text, p_client_adresse text)` (SECURITY DEFINER, search_path
 6. **Le mur** : la ligne naît dans le réel (boutique réelle) ; l'espace est posé
    par la base d'après la boutique — non revérifié pour cette insertion.
 
+## Constat du 08/12/2026 (lecture donnée à Timo)
+
+Sur le site : 5 commandes ; dans l'application : 2 lignes `origine_site`.
+- 3 commandes d'août (payée, payée, échec_stock) : avant le pont, normal.
+- 07/12 22:32, « TIM », 150 F, annulée : pas dans l'application — très
+  probablement un essai fait avant le branchement du pont (**non prouvé**).
+- 07/12 23:05, « essozimna togo », 12 000 F, annulée : arrivée dans
+  l'application — le pont a marché au moins une fois.
+- Une des deux lignes `origine_site` de l'application n'est reliée à aucune
+  commande du site (essai manuel, ou commande du site supprimée).
+**Aucune panne silencieuse prouvée, mais un seul succès réel** : un essai de
+bout en bout reste à faire.
+
 ## Règle pour la suite
 
 Tout changement de cette fonction, ou de la forme d'une commande, se fait des
