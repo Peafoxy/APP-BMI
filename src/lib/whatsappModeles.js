@@ -2887,17 +2887,3 @@ export function envoiRemiseTiroirRecue({ admin, tel, gerant, montant, boutique, 
 }
 export const texteRemiseTiroir = (envoi) => (envoi && (envoi.modele === "dotation_caisse" || envoi.modele === "dotation_caisse_recue")
   ? envoi.variables.reduce((x, v, i) => x.split(`{{${i + 1}}}`).join(v), envoi.modele === "dotation_caisse" ? TEXTE_REMISE_TIROIR : TEXTE_REMISE_TIROIR_RECUE) : "");
-
-// ============================================================
-// 📱 LE NUMÉRO CENTRAL DES SALAIRES (06/12/2026, « 1 » : un numéro pour ce qui
-// est confidentiel entre BMI et un employé ; les clients et les boutiques
-// gardent le numéro BMI). Le téléphone BMI est partagé : la copie d'un message
-// de salaire s'y lit. Un numéro réservé à l'application (jamais installé sur un
-// téléphone) règle cela.
-// ⚠ Variable Vercel `WHATSAPP_NUMERO_CENTRAL` (côté serveur, jamais VITE_).
-// Elle manque → ces messages partent du numéro BMI, comme avant : rien ne casse.
-// ============================================================
-export const MODELES_NUMERO_CENTRAL = ["virement_salaire", "virement_salaire_credit", "avancement_employe", "rappel_confirmation_salaire"];
-export const estNumeroCentral = (modele) => MODELES_NUMERO_CENTRAL.includes(String(modele || ""));
-// Le numéro d'envoi d'un modèle : le central pour les salaires (s'il est réglé), sinon le numéro BMI.
-export const expediteurPourModele = (modele, { central = "", bmi = "" } = {}) => (estNumeroCentral(modele) && String(central || "").trim() ? central : bmi);

@@ -97,7 +97,7 @@ export default async function handler(req, res) {
   const destinataire = numeroWhatsApp(tel);
   if (!destinataire) return res.status(400).json({ error: "Numéro de téléphone absent ou illisible." });
 
-  const { cle, expediteurBrut } = configYCloud(reponseLibre ? "" : nom); // 📱 les salaires partent du numéro central (s'il est réglé)
+  const { cle, expediteurBrut } = configYCloud();
   const expediteur = numeroWhatsApp(expediteurBrut);
   if (!cle || !expediteur) {
     return res.status(500).json({ error: "WhatsApp n'est pas encore configuré sur le serveur (YCLOUD_API_KEY, WHATSAPP_NUMERO_BMI)." });

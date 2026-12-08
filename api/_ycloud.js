@@ -10,20 +10,13 @@
 // JAMAIS préfixée « VITE_ » (Vite l'embarquerait dans le paquet du
 // navigateur). Elle n'est lue que par les fonctions serveur.
 // ============================================================
-import { expediteurPourModele } from "../src/lib/whatsappModeles.js";
 export const URL_YCLOUD = "https://api.ycloud.com/v2/whatsapp/messages";
 
 // Le numéro expéditeur, nettoyé comme `numeroWhatsApp` (whatsappModeles.js)
 // le fait côté application — on ne l'importe pas ici pour garder ce
 // fichier sans dépendance ; l'appelant passe le numéro déjà nettoyé.
-// `modele` : le nom du modèle qu'on va envoyer — les messages de salaire partent
-// du NUMÉRO CENTRAL s'il est réglé (lib/whatsappModeles.js), tout le reste du
-// numéro BMI.
-export function configYCloud(modele = "") {
-  return {
-    cle: process.env.YCLOUD_API_KEY || "",
-    expediteurBrut: expediteurPourModele(modele, { central: process.env.WHATSAPP_NUMERO_CENTRAL || "", bmi: process.env.WHATSAPP_NUMERO_BMI || "" }),
-  };
+export function configYCloud() {
+  return { cle: process.env.YCLOUD_API_KEY || "", expediteurBrut: process.env.WHATSAPP_NUMERO_BMI || "" };
 }
 
 // Envoie un corps YCloud (texte libre ou modèle). Rend
