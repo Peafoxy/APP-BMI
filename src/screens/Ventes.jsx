@@ -2507,7 +2507,7 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
           <thead className="sticky top-0 z-10"><tr className="text-xs text-slate-500 uppercase bg-slate-100">
             {/* 09/10/2026 (Timo, « a et b oui, lance ») : le CLIENT en première colonne, FIGÉ pendant le
                 défilement (la règle de 📋 Dettes), son numéro dessous ; « Reste à payer » après Paiement. */}
-            {[["Client", "text-left"], ["Date", "text-left"], ["N° reçu", "text-left"], ["Articles", "text-left w-full"], ["Qté", "text-right w-px"], ["Total", "text-right"], ["Paiement", "text-left"], ["Reste à payer", "text-right"], ["Commercial", "text-left"], ["À faire", "text-right"]].map(([h, al], k) => <th key={h} className={`${al} px-3 py-2 whitespace-nowrap${k === 0 ? ` ${enTeteFige("bg-slate-100")}` : ""}`}>{h}</th>)}
+            {[["Client", "text-left"], ["Date", "text-left"], ["N° reçu", "text-left"], ["Articles", "text-left"], ["Qté", "text-right"], ["Total", "text-right"], ["Paiement", "text-left"], ["Reste à payer", "text-right"], ["Commercial", "text-left w-full"], ["À faire", "text-right"]].map(([h, al], k) => <th key={h} className={`${al} px-3 py-2 whitespace-nowrap${k === 0 ? ` ${enTeteFige("bg-slate-100")}` : ""}`}>{h}</th>)}
           </tr></thead>
           <tbody>
             {listeFiltree.length === 0 && <tr><td colSpan={10} className="px-4 py-6 text-center text-slate-400">{qListe ? "Aucune vente ne correspond à la recherche." : "Aucune vente pour l'instant."}</td></tr>}
@@ -2534,8 +2534,8 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
                 <td data-vente-client className={`px-3 py-2 min-w-[150px] ${celluleFigee(fondLigneDepliable(venteDepliee === v.id, i, ventesGrisees.has(v.id) ? FOND_GRISE : ""), venteDepliee === v.id)}${texteGrise(v)}`}>{v.client && v.client !== "Client non renseigné" ? <div className="font-semibold text-slate-800">{v.client}</div> : <div className="text-slate-400">—</div>}{v.tel ? <div className="text-xs text-slate-500">{v.tel}</div> : null}</td>
                 <td className={`px-3 py-2 whitespace-nowrap${texteGrise(v)}`}><div className="font-semibold text-slate-800">{dFR(v.date)}</div>{v.heure && <div className="text-xs text-slate-400">{v.heure}</div>}</td>
                 <td className={`px-3 py-2 whitespace-nowrap font-mono text-xs text-slate-600${texteGrise(v)}`}>{numeroRecu(v)}{v.numero_avant_collision && <span title={`Renuméroté après collision hors ligne — le reçu papier remis au client porte le n° ${v.numero_avant_collision}`} className="ml-1 px-1 rounded bg-amber-100 text-amber-800 font-sans font-semibold">ex {v.numero_avant_collision}</span>}</td>
-                <td className={`px-3 py-2 min-w-[260px] w-full${texteGrise(v)}`}><ArticlesVente v={v} deplie={venteDepliee === v.id} /></td>
-                <td className={`px-3 py-2 tabular-nums text-right w-px${texteGrise(v)}`}>{qteVente(v)}</td>
+                <td className={`px-3 py-2 min-w-[260px]${texteGrise(v)}`}><ArticlesVente v={v} deplie={venteDepliee === v.id} /></td>
+                <td className={`px-3 py-2 tabular-nums text-right${texteGrise(v)}`}>{qteVente(v)}</td>
                 <td className={`px-3 py-2 tabular-nums text-right whitespace-nowrap${texteGrise(v)}`}>{(() => {
                   /* 09/10/2026 (Timo, « tout est bon ») : UN chiffre en gras par ce qui compte.
                      Une vente reprise → le RESTE en gras, le total en normal ; une vente à crédit →
@@ -2604,7 +2604,7 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
                     : r > 0 ? <span className="font-bold text-red-600">{fmt(r)}</span>
                     : <span className="text-xs font-semibold text-green-700">✅ Soldée</span>;
                 })()}</td>
-                <td className={`px-3 py-2 text-slate-600${texteGrise(v)}`}>{v.commercial || <span className="text-slate-300">—</span>}</td>
+                <td className={`px-3 py-2 w-full text-slate-600${texteGrise(v)}`}>{v.commercial || <span className="text-slate-300">—</span>}</td>
                 <td className="px-3 py-2 whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
                   {/* 22/11/2026 (Timo : « les ventes ont toujours les icônes ») : « À faire » = LE geste du moment, écrit en mots (🖨 Reçu), puis « ▸ Détail » qui ouvre TOUS les autres gestes en une grille de petits boutons. */}
                   <div className="inline-flex flex-col items-end gap-1">
