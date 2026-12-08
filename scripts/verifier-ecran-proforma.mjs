@@ -215,10 +215,13 @@ console.log("\n✏️ La proforma modifiée renvoyée avec son PDF, jouée dans 
   await page.mouse.click(5, 5); await attendre(150);
   await page.locator("button", { hasText: "🧾 Proforma WhatsApp" }).first().click(); await attendre(600);
   const q = await dialogue(page);
-  if (/Envoyer la proforma/.test(q)) { await bouton(page, "OK"); await attendre(600); }
+  // ✅ 08/12/2026 : la confirmation vient AVANT l'enregistrement ; rien n'est parti ni rangé avant OK.
+  const avant = await etat(page);
+  const rienAvant = avant.envois.length === 0 && (avant.db?.proformas || []).length === 0;
+  if (/Émettre et envoyer la proforma/.test(q)) { await bouton(page, "OK"); await attendre(600); }
   const s = await etat(page);
-  test("★ une proforma NEUVE : « Envoyer la proforma N° … » (pas « renvoyer »), puis `proforma_pdf` seul — rien ne dit « modifiée »",
-    /Envoyer la proforma N° PRF-/.test(q) && !/modifiée/.test(q) && s.envois.length === 1 && s.envois[0].modele === "proforma_pdf" && !/modifiée/.test(s.envois[0].variables?.[2] || ""),
+  test("★ une proforma NEUVE : « Émettre et envoyer la proforma pour AMA » AVANT tout (rien rangé, rien envoyé), puis `proforma_pdf` seul — rien ne dit « modifiée »",
+    /Émettre et envoyer la proforma pour AMA \(90445566\)/.test(q) && /Total : 120/.test(q) && rienAvant && !/modifiée/.test(q) && s.envois.length === 1 && s.envois[0].modele === "proforma_pdf" && !/modifiée/.test(s.envois[0].variables?.[2] || ""),
     `${q} | ${JSON.stringify(s.envois.map((x) => [x.modele, x.variables?.[2]]))}`);
   test("★★ 🧹 une proforma NEUVE envoyée vide aussi le panier et le client ; un second clic sur 🧾 ne fabrique PAS une seconde proforma (« Ajoutez au moins un article »)",
     await (async () => {
