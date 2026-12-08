@@ -1773,6 +1773,32 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
     // Le bon de reprise, tout de suite (Timo, 14/09/2026) — le reçu de vente reste tel quel.
     await proposerBon(bonReprise(dbApres, r.vente, r.reprise), infoBq(r.vente.boutique), { apresGeste: true });
   };
+  // 📞 AJOUTER LE NOM ET LE NUMÉRO D'UN CLIENT DU COMPTOIR APRÈS COUP (Timo,
+  // 08/12/2026, « gérant et admin, lance ») : une vente encaissée sans numéro
+  // reste « Client non renseigné » et le reçu WhatsApp ne peut pas partir.
+  // On ne change QUE le nom et le numéro (sur la vente et sur sa dette liée) :
+  // total, caisse, reçu, date, articles ne bougent pas. Trace au journal.
+  const ajouterClientAVente = async (v) => {
+    if (!["admin", "gerant"].includes(profile.role)) { uAlert("🔒 Ajouter le client d'une vente : réservé au gérant et à l'administrateur."); return; }
+    if (bloquerSiLecture(db, profile)) return;
+    const fraiche = (db.ventes || []).find((x) => x.id === v.id) || v;
+    if (!numeroManquant(fraiche.tel)) { uAlert("Cette vente a déjà un numéro de client."); return; }
+    const nom = await uPrompt(`Nom du client pour le reçu ${numeroRecu(fraiche)} :`, fraiche.client || "");
+    if (nom == null) return;
+    const tel = await uPrompt("Numéro de téléphone du client (au moins 8 chiffres) :", "");
+    if (tel == null) return;
+    if (numeroManquant(tel)) { uAlert("Entrez un numéro d'au moins 8 chiffres."); return; }
+    const nomPropre = String(nom).trim() || fraiche.client || "";
+    if (!(await uConfirm(`Ajouter ce client à la vente (reçu ${numeroRecu(fraiche)}) ?\n\n• Nom : ${nomPropre || "non renseigné"}\n• Numéro : ${String(tel).trim()}\n\nLe total, la caisse, le reçu et la date ne changent pas.`))) return;
+    const dbApres = {
+      ...db,
+      ventes: (db.ventes || []).map((x) => (x.id === fraiche.id ? { ...x, client: nomPropre, tel: String(tel).trim() } : x)),
+      dettes: (db.dettes || []).map((d) => (d.vente_id === fraiche.id ? { ...d, client: nomPropre || d.client, tel: String(tel).trim() } : d)),
+    };
+    save(dbApres, `📞 Client ajouté à la vente (reçu ${numeroRecu(fraiche)}) : ${nomPropre || "sans nom"} — ${String(tel).trim()} — par ${profile.nom}`);
+    setMsg(`✅ Client ajouté au reçu ${numeroRecu(fraiche)}.`);
+    if (await uConfirm("Envoyer maintenant le reçu à ce client par WhatsApp (du numéro BMI) ?")) await envoyerRecuLigne({ ...fraiche, client: nomPropre, tel: String(tel).trim() });
+  };
   // ---- ✏️ REMISE APRÈS-VENTE (Timo, 29/10/2026, « 1 admin + gérant, 2 oui,
   // 3 ok, 4 oui, 5 oui, lance ») : une remise accordée APRÈS l'encaissement,
   // sans qu'aucun article ne revienne (au contraire d'une reprise). Le reçu
@@ -2607,6 +2633,7 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
                       {peutEchanger(profile) && lignesReprenables(v).length > 0 && !v.depot_chantier && !v.travaux_id && <BoutonGeste data-bouton-echange icone="🔄" nom="Échanger" teinte="vert" onClick={() => ouvrirEchange(v)} titre="🔄 Échanger : le client rend un article et en prend un autre — il paie la différence, ou BMI la lui rend" />}
                       {jeSuisPrincipal && lignesReprenables(v).length > 0 && <BoutonGeste icone="↩" nom="Reprise BMI" teinte="orange" onClick={() => ouvrirReprise(v)} titre="↩ Reprise de l'article par BMI : le client ne le prend pas — retour au stock, argent rendu ou dette réduite" />}
                       {ROLES_REMISE_APRES_VENTE.includes(profile.role) && plafondRemiseApresVente(v) > 0 && <BoutonGeste data-bouton-remise-apres-vente icone="✏️" nom="Remise" teinte="rose" onClick={() => remiseApresVente(v)} titre="✏️ Remise après-vente : réduit le montant d'une vente déjà encaissée, sans article rendu — la dette diminue, ou l'argent est rendu" />}
+                      {["admin", "gerant"].includes(profile.role) && numeroManquant(v.tel) && <BoutonGeste data-bouton-ajouter-client icone="📞" nom="Ajouter le client" teinte="bleu" onClick={() => ajouterClientAVente(v)} titre="📞 Ajouter le nom et le numéro du client : le reçu pourra lui être envoyé — le total et la caisse ne changent pas" />}
                       {profile.role === "admin" && <BoutonGeste icone="🗑" nom="Supprimer" teinte="rouge" onClick={() => supprimerVente(v)} titre="Supprimer cette vente" />}
                     </GrilleGestes>
                     </div>
