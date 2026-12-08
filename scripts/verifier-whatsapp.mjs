@@ -7882,7 +7882,7 @@ titre("85 ✏️ LA PROFORMA MODIFIÉE RENVOYÉE AVEC SON PDF — `proforma_modi
   test("★★ 💾 : enregistre D'ABORD, puis UNE question « Renvoyer la proforma modifiée… avec son PDF ? » ; Oui → `proformaWhatsApp({ pf })` (ni réenregistrée, ni reposée) ; sans numéro ou en formation, aucune question",
     corpsEnr.indexOf("enregistrerProforma(brute)") > 0 && corpsEnr.indexOf("enregistrerProforma(brute)") < corpsEnr.indexOf("Renvoyer la proforma modifiée")
     && corpsEnr.indexOf("Renvoyer la proforma modifiée") < corpsEnr.indexOf("await proformaWhatsApp({ pf });")
-    && /if \(!envoiDeLaProforma\(pf, bqPf\) \|\| bqPf\.formation\) \{/.test(corpsEnr) && /if \(!renvoi && !await uConfirm\(question\)\) return;/.test(V85)
+    && /if \(!envoiDeLaProforma\(pf, bqPf\) \|\| bqPf\.formation\) \{/.test(corpsEnr) && /if \(!renvoi && proformaEnModif && !await uConfirm\(question\)\) return;/.test(V85) && /if \(!proformaEnModif && !await uConfirm\(`Émettre et envoyer/.test(V85)
     && /<BoutonEnvoi onClick=\{\(\) => proformaWhatsApp\(\)\}/.test(V85));
 }
 

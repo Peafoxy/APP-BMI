@@ -715,6 +715,11 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
     { const refusP = refusPrix(panier, lignesDeLaProforma(proformaEnModif?.id)); if (refusP) { uAlert(`🔒 ${refusP}`); return; } }
       { const refusE = critiqueEntreprise(f.entreprise); if (refusE) { uAlert(refusE); return; } }
       const brute = construireProforma();
+      // ✅ 08/12/2026 (Timo : « il n'y a pas de message de confirmation… que le
+      // vendeur, gérant ou admin confirme avant que la proforma soit envoyée ») :
+      // la question vient AVANT tout — rien n'est enregistré ni téléchargé tant
+      // qu'on n'a pas dit oui ; Annuler laisse le panier tel quel.
+      if (!proformaEnModif && !await uConfirm(`Émettre et envoyer la proforma pour ${brute.client || "ce client"}${brute.tel ? ` (${brute.tel})` : ""} ?\n\nTotal : ${fmt(brute.total)}.\n\nAnnuler : rien n'est enregistré ni envoyé.`)) return;
       const rangee = enregistrerProforma(brute);
       if (!rangee) return;
       // ✏️ « C oui » : le document d'une proforma MODIFIÉE garde sa date
@@ -775,7 +780,9 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
       const question = modifiee
         ? `Renvoyer la proforma modifiée N° ${pf.numero} à ${pf.client || "ce client"} (${pf.tel}) du numéro WhatsApp BMI, avec son PDF ?\n\nLe PDF est déjà téléchargé sur l'appareil.`
         : `Envoyer la proforma N° ${pf.numero} à ${pf.client || "ce client"} (${pf.tel}) du numéro WhatsApp BMI ?\n\nLe PDF est déjà téléchargé sur l'appareil.`;
-      if (!renvoi && !await uConfirm(question)) return;
+      // (la confirmation a déjà été posée : avant l'enregistrement, ou par
+      // « 💾 Enregistrer la proforma modifiée » pour un renvoi)
+      if (!renvoi && proformaEnModif && !await uConfirm(question)) return;
       // 📎 « C b » : la proforma AVEC SON PDF d'abord, sans repli ; refusée
       // (pas encore approuvée par Meta…), le modèle `proforma` d'aujourd'hui.
       // ✏️ 13/11/2026 : une proforma MODIFIÉE essaie d'abord SON message
