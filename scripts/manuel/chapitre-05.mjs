@@ -232,6 +232,7 @@ export const CHAPITRE = {
         ["🤝 Un apporteur externe (non-utilisateur) a amené ce client", "Une personne hors de l'équipe : nom, téléphone, commission en % **ou** montant fixe. Sa commission s'affiche ; elle se paie dans 👑 Mon équipe (chapitre 16). **Son nom n'apparaît pas sur le reçu du client** : seul « Vendeur : … » y est écrit."],
         ["🔧 Ce devis inclut des frais…", "Cadre ambre, seulement quand le panier vient d'un devis payé : articles + frais d'installation + transport = « MONTANT TOTAL À DEMANDER AU CLIENT ». Les frais ne sont pas du chiffre d'affaires, mais ils sont bien encaissés."],
         ["💳 Encaisser la vente", "Le geste. Confirmation, puis reçu automatique : imprimé, et envoyé au client du numéro BMI **avec le PDF du reçu** (s'il ne part pas — même refusé par WhatsApp après l'envoi, ou pas prêt en 20 secondes —, le reçu en texte part à sa place, une seule fois ; la note sous le titre le dit)."],
+        ["📞 Ajouter le client", "Sur une vente sans numéro (ligne dépliée) : **gérant et administrateur** ajoutent le nom et le numéro du client après coup ; total, caisse, reçu et date ne bougent pas, la dette liée suit, une ligne de journal le dit, et le reçu peut partir par WhatsApp tout de suite."],
         ["🧾 Proforma WhatsApp / 🖨️", "L'offre de prix, envoyée ou imprimée. Non comptabilisée. Le panier se vide ensuite ; 🛒 Vendre sur sa ligne le remet."],
         ["Total : X F (remise −Y)", "Le total des articles, remise déduite. « Total articles » quand des frais de devis s'ajoutent."],
       ]}],

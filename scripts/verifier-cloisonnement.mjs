@@ -20727,5 +20727,14 @@ titre("⚙ PARAMÈTRES : chaque onglet n'est écrit qu'UNE fois (30/11/2026, cap
   test("★ aucun onglet de ⚙ Paramètres n'est écrit deux fois", ["boutiques", "catalogue", "appareils", "donnees_perso", "corbeille", "donnees", "apparence"].every((o) => compte(new RegExp(`display: onglet === "${o}"`, "g")) === 1) && compte(/display: onglet === "securite"/g) === 2 /* la carte du principal puis le contrôle Supabase : deux blocs voulus, dans le même onglet */);
 }
 
+titre("📞 AJOUTER LE CLIENT D'UNE VENTE DU COMPTOIR APRÈS COUP (08/12/2026, « gérant et admin, lance »)");
+{
+  const vj = readFileSync("src/screens/Ventes.jsx", "utf8");
+  const corps = (vj.match(/const ajouterClientAVente = async \(v\) => \{[\s\S]*?\n  \};/) || [""])[0];
+  test("★ le geste est réservé au gérant et à l'administrateur, DANS le geste, et le bouton ne s'offre que sur une vente sans numéro", /\["admin", "gerant"\]\.includes\(profile\.role\)/.test(corps) && /\["admin", "gerant"\]\.includes\(profile\.role\) && numeroManquant\(v\.tel\) && <BoutonGeste data-bouton-ajouter-client/.test(vj));
+  test("★ il ne change QUE le nom et le numéro (vente et dette liée), jamais total, caisse, date ni articles ; une question avant, une trace au journal", /\{ \.\.\.x, client: nomPropre, tel: String\(tel\)\.trim\(\) \}/.test(corps) && !/montant:|paye:|paiement:|articles:|date:/.test(corps.split("const dbApres")[1].split("save(dbApres")[0]) && /uConfirm\(`Ajouter ce client/.test(corps) && /save\(dbApres, `📞 Client ajouté/.test(corps));
+  test("★ un numéro de moins de 8 chiffres est refusé", /numeroManquant\(tel\)\) \{ uAlert/.test(corps));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 process.exit(ko === 0 ? 0 : 1);
