@@ -866,6 +866,17 @@ export function rejeterVersement(db, profile, dep, motif, aujourdhui) {
   return { depenses, messages, journal: `Versement de fonds REJETÉ par ${profile.nom} : ${fmt(dep.versement.montant)} de ${dep.boutique} → ${libelleDestination(dep.versement)} — ${m}` };
 }
 
+// Le message à celui qui avait versé, quand le DG VALIDE son versement
+// (Timo, 08/12/2026 : « la gérante n'a pas reçu le message »). Même charpente
+// que le rejet : 💬 Messages + notification, un clic mène à 🔒 Caisse.
+export function messageValidationVersement(db, profile, dep) {
+  const auteur = (db.users || []).find((u) => (dep.par_id && u.id === dep.par_id) || (!dep.par_id && u.nom === dep.par));
+  if (!auteur || auteur.id === profile.id) return [];
+  const montant = dep.versement?.montant ?? dep.montant;
+  const texte = `✅ ${libelleVersementDu(dep)} VALIDÉ : ${fmt(montant)} de ${dep.boutique} → ${libelleDestination(dep.versement)}, validé par ${profile.nom}.`;
+  return [nouveauMessage(profile, { a_id: auteur.id, vers: versEcran("caisse", dep.boutique, dep.id), texte })];
+}
+
 // Qui prévenir : le comptable pour « Chez le comptable », le DG (admin
 // principal) pour les deux autres. Même fabrique de message que partout.
 export function messagesVersement(db, profile, sortie) {
