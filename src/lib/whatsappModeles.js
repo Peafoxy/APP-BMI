@@ -183,7 +183,7 @@ export const MODELES = {
   // ✏️ LA REMISE APRÈS-VENTE (29/10/2026, Timo : « 1 admin + gérant, 2 oui,
   // 3 ok, 4 oui, 5 oui, lance »). UTILITY : une correction sur une
   // transaction DÉJÀ conclue, jamais une offre. Règle : lib/remiseApresVente.js.
-  remise_apres_vente: { categorie: "utility", variables: ["client", "numero", "montant", "motif", "situation", "telephone"] },
+  remise_apres_vente: { categorie: "utility", variables: ["client", "montant", "numero", "motif", "situation", "telephone"] },
   // 📅 L'ANNULATION D'UNE RÉSERVATION (30/11/2026, Timo : « modèle Meta pour informer
   // le client que sa réservation a été annulée et l'argent lui a été rendu s'il avait
   // donné une avance ; sans avance, pas d'argent rendu »). UTILITY : une transaction
@@ -1081,7 +1081,7 @@ const LIGNES_ENVOI = {
   recu_reglement: ([client, montant, date, paiement, numero, situation]) => `Reçu de versement N° ${numero} envoyé à ${client} : ${montant} le ${date} (${paiement}), ${situation}.`,
   recu_reservation: ([client, date, boutique, numero, montant, situation]) => `Reçu de réservation N° ${numero} envoyé à ${client} : ${montant} le ${date} à ${boutique}, ${situation}.`,
   reservation_annulee: ([client, numero, situation]) => `Annulation de la réservation N° ${numero} annoncée à ${client} : ${situation}`,
-  remise_apres_vente: ([client, numero, montant, motif, situation]) => `Remise après-vente de ${montant} accordée à ${client} sur le reçu N° ${numero} (${motif}) — ${situation}.`,
+  remise_apres_vente: ([client, montant, numero, motif, situation]) => `Remise après-vente de ${montant} accordée à ${client} sur le reçu N° ${numero} (${motif}) — ${situation}.`,
   bon_reprise: ([, , , numero, date, recu, client, article, motif, valeur, reglement]) => `Bon de reprise N° ${numero} envoyé à ${client} : ${article} repris le ${date} (reçu ${recu}), motif : ${motif}, valeur ${valeur}. ${reglement}.`,
   proforma: ([client, numero, date, boutique, articles, total, fin]) => `Proforma N° ${numero} envoyée à ${client} : ${articles}, total ${total}, du ${date} (${boutique}), valable jusqu'au ${fin}.`,
   // ⚠ Le CODE du lien n'est jamais écrit dans le fil : c'est une clé de
@@ -1970,7 +1970,7 @@ export function envoiRecuReservation({ reservation, boutique, fmt, dFR, numeroDe
 // remise : lib/remiseApresVente.js.
 export const TEXTE_REMISE_APRES_VENTE = [
   "Bonjour {{1}},",
-  "Une remise de {{3}} vous a été accordée sur votre achat (reçu N° {{2}}).",
+  "Une remise de {{2}} vous a été accordée sur votre achat (reçu N° {{3}}).",
   "Motif : {{4}}.",
   "{{5}}",
   "Pour toute question veuillez contacter : {{6}}.",
@@ -1994,7 +1994,7 @@ export function envoiRemiseApresVente({ client, tel, numero, montant, motif, sit
   if (!mo || !s || !n) return null;
   return {
     modele: "remise_apres_vente",
-    variables: [nomClientRecu(client), n, f(m), mo, s, texteVariable(boutique?.tel) || NUMERO_BMI_PRINCIPAL],
+    variables: [nomClientRecu(client), f(m), n, mo, s, texteVariable(boutique?.tel) || NUMERO_BMI_PRINCIPAL],
   };
 }
 

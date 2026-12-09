@@ -7555,7 +7555,7 @@ titre("✏️ La remise après-vente (gérant, administrateur) : un montant reti
     && Wm.envoiRemiseApresVente({ client: "SENA", tel: "90112233", numero: "BMIA-2026-0010", montant: 0, motif: "x", situation: "y" }) === null
     && Wm.envoiRemiseApresVente({ client: "SENA", tel: "90112233", numero: "BMIA-2026-0010", montant: 10000, motif: "", situation: "y" }) === null
     && Wm.envoiRemiseApresVente({ client: "SENA", tel: "90112233", numero: "", montant: 10000, motif: "x", situation: "y" }) === null
-    && (() => { const e = Wm.envoiRemiseApresVente({ client: "SENA", tel: "90112233", numero: "BMIA-2026-0010", montant: 10000, motif: "erreur de prix.", situation: "y" }); return e && e.modele === "remise_apres_vente" && e.variables[0] === "SENA" && e.variables[1] === "BMIA-2026-0010" && e.variables[2] === "10000 F" && e.variables[3] === "erreur de prix" && e.variables[4] === "y"; })());
+    && (() => { const e = Wm.envoiRemiseApresVente({ client: "SENA", tel: "90112233", numero: "BMIA-2026-0010", montant: 10000, motif: "erreur de prix.", situation: "y" }); return e && e.modele === "remise_apres_vente" && e.variables[0] === "SENA" && e.variables[1] === "10000 F" && e.variables[2] === "BMIA-2026-0010" && e.variables[3] === "erreur de prix" && e.variables[4] === "y"; })());
   test("★ situationRemiseApresVente : la dette (si elle existe) prime, sinon l'argent rendu, sinon « votre compte est soldé »",
     /il reste 20000 F sur un total de 80000 F/.test(Wm.situationRemiseApresVente({ rembourse: 0, moyen: "Espèces", dette: { montant: 80000, paye: 60000 } }))
     && /10000 F vous a été rendu \(en espèces\)/.test(Wm.situationRemiseApresVente({ rembourse: 10000, moyen: "Espèces", dette: null }))
@@ -9330,6 +9330,12 @@ titre("Le devis PDF : nom du client dans le fichier, charge dimensionnée dedans
     ImpN.poserPersonnesDesDocuments(registreReel);
     globalThis.__docNom = ""; try { ImpN.imprimerRecu({ ...venteN, par: "ANGELE" }, { nom: "APESSITO" }, []); } catch (e) { globalThis.__docNom = String(e); }
     const recuAng = nzN(globalThis.__docNom);
+    // 🧾 09/12/2026 (« sur le bon, la remise de 100 mil n'apparaît pas ») : la remise accordée APRÈS l'achat se lit sur le reçu (totaux d'origine intacts).
+    globalThis.__docNom = ""; try { ImpN.imprimerRecu({ ...venteN, articles: [{ article: "PANNEAU 550W", qte: 1, pu: 100000 }], remises_apres_vente: [{ ref: "RAV-1", date: "2026-12-09", montant: 100000, rembourse: 100000, moyen: "Espèces", motif: "Erreur d'information du prix" }] }, { nom: "APESSITO" }, []); } catch (e) { globalThis.__docNom = String(e); }
+    const recuRav = nzN(globalThis.__docNom);
+    test("★ 🧾 le reçu dit la remise accordée APRÈS l'achat (date, motif, −100 000) et l'argent rendu (moyen) ; les totaux d'origine ne bougent pas ; un reçu sans remise après-vente n'en dit rien",
+      /Remise accord\S* apr\S*s l'achat \(09\/12\/2026\) \S* Erreur d'information du prix : \S*100 000/.test(recuRav) && /Rendu au client \(Esp\S*ces\) : 100 000/.test(recuRav) && /TOTAL HT : 100 000/.test(recuRav)
+      && !/apr\S*s l'achat/.test(recuN));
     ImpN.poserPersonnesDesDocuments([]);
     // ⚠ RETOURNÉ le 23/10/2026 (« C sur les reçus ») : le reçu écrit « Vendeur : ANGELE » ; la règle du registre réel reste (les autres documents la lisent).
     test("★★ sur l'appareil de la vendeuse (sa fiche ET son compte connecté dans le registre) : le reçu dit « Vendeur : ANGELE » (l'identifiant) ; la règle des autres documents trouve toujours « AKPOSSOGNA Kossiwa » ; le compte connecté placé AVANT sa fiche ne cache pas le nom complet ; deux VRAIES personnes du même nom restent indécidables",

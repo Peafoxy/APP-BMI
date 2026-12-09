@@ -180,9 +180,9 @@ for (const [nom, a] of Object.entries(ATTENDU)) {
 }
 // Timo, 10/11/2026 (« Model 1 : les trous ne sont pas ordonnés ») : dans
 // chaque texte, les trous apparaissent 1, 2, 3… dans l'ordre de lecture.
-// Seule exception : `remise_apres_vente`, déjà soumis à Meta tel quel.
+// RETOURNÉ le 09/12/2026 : plus AUCUNE exception — `remise_apres_vente` avait ses trous 3 puis 2 alors que Meta les lit 2 puis 3 : le client a reçu « remise de BMID-2026-0162 (reçu N° 100 000 F) ».
 {
-  const desordre = Object.entries(M).filter(([k, t]) => typeof t === "string" && /\{\{\d+\}\}/.test(t) && k !== "TEXTE_REMISE_APRES_VENTE")
+  const desordre = Object.entries(M).filter(([k, t]) => typeof t === "string" && /\{\{\d+\}\}/.test(t))
     .filter(([, t]) => { const vus = []; for (const x of t.matchAll(/\{\{(\d+)\}\}/g)) if (!vus.includes(+x[1])) vus.push(+x[1]); return !vus.every((v, i) => v === i + 1); })
     .map(([k]) => k);
   test(`★★ chaque texte de modèle a ses trous 1, 2, 3… DANS L'ORDRE de lecture${desordre.length ? " — en désordre : " + desordre.join(", ") : ""}`, desordre.length === 0);
