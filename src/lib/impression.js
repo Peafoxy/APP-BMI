@@ -4,7 +4,7 @@
 // message WhatsApp du reçu. printApi vit dans components/ui.jsx
 // (liaisons « live » des modules ES — voir le commentaire là-bas).
 // ============================================================
-import { today, dFR, fmt, fmtFcfa, pctRemiseLisible, numeroBulletin, totalVente, brutVente, lignesVente, numeroRecu, numeroRecuDette, titreRecuDette, documentDeVente, telDigits, nomDocument, envoyerWhatsApp, estDepotChantier, numeroDuRecuDeVente, mentionModificationProforma, phraseValiditeProforma } from "./core";
+import { remisesApresVenteDe, today, dFR, fmt, fmtFcfa, pctRemiseLisible, numeroBulletin, totalVente, brutVente, lignesVente, numeroRecu, numeroRecuDette, titreRecuDette, documentDeVente, telDigits, nomDocument, envoyerWhatsApp, estDepotChantier, numeroDuRecuDeVente, mentionModificationProforma, phraseValiditeProforma } from "./core";
 import { TITRE_RECU_DEPOT } from "./depotChantier";
 import { TYPE_BON_REPRISE, texteBon } from "./bons";
 import { LOGO, CACHET_BMI_DEFAUT } from "./constants";
@@ -99,7 +99,7 @@ const STYLE_RECU = `
 const ligneFiche = (fiche) => (fiche ? `<br><small class="fiche" data-fiche-article>${esc(fiche)}</small>` : "");
 
 // ============ REÇU CLIENT ============
-export function imprimerRecu(v, bq = {}, produits = [], { rendre = false } = {}) {
+export function imprimerRecu(v, bq = {}, produits = [], { rendre = false, remisesOrigine = [] } = {}) {
   // MODULE GARANTIES : si l'article vendu a une "Garantie boutique"
   // renseignée sur sa fiche produit, on l'ajoute entre parenthèses après le
   // nom — jamais si le champ est vide, pour ne rien changer aux reçus déjà
@@ -175,7 +175,8 @@ export function imprimerRecu(v, bq = {}, produits = [], { rendre = false } = {})
       ${Number(v.frais_transport || 0) > 0 ? `<tr><td>Transport / livraison :</td><td>${fmt(v.frais_transport)}</td></tr>` : ""}
       <tr class="total"><td>TOTAL HT :</td><td>${fmt(net + Number(v.frais_installation || 0) + Number(v.frais_transport || 0))}</td></tr>
       ${v.echange_de ? `<tr><td>Article(s) rendu(s) — reçu n° ${esc(v.echange_de.numero)} :</td><td>−${fmt(Number(v.echange_de.valeur_rendue || v.avoir_echange || 0))}</td></tr><tr class="total"><td>PAYÉ PAR LE CLIENT :</td><td>${fmt(Math.max(0, net + Number(v.frais_installation || 0) + Number(v.frais_transport || 0) - Number(v.avoir_echange || 0)))}</td></tr>${Number(v.echange_de.rendu || 0) > 0 ? `<tr class="reste"><td>RENDU AU CLIENT :</td><td>${fmt(v.echange_de.rendu)}</td></tr>` : ""}` : ""}
-      ${(v.remises_apres_vente || []).map((r) => `<tr class="remise-apres-vente"><td style="color:#3d8b40">Remise accordée après l'achat (${esc(dFR(r.date))})${r.motif ? ` — ${esc(r.motif)}` : ""} :</td><td style="color:#3d8b40">−${fmt(r.montant)}</td></tr>${Number(r.rembourse || 0) > 0 ? `<tr class="remise-apres-vente"><td style="color:#3d8b40">Rendu au client${r.moyen ? ` (${esc(r.moyen)})` : ""} :</td><td style="color:#3d8b40">${fmt(r.rembourse)}</td></tr>` : ""}`).join("")}
+      ${[...(v.remises_apres_vente || []).map((r) => ({ ...r, apres: "l'achat" })), ...(remisesOrigine || []).map((r) => ({ ...r, apres: "l'échange" }))].map((r) => `<tr class="remise-apres-vente"><td style="color:#3d8b40">Remise accordée après ${r.apres} (${esc(dFR(r.date))})${r.motif ? ` — ${esc(r.motif)}` : ""} :</td><td style="color:#3d8b40">−${fmt(r.montant)}</td></tr>${Number(r.rembourse || 0) > 0 ? `<tr class="remise-apres-vente"><td style="color:#3d8b40">Rendu au client${r.moyen ? ` (${esc(r.moyen)})` : ""} :</td><td style="color:#3d8b40">${fmt(r.rembourse)}</td></tr>` : ""}`).join("")}
+      ${v.echange_de && ((v.remises_apres_vente || []).length || (remisesOrigine || []).length) ? `<tr class="total"><td>NET PAYÉ PAR LE CLIENT :</td><td>${fmt(Math.max(0, net + Number(v.frais_installation || 0) + Number(v.frais_transport || 0) - Number(v.avoir_echange || 0) - [...(v.remises_apres_vente || []), ...(remisesOrigine || [])].reduce((x, r) => x + Number(r.montant || 0), 0)))}</td></tr>` : ""}
       ${v.paiement === "Crédit (dette)" ? `<tr><td>Avance versée :</td><td>${fmt(v.avance || 0)}</td></tr><tr class="reste"><td>RESTE À PAYER :</td><td>${fmt(Math.max(0, net + Number(v.frais_installation || 0) + Number(v.frais_transport || 0) - (Number(v.avance) || 0)))}</td></tr>` : ""}
     </table>
 
@@ -354,7 +355,10 @@ export function imprimerRecuDeVente(db, v, bq = {}, produits = [], { rendre = fa
   const vt = avecInfoTravaux(db, v);
   const doc = documentDeVente(db, vt);
   if (doc.type === "dette") return imprimerRecuVersement(avecInfoTravaux(db, estDepotChantier(vt) ? { ...doc.dette, depot_chantier: true } : doc.dette), bq, { rendre, produits });
-  return imprimerRecu(vt, bq, produits, { rendre });
+  // 🧾 09/12/2026 : le reçu d'un ÉCHANGE dit aussi la remise après-vente accordée sur l'ANCIENNE vente depuis l'échange (le cas de MZ AZI : remise de 100 000 sur le reçu 0162, lue sur le reçu 0171).
+  const origine = vt.echange_de ? (db?.ventes || []).find((x) => x.id === vt.echange_de.vente_id) : null;
+  const remisesOrigine = origine ? remisesApresVenteDe(origine).filter((r) => String(r.date || "") >= String(vt.date || "")) : [];
+  return imprimerRecu(vt, bq, produits, { rendre, remisesOrigine });
 }
 
 // ---- 📎 LE PDF DU REÇU, POUR LE MESSAGE WHATSAPP (19/10/2026, « B a ») ----

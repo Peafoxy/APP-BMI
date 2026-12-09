@@ -3893,7 +3893,7 @@ titre("Le reçu d'une dette : « reçu de dette » tant que rien n'est encaissé
     // RETOURNÉ le 12/10/2026 : la dette d'un DÉPÔT CHANTIER porte sa mention (« C b »).
     // RETOURNÉ le 19/10/2026 : le même chemin REND la page (`rendre`) pour le PDF du reçu WhatsApp.
     && imp.includes("const doc = documentDeVente(db, vt);") && imp.includes('if (doc.type === "dette") return imprimerRecuVersement(avecInfoTravaux(db, estDepotChantier(vt) ? { ...doc.dette, depot_chantier: true } : doc.dette), bq, { rendre, produits });') /* RETOURNÉ le 23/10/2026 : le stock, pour la fiche des articles */
-    && imp.includes("return imprimerRecu(vt, bq, produits, { rendre });"));
+    && imp.includes("return imprimerRecu(vt, bq, produits, { rendre, remisesOrigine });") /* RETOURNÉ 09/12/2026 : le reçu d'un échange lit aussi les remises après-vente de l'ancienne vente */);
 }
 
 titre("Le filet : abandonner un geste refusé par le serveur, sans rien laisser à moitié");
@@ -7368,6 +7368,20 @@ titre("🔄 Échanger un article contre un autre (Timo, 14/10/2026, « A c, B c,
   const Bn = await charger("src/lib/bons.js", "bons-ech");
   const Iv = await charger("src/lib/inventaireVentes.js", "inventaire-ech");
   const K2 = await charger("src/lib/constants.js", "constants-ech");
+  // 🧾 09/12/2026 (« payé en plus doit être 50 mil ») : le cas de MZ AZI — échange à 150 000 de différence, puis 100 000 de remise après-vente rendus.
+  {
+    const ancienne = { id: "o1", numero: "BMID-2026-0162", date: "2026-12-09", paiement: "Espèces", articles: [{ article: "A", qte: 1, pu: 400000 }],
+      reprises: [{ ref: "E1", montant: 400000, echange: true, echange_vente_id: "n1", echange_numero: "BMID-2026-0171" }],
+      remises_apres_vente: [{ ref: "RAV-1", date: "2026-12-09", montant: 100000, rembourse: 100000 }] };
+    const nouvelle = { id: "n1", numero: "BMID-2026-0171", date: "2026-12-09", paiement: "Espèces", articles: [{ article: "B", qte: 1, pu: 550000 }], avoir_echange: 400000,
+      echange_de: { vente_id: "o1", numero: "BMID-2026-0162", ref: "E1", valeur_rendue: 400000, rendu: 0 } };
+    const eA = Ec.echangesDeLaVente([ancienne, nouvelle], ancienne)[0];
+    const eN = Ec.echangesDeLaVente([ancienne, nouvelle], nouvelle)[0];
+    const sansRemise = Ec.echangesDeLaVente([{ ...ancienne, remises_apres_vente: [] }, nouvelle], { ...ancienne, remises_apres_vente: [] })[0];
+    const avant = Ec.echangesDeLaVente([{ ...ancienne, remises_apres_vente: [{ ref: "R0", date: "2026-12-01", montant: 100000, rembourse: 0 }] }, nouvelle], { ...ancienne, remises_apres_vente: [{ ref: "R0", date: "2026-12-01", montant: 100000, rembourse: 0 }] })[0];
+    test("★ 🔄 « payé en plus » est NET de la remise après-vente rendue depuis l'échange : 150 000 − 100 000 = 50 000, sur l'ancienne vente comme sur la nouvelle ; sans remise 150 000 ; une remise d'AVANT l'échange n'est pas retirée deux fois",
+      eA.paye === 50000 && eN.paye === 50000 && sansRemise.paye === 150000 && avant.paye === 150000);
+  }
   const ali = { id: "g1", nom: "ALI", role: "gerant", boutique: "APESSITO" };
   const kossi = { id: "v9", nom: "KOSSI", role: "vendeur", boutique: "APESSITO" };
   // La vente de la reprise : 2 batteries à 12 000 + 1 câble HB à 1 000, remise 1 300 → 23 700 encaissés ; une batterie vaut 11 376 (remises au prorata).
@@ -9336,6 +9350,20 @@ titre("Le devis PDF : nom du client dans le fichier, charge dimensionnée dedans
     test("★ 🧾 le reçu dit la remise accordée APRÈS l'achat (date, motif, −100 000) et l'argent rendu (moyen) ; les totaux d'origine ne bougent pas ; un reçu sans remise après-vente n'en dit rien",
       /Remise accord\S* apr\S*s l'achat \(09\/12\/2026\) \S* Erreur d'information du prix : \S*100 000/.test(recuRav) && /Rendu au client \(Esp\S*ces\) : 100 000/.test(recuRav) && /TOTAL HT : 100 000/.test(recuRav)
       && !/apr\S*s l'achat/.test(recuN));
+    // 🧾 09/12/2026 (MZ AZI) : le reçu de la NOUVELLE vente d'un échange dit la remise accordée sur l'ANCIENNE (lue sur le reçu 0171, posée sur le 0162).
+    {
+      const anc = { id: "o1", numero: "BMIA-2026-0162", date: "2026-12-09", client: "MZ AZI", boutique: "APESSITO", paiement: "Espèces", par: "ANGELE", articles: [{ article: "Convertisseur 10,2kW", qte: 1, pu: 400000 }],
+        remises_apres_vente: [{ ref: "RAV-1", date: "2026-12-09", montant: 100000, rembourse: 100000, moyen: "Espèces", motif: "Erreur d'information du prix" }] };
+      const nouv = { id: "n1", numero: "BMIA-2026-0171", date: "2026-12-09", client: "MZ AZI", boutique: "APESSITO", paiement: "Espèces", par: "ANGELE", articles: [{ article: "Convertisseur 11kW", qte: 1, pu: 550000 }], avoir_echange: 400000,
+        echange_de: { vente_id: "o1", numero: "BMIA-2026-0162", ref: "E1", valeur_rendue: 400000, rendu: 0 } };
+      globalThis.__docNom = ""; try { ImpN.imprimerRecuDeVente({ ventes: [anc, nouv], dettes: [], clients_installes: [] }, nouv, { nom: "APESSITO" }, []); } catch (e) { globalThis.__docNom = String(e); }
+      const recuEch = nzN(globalThis.__docNom);
+      globalThis.__docNom = ""; try { ImpN.imprimerRecuDeVente({ ventes: [{ ...anc, remises_apres_vente: [] }, nouv], dettes: [], clients_installes: [] }, nouv, { nom: "APESSITO" }, []); } catch (e) { globalThis.__docNom = String(e); }
+      const recuEchSans = nzN(globalThis.__docNom);
+      test("★ 🧾 le reçu d'un échange dit la remise accordée sur l'ancienne vente (« après l'échange », −100 000, rendu 100 000) et le NET payé : 150 000 → 50 000 ; sans remise, rien de plus",
+        /PAY\S* PAR LE CLIENT : 150 000/.test(recuEch) && /Remise accord\S* apr\S*s l'\S*change \(09\/12\/2026\) \S* Erreur d'information du prix : \S*100 000/.test(recuEch) && /Rendu au client \(Esp\S*ces\) : 100 000/.test(recuEch) && /NET PAY\S* PAR LE CLIENT : 50 000/.test(recuEch)
+        && !/NET PAY/.test(recuEchSans) && !/apr\S*s l'\S*change/.test(recuEchSans));
+    }
     ImpN.poserPersonnesDesDocuments([]);
     // ⚠ RETOURNÉ le 23/10/2026 (« C sur les reçus ») : le reçu écrit « Vendeur : ANGELE » ; la règle du registre réel reste (les autres documents la lisent).
     test("★★ sur l'appareil de la vendeuse (sa fiche ET son compte connecté dans le registre) : le reçu dit « Vendeur : ANGELE » (l'identifiant) ; la règle des autres documents trouve toujours « AKPOSSOGNA Kossiwa » ; le compte connecté placé AVANT sa fiche ne cache pas le nom complet ; deux VRAIES personnes du même nom restent indécidables",

@@ -1,7 +1,7 @@
 {
   "name": "bmi-gestion-boutiques",
   "private": true,
-  "version": "2.101.860",
+  "version": "2.101.861",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {

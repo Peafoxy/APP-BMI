@@ -36,7 +36,7 @@
 // Serveur : securite-40 (reprises marquées `echange` = gérant / admin ;
 // `avoir_echange` posé à la création seulement, par eux).
 // ============================================================
-import { uid, today, heureCourte, numeroRecu, prochainNumeroVente, nouvelleDepense, totalVente } from "./core";
+import { uid, today, heureCourte, numeroRecu, prochainNumeroVente, nouvelleDepense, totalVente, remisesApresVenteDe } from "./core";
 import { MOYENS_ENCAISSEMENT, CATEGORIE_RENDU_ECHANGE, caisseDeVente } from "./constants";
 import { lignesReprenables, montantReprise, lignesDuChoix, critiqueReprise } from "./reprises";
 
@@ -64,13 +64,20 @@ export const montantReprisHorsEchange = (v) => (Array.isArray(v?.reprises) ? v.r
 // échange se rend aussi elle-même (son reçu EST le document de l'échange).
 export function echangesDeLaVente(ventes, vente) {
   const liste = Array.isArray(ventes) ? ventes : [];
-  const lire = (nv, ref, valeur) => {
+  // 🧾 09/12/2026 (Timo : « payé en plus doit être 50 000 » — le client avait payé
+  // 150 000 de différence, puis une remise après-vente de 100 000 lui a été rendue) :
+  // « payé en plus » est NET des remises après-vente accordées depuis l'échange, sur
+  // l'ancienne vente comme sur la nouvelle. Une remise d'AVANT l'échange est déjà
+  // dans la valeur rendue : on ne la retire pas deux fois.
+  const remisesDepuis = (v, date) => remisesApresVenteDe(v).filter((r) => String(r.date || "") >= String(date || ""));
+  const lire = (nv, ref, valeur, origine = null) => {
     const avoir = Number(nv?.avoir_echange || 0);
     const total = nv ? totalVente(nv) : 0;
+    const remises = nv ? [...remisesDepuis(origine, nv.date), ...remisesApresVenteDe(nv)].reduce((x, r) => x + Number(r.montant || 0), 0) : 0;
     return { ref, valeur, nouvelle: nv || null, numero: nv?.numero || "", total,
-      rendu: Number(nv?.echange_de?.rendu || 0), paye: nv ? Math.max(0, total - avoir) : 0 };
+      rendu: Number(nv?.echange_de?.rendu || 0), paye: nv ? Math.max(0, total - avoir - remises) : 0, remisesApres: remises };
   };
-  if (vente?.echange_de) return [lire(vente, vente.echange_de.ref || "", Number(vente.echange_de.valeur_rendue || 0))];
+  if (vente?.echange_de) return [lire(vente, vente.echange_de.ref || "", Number(vente.echange_de.valeur_rendue || 0), liste.find((v) => v.id === vente.echange_de.vente_id) || null)];
   const groupes = new Map();
   (Array.isArray(vente?.reprises) ? vente.reprises : []).filter(estRepriseEchange).forEach((r) => {
     const cle = r.echange_vente_id || r.ref;
@@ -79,7 +86,7 @@ export function echangesDeLaVente(ventes, vente) {
     groupes.set(cle, g);
   });
   return [...groupes.values()].map((g) => {
-    const e = lire(liste.find((v) => v.id === g.id), g.ref, g.valeur);
+    const e = lire(liste.find((v) => v.id === g.id), g.ref, g.valeur, vente);
     return e.numero ? e : { ...e, numero: g.numero || "" };
   });
 }
