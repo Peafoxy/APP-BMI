@@ -3749,9 +3749,9 @@ titre("Le nom des documents : UNE règle — Type - Client - Numéro");
   // RETOURNÉ le 13/11/2026 : l'HISTORIQUE DES PAIEMENTS DE COMMISSION (« A c, B b, C oui ») — sept.
   // RETOURNÉ le 16/11/2026 : le DOCUMENT TECHNIQUE d'un devis solaire — huit.
   // RETOURNÉ le 17/11/2026 : l'HISTORIQUE DES INTERVENTIONS d'une installation — neuf.
-  test("les PDF téléchargés (devis, proforma, relevé, dossier personnel, inventaire, demande de prix, historique des commissions, document technique, historique des interventions, capital en stock) suivent la même règle",
+  test("les PDF téléchargés (devis, proforma, relevé, dossier personnel, inventaire, demande de prix, historique des commissions, document technique, historique des interventions, capital en stock, facture) suivent la même règle",
     // RETOURNÉ le 02/12/2026 : le capital en stock et le stock dormant sont le DIXIÈME PDF.
-    (pdf.match(/doc\.save\(fichierPdf\(/g) || []).length === 10 && !/doc\.save\(`/.test(pdf));
+    (pdf.match(/doc\.save\(fichierPdf\(/g) || []).length === 11 /* RETOURNÉ 09/12/2026 : + la FACTURE d'un devis */ && !/doc\.save\(`/.test(pdf));
   test("le bouton du devis s'appelle « Devis PDF » (pour ne pas le confondre avec le contrat)",
     // RETOURNÉ le 15/10/2026 : un bouton rond, « 📄 Devis PDF » en libellé (au survol) ; RETOURNÉ le 18/11/2026 : « Tous les devis façon carnet », le geste s'écrit en mots (BoutonGeste).
     readFileSync("src/screens/TousLesDevis.jsx", "utf8").includes('<BoutonGeste data-devis-pdf icone="📄" nom="Devis PDF" onClick={() => telechargerPDF(d)} titre="📄 Devis PDF" />'));
@@ -5662,18 +5662,18 @@ titre("Doublons A8 et A9 : prospect devenu client, entête / total / pied des PD
     // leur boutique à l'en-tête (`d.bq` / `p.bq`) — toujours LA même brique.
     // RETOURNÉ le 17/11/2026 : l'HISTORIQUE DES INTERVENTIONS est le HUITIÈME (mêmes briques).
     // RETOURNÉ le 02/12/2026 : le capital en stock est le NEUVIÈME (mêmes briques).
-    (pdf.match(/enteteSociete\(doc, logo, largeur(, (d|p)\.bq)?\);/g) || []).length === 9
+    (pdf.match(/enteteSociete\(doc, logo, largeur(, (d|p)\.bq)?\);/g) || []).length === 10 /* RETOURNÉ 09/12/2026 : + la facture */
     && /enteteSociete\(doc, logo, largeur, p\.bq\);/.test(pdf) && /enteteSociete\(doc, logo, largeur, d\.bq\);/.test(pdf)
-    && (pdf.match(/= bandeauTitre\(doc, largeur, /g) || []).length === 9
+    && (pdf.match(/= bandeauTitre\(doc, largeur, /g) || []).length === 10
     // Retourné deux fois le 11/09/2026 : le devis a d'abord eu un second
     // rendu, puis UNE seule charpente pour les trois volets — on revient donc
     // à deux passages par brique (le devis, le proforma), sans recopie.
-    && (pdf.match(/y = bandeauTotal\(doc, largeur, y, /g) || []).length === 2 && (pdf.match(/mentionsOffre\(doc, y[ +0-9.]*, /g) || []).length === 2
+    && (pdf.match(/y = bandeauTotal\(doc, largeur, y, /g) || []).length === 3 /* RETOURNÉ 09/12/2026 : + la facture (TOTAL HT) */ && (pdf.match(/mentionsOffre\(doc, y[ +0-9.]*, /g) || []).length === 2
     // RETOURNÉ le 11/11/2026 : la demande de prix pose son pied de page sur la
     // page ajoutée après son tableau — quatre (son en-tête est en ANGLAIS :
     // elle écrit son propre bandeau, mais lit les mêmes NIF_BMI / RCCM_BMI).
     // RETOURNÉ le 16/11/2026 : le document technique pose le sien sur chaque page — cinq.
-    && (pdf.match(/piedDePage\(doc, largeur, hauteur\);/g) || []).length === 5);
+    && (pdf.match(/piedDePage\(doc, largeur, hauteur\);/g) || []).length === 6 /* RETOURNÉ 09/12/2026 : + la facture */);
   test("★ chaque document garde son titre et sa nature : « FACTURE PROFORMA » / « une facture proforma », « DEVIS — … » / « un devis »",
     /bandeauTitre\(doc, largeur, "FACTURE PROFORMA", p\.formation\)/.test(pdf) && /mentionsOffre\(doc, y, "une facture proforma"\)/.test(pdf)
     && /bandeauTitre\(doc, largeur, `DEVIS — \$\{d\.titre \|\| ""\}`\.trim\(\), d\.formation\)/.test(pdf)
@@ -20740,6 +20740,46 @@ titre("📞 AJOUTER LE CLIENT D'UNE VENTE DU COMPTOIR APRÈS COUP (08/12/2026, �
   test("★ le geste est réservé au gérant et à l'administrateur, DANS le geste, et le bouton ne s'offre que sur une vente sans numéro", /\["admin", "gerant"\]\.includes\(profile\.role\)/.test(corps) && /\["admin", "gerant"\]\.includes\(profile\.role\) && numeroManquant\(v\.tel\) && <BoutonGeste data-bouton-ajouter-client/.test(vj));
   test("★ il ne change QUE le nom et le numéro (vente et dette liée), jamais total, caisse, date ni articles ; une question avant, une trace au journal", /\{ \.\.\.x, client: nomPropre, tel: String\(tel\)\.trim\(\) \}/.test(corps) && !/montant:|paye:|paiement:|articles:|date:/.test(corps.split("const dbApres")[1].split("save(dbApres")[0]) && /uConfirm\(`Ajouter ce client/.test(corps) && /save\(dbApres, `📞 Client ajouté/.test(corps));
   test("★ un numéro de moins de 8 chiffres est refusé", /numeroManquant\(tel\)\) \{ uAlert/.test(corps));
+}
+
+titre("🧾 LA FACTURE D'UN DEVIS EXÉCUTÉ (09/12/2026, « FACTURE, visible dès que validé, admin et gérant »)");
+{
+  const sF = join("node_modules", ".cache", `bmi-facture-${process.pid}.mjs`);
+  await build({ entryPoints: ["src/lib/factureDevis.js"], bundle: true, format: "esm", platform: "node", outfile: sF, logLevel: "silent", loader: { ".js": "jsx" }, external: ["react", "react-dom"] });
+  const FD = await import(pathToFileURL(sF).href);
+  unlinkSync(sF);
+  const sPF = join("node_modules", ".cache", `bmi-facture-pdf-${process.pid}.mjs`);
+  await build({ entryPoints: ["src/pdf.js"], bundle: true, format: "esm", platform: "node", outfile: sPF, logLevel: "silent", loader: { ".js": "jsx" } });
+  const PF = await import(pathToFileURL(sPF).href);
+  unlinkSync(sPF);
+  const lirePdfF = (doc) => { const t = []; for (let p = 1; p <= doc.internal.getNumberOfPages(); p++) for (const l of doc.internal.pages[p].join("\n").split("\n")) { const m = l.match(/\((.*?)\)\s*Tj/); if (m) t.push(m[1]); } return t.join(" | "); };
+  const admin = { id: "a", nom: "TIMO", role: "admin" }, gerant = { id: "g", nom: "ALI", role: "gerant" }, vendeur = { id: "v", nom: "AMA", role: "vendeur" }, compta = { id: "c", nom: "MARIE", role: "comptable" };
+  const dv = { id: "abcdef1234", statut: "valide", total: 1000000, date: "2026-12-01", lignes: [{ article: "Panneau 550W", qte: 4, pu: 200000, total: 800000 }, { article: "Frais d'installation", qte: 1, pu: 200000, total: 200000, categorie: "Installation" }] };
+  const venteCredit = { id: "v1", boutique: "BMI DEMAKPOE", date: "2026-12-02", numero: "BMID-2026-0050", paiement: "Crédit (dette)", origine_devis: { devis_id: "abcdef1234" }, articles: [] };
+  const dette = { id: "d1", vente_id: "v1", boutique: "BMI DEMAKPOE", date: "2026-12-02", numero: "BMID-DET-2026-0007", montant: 1000000, paye: 400000, paiements: [{ date: "2026-12-02", montant: 400000, moyen: "Espèces" }] };
+  const e1 = FD.etatFacture({ ventes: [venteCredit], dettes: [dette], clients_installes: [] }, dv);
+  test("★ la facture d'un devis payé à crédit : le numéro est celui du reçu de la dette (jamais un second compteur), le versé et le reste LUS sur la dette, les règlements repris",
+    e1.numero === "BMID-DET-2026-0007" && e1.total === 1000000 && e1.verse === 400000 && e1.reste === 600000 && e1.reglements.length === 1 && e1.reglements[0].montant === 400000);
+  const venteCpt = { ...venteCredit, paiement: "Espèces", articles: [{ article: "x", qte: 1, pu: 1000000 }] };
+  const e2 = FD.etatFacture({ ventes: [venteCpt], dettes: [], clients_installes: [] }, dv);
+  test("★ …payé comptant : le numéro de la vente, versé = le total, reste 0 ; sans aucun paiement : le numéro du devis, rien de versé, tout à payer",
+    e2.numero === "BMID-2026-0050" && e2.reste === 0 && FD.etatFacture({ ventes: [], dettes: [], clients_installes: [] }, dv).verse === 0 && FD.etatFacture({ ventes: [], dettes: [] }, dv).numero === "ABCDEF12");
+  test("★ une pose seule : la dette du chantier du devis donne le versé et le numéro", (() => {
+    const e = FD.etatFacture({ ventes: [], dettes: [{ ...dette, id: "dp", vente_id: null, numero: "BMID-DET-2026-0009", paye: 700000, paiements: [{ date: "2026-12-03", montant: 700000, moyen: "Flooz" }] }], clients_installes: [{ id: "c1", pose_seule: true, devis_id: "abcdef1234", dette_id: "dp" }] }, dv);
+    return e.numero === "BMID-DET-2026-0009" && e.verse === 700000 && e.reste === 300000; })());
+  test("★ qui et quand : l'administrateur et le gérant seulement, un devis validé ou payé seulement — revérifié par critiqueFacture",
+    FD.critiqueFacture(admin, dv) === "" && FD.critiqueFacture(gerant, { ...dv, statut: "paye" }) === "" && /r\S*serv\S* \S* l'administrateur/.test(FD.critiqueFacture(vendeur, dv)) && /r\S*serv\S* \S* l'administrateur/.test(FD.critiqueFacture(compta, dv))
+    && /valid\S* ou pay\S*/.test(FD.critiqueFacture(admin, { ...dv, statut: "propose" })) && /valid\S* ou pay\S*/.test(FD.critiqueFacture(admin, { ...dv, statut: "rejete" })));
+  const doc = PF.genererFacture({ numero: e1.numero, numeroDevis: e1.numeroDevis, date: "09/12/2026", dateDevis: "01/12/2026", boutique: "BMI DEMAKPOE", client: "KOFFIVI MASSA", tel: "90112233", lignes: dv.lignes, total: e1.total, verse: e1.verse, reste: e1.reste, reglements: e1.reglements, bq: null, formation: false }, null, true);
+  const tF = lirePdfF(doc);
+  test("★ le PDF FABRIQUÉ : titre FACTURE, le numéro du reçu, le devis d'origine, le client, les lignes, TOTAL HT (aucune TVA), déjà versé, RESTE À PAYER 600 000, la liste des règlements",
+    /FACTURE/.test(tF) && /BMID-DET-2026-0007/.test(tF) && /devis N\S* ABCDEF12/.test(tF) && /KOFFIVI MASSA/.test(tF) && /Panneau 550W/.test(tF) && /TOTAL HT/.test(tF) && !/TVA/.test(tF) && /400 000 FCFA/.test(tF) && /RESTE \S* PAYER/.test(tF) && /600 000 FCFA/.test(tF) && /R\S*glements re\S*us/i.test(tF));
+  const docSolde = PF.genererFacture({ numero: "N1", numeroDevis: "D1", date: "09/12/2026", dateDevis: "01/12/2026", client: "X", lignes: dv.lignes, total: 1000000, verse: 1000000, reste: 0, reglements: [], bq: null, formation: false }, null, true);
+  test("★ …soldée : « SOLDE : RÉGLÉ » à la place de « RESTE À PAYER »", /SOLDE/.test(lirePdfF(docSolde)) && !/RESTE \S* PAYER/.test(lirePdfF(docSolde)));
+  const tdv = readFileSync("src/screens/TousLesDevis.jsx", "utf8");
+  test("★ l'écran : le bouton 🧾 ne s'offre qu'à qui peut (rôle) sur un devis validé ou payé, dans la ligne Documents ; le geste revérifie ET n'écrit rien (aucun save)",
+    /facture: peutSortirLaFacture\(profile\) && devisFacturable\(d\)/.test(tdv) && /\{reste\.pdf\}\{reste\.facture\}/.test(tdv) && /critiqueFacture\(profile, d\)/.test(tdv)
+    && !/const sortirFacture[\s\S]*?save\(/.test((tdv.match(/const sortirFacture[\s\S]*?\n  \};/) || [""])[0]));
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);

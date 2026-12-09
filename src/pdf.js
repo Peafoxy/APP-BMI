@@ -459,9 +459,9 @@ function besoinAutre(doc, d, largeur, hauteur, y) {
 }
 
 // ---- Les blocs communs aux trois volets ----
-function blocEquipement(doc, d, largeur, hauteur, y) {
+function blocEquipement(doc, d, largeur, hauteur, y, titre = "Équipement proposé") {
   y = placePour(doc, y, hauteur, 40);
-  y = titreBloc(doc, y, "Équipement proposé");
+  y = titreBloc(doc, y, titre);
   // Groupé par catégorie ; un ancien devis qui n'en a aucune reste une
   // simple liste, sans en-tête de groupe inventé.
   const avecCategorie = d.lignes.some((l) => l.categorie);
@@ -767,6 +767,73 @@ export function genererDevis(d, logo, retournerDoc = false) {
   // CLIENT. La règle du nom vit dans lib/core.js (nomDocument) — la même
   // pour tout ce qui s'imprime ou se télécharge.
   doc.save(fichierPdf("Devis", { client: d.client, numero: d.numero }));
+}
+
+// ============ 🧾 LA FACTURE D'UN DEVIS EXÉCUTÉ (Timo, 09/12/2026) ============
+// Mêmes briques que le devis (en-tête, bandeau, tableau des lignes, bandeau
+// TOTAL, pied de page). Le PDF ne calcule RIEN : `d` porte le total, le versé et
+// le reste (lib/factureDevis.js). Aucune TVA : « TOTAL HT », comme le reçu.
+export function genererFacture(d, logo, retournerDoc = false) {
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+  const largeur = doc.internal.pageSize.getWidth();
+  const hauteur = doc.internal.pageSize.getHeight();
+  enteteSociete(doc, logo, largeur, d.bq);
+  const yApres = bandeauTitre(doc, largeur, "FACTURE", d.formation);
+  doc.setFontSize(9);
+  doc.setTextColor(60, 60, 60);
+  doc.text(texteSurPdf(`N° ${d.numero}`), 14, yApres + 6.5);
+  doc.text(`Date : ${d.date}`, 14, yApres + 10.5);
+  doc.text(texteSurPdf(`Établie d'après le devis N° ${d.numeroDevis} du ${d.dateDevis}`), 14, yApres + 14.5);
+  if (d.boutique) doc.text(texteSurPdf(`Boutique : ${d.boutique}`), 14, yApres + 18.5);
+  const idF = identiteClient(d);
+  doc.text(texteSurPdf(`Client : ${idF.titre || "—"}`), largeur - 14, yApres + 6.5, { align: "right" });
+  if (d.tel) doc.text(`Tél : ${d.tel}`, largeur - 14, yApres + 10.5, { align: "right" });
+  if (idF.represente) doc.text(texteSurPdf(idF.represente), largeur - 14, yApres + 14.5, { align: "right" });
+  let y = blocEquipement(doc, { ...d, lignes: d.lignes || [] }, largeur, hauteur, yApres + 26, "Détail de la facture");
+  y = placePour(doc, y, hauteur, 70);
+  y = bandeauTotal(doc, largeur, y, d.total, "TOTAL HT");
+  y += 8;
+  doc.setFontSize(10);
+  doc.setTextColor(60, 60, 60);
+  doc.text("Déjà versé", largeur - 18 - 70, y);
+  doc.text(`${fmtMontant(d.verse)} FCFA`, largeur - 18, y, { align: "right" });
+  y += 7;
+  doc.setFontSize(12);
+  doc.setTextColor(...(Number(d.reste) > 0 ? [185, 28, 28] : [21, 128, 61]));
+  doc.text(Number(d.reste) > 0 ? "RESTE À PAYER" : "SOLDE : RÉGLÉ", largeur - 18 - 70, y);
+  doc.text(`${fmtMontant(d.reste)} FCFA`, largeur - 18, y, { align: "right" });
+  y += 8;
+  if ((d.reglements || []).length) {
+    y = placePour(doc, y, hauteur, 30);
+    y = titreBloc(doc, y, "Règlements reçus");
+    autoTable(doc, {
+      head: [[enTete("Date"), enTete("Moyen"), enTete("Montant", "right")]],
+      body: d.reglements.map((r) => [String(r.date || "").slice(0, 10).split("-").reverse().join("/"), texteSurPdf(r.moyen || "—"), { content: `${fmtMontant(r.montant)} F`, styles: { halign: "right" } }]),
+      startY: y,
+      styles: { fontSize: 8.5, cellPadding: 1.3 },
+      headStyles: { fillColor: BLEU, textColor: 255 },
+      columnStyles: { 2: { halign: "right", cellWidth: 34 } },
+      margin: { left: 14, right: 14 },
+    });
+    y = doc.lastAutoTable.finalY + 8;
+  }
+  y = placePour(doc, y, hauteur, 40);
+  doc.setFontSize(8);
+  doc.setTextColor(120, 120, 120);
+  doc.text(texteSurPdf("Facture établie pour les travaux et fournitures du devis ci-dessus."), 14, y);
+  const L = 56, H = 28, xG = largeur - 14 - L;
+  doc.setDrawColor(...GRIS_TEXTE);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(xG, y + 4, L, H, 1.5, 1.5, "S");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...GRIS_TEXTE);
+  doc.text("Pour BMI Togo", xG + 2.5, y + 8);
+  imageDansCadre(doc, d.cachet, xG + 6, y + 9, 22, 18);
+  imageDansCadre(doc, d.signature, xG + 30, y + 9, 22, 18);
+  piedDePage(doc, largeur, hauteur);
+  if (retournerDoc) return doc;
+  doc.save(fichierPdf("Facture", { client: d.client, numero: d.numero }));
+  return null;
 }
 
 // ============ LE DOCUMENT TECHNIQUE D'UN DEVIS SOLAIRE (Timo, 16/11/2026) ============

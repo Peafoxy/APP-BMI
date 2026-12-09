@@ -6,7 +6,8 @@
 import { Fragment, useState, useRef, useEffect } from "react";
 import { ZoneSignature } from "../components/ZoneSignature";
 import { soldeApresAcompte, resumePlan, engagementDuContrat, echeancier, critiquePlan, finDuMoisCourant, PLAN_EN_ATTENTE, PLAN_ACCEPTE, PLAN_REJETE } from "../lib/reglement";
-import { genererDevis, genererDocumentTechnique } from "../pdf";
+import { genererDevis, genererDocumentTechnique, genererFacture } from "../pdf";
+import { etatFacture, devisFacturable, peutSortirLaFacture, critiqueFacture } from "../lib/factureDevis";
 import { documentTechnique, estDevisSolaire } from "../lib/documentTechnique";
 import { ComplementDuDevis } from "../components/ComplementTechnique";
 import { peutCompleterFiche, motifRefusComplement, critiqueComplement, appliquerComplement, complementDuDevis, resumeComplement, panneauxDuDevis } from "../lib/complementTechnique";
@@ -145,6 +146,19 @@ function donneesPdfDuDevis(db, d) {
 
 export function genererPdfDuDevis(db, d) {
   genererDevis(donneesPdfDuDevis(db, d), LOGO);
+}
+
+// 🧾 LA FACTURE d'un devis validé ou payé (09/12/2026) : les lignes du devis, le
+// total, ce qui est déjà versé et le reste à payer — LUS sur le devis et ses
+// paiements (lib/factureDevis.js), rien n'est écrit. UN numéro : celui du reçu
+// que le client a déjà. L'administrateur et le gérant seulement.
+export function genererFactureDuDevis(db, d, profile) {
+  const refus = critiqueFacture(profile, d);
+  if (refus) return refus;
+  const base = donneesPdfDuDevis(db, d);
+  const etat = etatFacture(db, d);
+  genererFacture({ ...base, numero: etat.numero, numeroDevis: etat.numeroDevis, total: etat.total, verse: etat.verse, reste: etat.reste, reglements: etat.reglements, date: dFR(today()), dateDevis: base.date }, LOGO);
+  return "";
 }
 
 // 📑 Le DOCUMENT TECHNIQUE qui suit un devis solaire (16/11/2026) : écrit UNE
@@ -634,6 +648,16 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
   };
 
   const telechargerPDF = (d) => genererPdfDuDevis(db, d);
+  // 🧾 Facture : revérifiée DANS le geste (rôle, statut) ; aucune écriture.
+  const sortirFacture = (d) => {
+    try {
+      const refus = genererFactureDuDevis(db, d, profile);
+      if (refus) uAlert(refus);
+    } catch (e) {
+      console.error("[facture]", e);
+      uAlert("La facture n'a pas pu être fabriquée. Réessayez ; le devis, lui, n'est pas touché.");
+    }
+  };
   // 📑 Document technique : aucune question — le complément de la fiche (🧩) est
   // lu sur le devis ; vide, le document écrit « à confirmer ».
   const telechargerDocTech = (d) => {
@@ -782,6 +806,9 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
         titre="✍️ Compléter le devis — chiffrer les éléments « cf. visite », les lignes déjà chiffrées ne changent pas" />
     ) : null,
     pdf: <BoutonGeste data-devis-pdf icone="📄" nom="Devis PDF" onClick={() => telechargerPDF(d)} titre="📄 Devis PDF" />,
+    facture: peutSortirLaFacture(profile) && devisFacturable(d) ? (
+      <BoutonGeste data-bouton-facture icone="🧾" nom="Facture" teinte="vert" onClick={() => sortirFacture(d)} titre="🧾 Facture — les lignes du devis, ce qui est déjà versé et le reste à payer (même numéro que le reçu)" />
+    ) : null,
     doctech: estDevisSolaire(d) ? (
       <BoutonGeste data-document-technique icone="📑" nom="Document technique" onClick={() => telechargerDocTech(d)} titre="📑 Document technique — besoins, calcul, matériel et entretien, sans aucun prix" />
     ) : null,
@@ -814,7 +841,7 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
                     )}
                     <GrilleGestes data-gestes-devis className="mb-3">
                       <LigneGestes nom="Client">{reste.relancer}{reste.demander}{reste.encaisser}</LigneGestes>
-                      <LigneGestes nom="Documents">{reste.pdf}{reste.doctech}</LigneGestes>
+                      <LigneGestes nom="Documents">{reste.pdf}{reste.facture}{reste.doctech}</LigneGestes>
                       <LigneGestes nom="Modifier">{reste.modifier}{reste.completer}{reste.complement}</LigneGestes>
                       <LigneGestes nom="Classer">{reste.classer}{reste.rouvrir}{reste.supprimer}</LigneGestes>
                     </GrilleGestes>
