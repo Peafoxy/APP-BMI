@@ -170,6 +170,8 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
   const [cat, setCat] = useState("");
   const [sel, setSel] = useState({ produit_id: "", qte: "", pu: "", remF: "", remP: "" });
   const [panier, setPanier] = useState(() => preRempli?.panier || []);
+  // 🔄 Dit à la bande « nouvelle version » qu'un panier est en cours (elle prévient avant de recharger).
+  useEffect(() => { window.__bmiTravailEnCours = panier.length > 0; return () => { window.__bmiTravailEnCours = false; }; }, [panier.length]);
   // 💳 La carte de fidélité scannée (29/10/2026) : { compte_id, numero, pct, nom }.
   const [carteVente, setCarteVente] = useState(null);
   // 🧾 Le reçu WhatsApp automatique : ce qui s'est passé au dernier

@@ -19584,6 +19584,12 @@ titre("🌗 Le mode clair / sombre (Timo, 12/11/2026, « Aa, Ba, C clair, D lais
   const mainJsx = readFileSync("src/main.jsx", "utf8");
   test("★ la fenêtre « Nouvelle version disponible » garde ses couleurs en mode sombre (data-garder-clair sur son fond)",
     /fond\.id = "bmi-maj";[\s\S]{0,300}fond\.setAttribute\("data-garder-clair", ""\)/.test(mainJsx));
+  test("★ 🔄 la mise à jour est une BANDE en bas (jamais un plein écran), et elle prévient quand un panier est en cours",
+    /bottom:0;/.test(mainJsx) && !/inset:0/.test(mainJsx.slice(mainJsx.indexOf('fond.id = "bmi-maj"'), mainJsx.indexOf("ReactDOM.createRoot")))
+    && /window\.__bmiTravailEnCours/.test(mainJsx) && /window\.confirm\(/.test(mainJsx));
+  test("★ 🔄 💰 Ventes et 🛒 Commandes signalent un panier en cours à la bande",
+    /__bmiTravailEnCours = panier\.length > 0/.test(readFileSync("src/screens/Ventes.jsx", "utf8"))
+    && /__bmiTravailEnCours = panier\.length > 0/.test(readFileSync("src/screens/Commandes.jsx", "utf8")));
   // Le crochet est AVANT le premier `return` anticipé (écran blanc sinon).
   const iTheme = app.indexOf("const [appareilSombre"), iRetour = app.indexOf("if (!db) return");
   test("★ les crochets du mode sombre sont posés AVANT tout `return` anticipé d'App.jsx", iTheme > 0 && iRetour > 0 && iTheme < iRetour, `${iTheme} / ${iRetour}`);

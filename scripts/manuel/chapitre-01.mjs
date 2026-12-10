@@ -133,7 +133,7 @@ export const CHAPITRE = {
         ["« 🟢 En ligne » / « 🔌 Hors ligne »", "En haut (deuxième ligne)", "L'état du réseau et le nombre d'opérations en attente."],
         ["« 🎓 Formation »", "En-tête", "Rappelle qu'on regarde l'espace formation (l'écran est violet)."],
         ["« Rétablir »", "Bande orange en haut", "Rouvre la session sécurisée avec le mot de passe, sans rien perdre."],
-        ["« 🔄 Recharger maintenant »", "Fenêtre « Nouvelle version disponible »", "Installe la mise à jour et recharge l'application."],
+        ["« Mettre à jour »", "Bande « Nouvelle version prête » (en bas)", "Installe la mise à jour et recharge l'application, quand vous appuyez."],
       ]}],
     ]},
 
@@ -149,7 +149,7 @@ export const CHAPITRE = {
         ["Connexion sur un téléphone", "L'appareil est rattaché à la personne pour les notifications ; il est **détaché à la déconnexion**. Un téléphone partagé ne vibre jamais pour l'ancien occupant."],
         ["Un clic sur une **notification**", "Il ouvre l'écran **et la chose** dont elle parle : la bonne boutique, la ligne (marquée d'un cadre orange un instant), la conversation, les tâches du membre. Un **message automatique** (« ⏳ Dépense à valider », un devis rejeté par le client, un brouillon confié…) mène là où l'on agit, pas dans 💬 Messages. Un écran que votre poste n'a pas mène au plus proche (le vendeur : « Stock au seuil » ouvre 🚚 Ravitaillement). **Application fermée** : elle s'ouvre directement au bon endroit. **Session expirée** : on se reconnecte, puis on arrive au bon endroit. **Déconnecté** (bouton « Se déconnecter » ou 30 minutes sans geste) : l'appareil ne reçoit plus rien."],
         ["Chaque ouverture", "La connexion ouvre l'écran habituel de votre poste (ou la page d'icônes, si c'est votre affichage) ; un rechargement (F5) retrouve l'écran où l'on était ; la boutique de chaque écran est celle qu'on y avait choisie. Un onglet déplacé reste à sa place sur tous vos appareils."],
-        ["Une **nouvelle version** est en ligne", "Une fenêtre « Nouvelle version disponible » propose « 🔄 Recharger maintenant ». Un clic, et l'application est à jour. Le numéro de version se lit en haut de l'écran."],
+        ["Une **nouvelle version** est en ligne", "Une bande « Nouvelle version prête » apparaît en bas de l'écran, sans bloquer le travail. Quand vous êtes prêt(e), appuyez sur « Mettre à jour » : l'application est à jour. Si un panier est en cours, la bande vous prévient avant de recharger. Le numéro de version se lit en haut de l'écran."],
         ["Réseau coupé", "On continue à travailler : chaque geste est gardé sur l'appareil (« N en attente ») et part **dans l'ordre** au retour du réseau. Voir le chapitre 24."],
       ]}],
       ["attention", "L'empreinte n'ouvre **que** le verrou d'inactivité. Après 30 minutes, ou quand la session sécurisée est tombée, c'est le mot de passe qu'il faut : lui seul rouvre une session. L'empreinte est une commodité, pas une sécurité."],
@@ -191,7 +191,7 @@ export const CHAPITRE = {
         ["Laisser une session ouverte au comptoir", "N'importe qui peut vendre ou lire des chiffres sous votre nom.", "« Verrouiller » (ou 🔐) dès qu'on s'éloigne. Le verrou vient seul à 20 minutes, mais vingt minutes, c'est long."],
         ["Vider les données du navigateur", "Les opérations en attente sont perdues ; la clé d'empreinte aussi.", "Ne jamais le faire tant que « N en attente » n'est pas à zéro. Réactiver l'empreinte ensuite."],
         ["Refaire une vente parce qu'elle « n'apparaît pas » sur l'autre téléphone", "Elle est comptée deux fois.", "Regarder « N en attente » sur l'appareil qui a vendu ; « ⟳ Synchroniser » sur l'autre."],
-        ["Ignorer « Nouvelle version disponible »", "L'appareil garde une vieille version : des boutons manquent, des règles diffèrent.", "« 🔄 Recharger maintenant », tout de suite."],
+        ["Ignorer la bande « Nouvelle version prête »", "L'appareil garde une vieille version : des boutons manquent, des règles diffèrent.", "« Mettre à jour », dès que la vente en cours est terminée."],
       ]}],
     ]},
 

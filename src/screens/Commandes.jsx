@@ -54,6 +54,8 @@ export function NouvelleCommande({ db, save, profile, preRempli, onPreRempliCons
   const [cat, setCat] = useState("");
   const [sel, setSel] = useState({ produit_id: "", qte: "", pu: "" });
   const [panier, setPanier] = useState([]);
+  // 🔄 Dit à la bande « nouvelle version » qu'un panier est en cours (elle prévient avant de recharger).
+  useEffect(() => { window.__bmiTravailEnCours = panier.length > 0; return () => { window.__bmiTravailEnCours = false; }; }, [panier.length]);
   const [f, setF] = useState({ client: "", tel: "", remise: preRempli?.remise ? String(preRempli.remise) : "", paiement: PAIEMENTS[0], vendeurCible: "", responsable: "", rabais: "" });
   // Responsables commerciaux actifs, que le commercial peut associer VOLONTAIREMENT
   // à sa commande pour partager la commission.

@@ -61,7 +61,7 @@ export const CHAPITRE = {
         ["La barre du haut (ordinateur)", "« 🕓 Heure serveur » : l'heure que l'application écrit. Si elle ne correspond pas à l'horloge de l'appareil, c'est l'appareil qui est mal réglé."],
         ["En tête de 💰 Ventes", "« 🔒 Vente impossible : la journée du … de … n'a pas été clôturée »."],
         ["En tête de 🔒 Caisse", "La journée à clôturer, la clôture dépassée (bandeau orange), la dépense qui bloque la clôture."],
-        ["Une fenêtre au centre", "Un refus expliqué, une confirmation, « Nouvelle version disponible »."],
+        ["Une fenêtre au centre", "Un refus expliqué, une confirmation. (La mise à jour est une bande en bas, qui ne bloque pas.)"],
         ["Discrètement sous le titre d'un écran", "Un reçu WhatsApp qui n'est pas parti, et pourquoi."],
       ]}],
     ]},
@@ -129,7 +129,7 @@ export const CHAPITRE = {
       ["table", { entetes: ["Bouton", "Ce qu'il fait"], largeurs: [3400, 5900], lignes: [
         ["**Rétablir** (bande orange)", "Ouvre la fenêtre de verrouillage : le mot de passe rouvre la session sécurisée, les envois repartent."],
         ["👆 (fenêtre de verrouillage)", "Ouvre le verrou d'inactivité par l'empreinte, sur l'appareil où elle est activée. Le mot de passe reste toujours possible."],
-        ["**🔄 Recharger maintenant**", "Installe la nouvelle version de l'application."],
+        ["**Mettre à jour** (bande « Nouvelle version prête »)", "Installe la nouvelle version de l'application."],
         ["**🗑 Abandonner ce geste refusé**", "Retire de la file un geste que le serveur refuse, pour que le reste parte. **Administrateur principal.**"],
         ["**🔁 Tout retélécharger depuis le serveur**", "Envoie d'abord ce qui attend, puis relit toutes les données du serveur. Pour un appareil qui semble incomplet. Administrateur, avec internet."],
         ["**F5** (ordinateur) / rouvrir l'application (téléphone)", "Recharge l'écran. Sans danger : rien de saisi n'est perdu, la boutique de chaque écran est gardée."],

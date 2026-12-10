@@ -57,61 +57,56 @@ async function afficherFenetreMaj(recharger) {
     if (r.ok) version = (await r.json()).version || "";
   } catch { /* pas grave : on affiche la fenêtre sans le numéro */ }
 
+  // 🔄 UNE BANDE EN BAS, JAMAIS UNE FENÊTRE QUI BLOQUE (Timo, 10/12/2026 :
+  // « tout est bloqué… en pleine vente, on charge et tout le panier est
+  // effacé »). On continue de travailler ; la mise à jour se fait quand la
+  // personne appuie. Si un panier est en cours (`window.__bmiTravailEnCours`,
+  // posé par 💰 Ventes et 🛒 Commandes), on prévient avant de recharger.
   const fond = document.createElement("div");
   fond.id = "bmi-maj";
-  // 🌗 En mode sombre, la fenêtre garde ses couleurs (capture Timo,
-  // 12/11/2026 : bandeau pâle, corps noir, bouton délavé) — comme le verrou.
+  // 🌗 En mode sombre, la bande garde ses couleurs (comme le verrou).
   fond.setAttribute("data-garder-clair", "");
   fond.style.cssText =
-    "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.6);" +
-    "display:flex;align-items:center;justify-content:center;padding:16px;" +
-    "font-family:system-ui,sans-serif;";
+    "position:fixed;left:0;right:0;bottom:0;z-index:99999;display:flex;justify-content:center;" +
+    "padding:10px;pointer-events:none;font-family:system-ui,sans-serif;";
+  const sousTitre = version
+    ? (version === VERSION ? `Mise à jour technique (version ${version} inchangée)` : `Version ${version}`)
+    : "";
   fond.innerHTML =
-    '<div style="background:#fff;border-radius:16px;max-width:360px;width:100%;' +
-    'box-shadow:0 10px 40px rgba(0,0,0,.35);overflow:hidden;text-align:center">' +
-      '<div style="background:#1e5a8a;color:#fff;padding:20px 20px 16px">' +
-        '<div style="font-size:32px;line-height:1">🔄</div>' +
-        '<div style="font-weight:800;font-size:17px;margin-top:8px">Nouvelle version disponible</div>' +
-        // Même numéro que la version en cours = redéploiement technique
-        // (configuration, sécurité...) sans changement visible : on le dit,
-        // sinon « nouvelle version 2.100.61 » alors qu'on est déjà en
-        // 2.100.61 sème le doute (signalé par Timo). Recharger reste
-        // nécessaire pour récupérer la nouvelle construction.
-        (version
-          ? `<div style="font-size:13px;opacity:.9;margin-top:4px">${
-              version === VERSION ? `Mise à jour technique (version ${version} inchangée)` : `Version ${version}`
-            }</div>`
-          : "") +
+    '<div style="pointer-events:auto;background:#1e5a8a;color:#fff;border-radius:14px;max-width:520px;width:100%;' +
+    'box-shadow:0 6px 28px rgba(0,0,0,.35);padding:12px 14px;display:flex;align-items:center;gap:12px">' +
+      '<div style="font-size:24px;line-height:1">🔄</div>' +
+      '<div style="flex:1;min-width:0;text-align:left">' +
+        '<div style="font-weight:800;font-size:14px">Nouvelle version prête</div>' +
+        '<div id="bmi-maj-texte" style="font-size:12px;opacity:.9">' + sousTitre + "</div>" +
       "</div>" +
-      '<div style="padding:18px 20px">' +
-        '<div style="font-size:14px;color:#334155;margin-bottom:16px">Rechargez maintenant pour profiter des dernières mises à jour de l\'application.</div>' +
-        '<button id="bmi-maj-btn" style="width:100%;background:#1e5a8a;color:#fff;border:0;border-radius:10px;' +
-        'padding:12px 16px;font-weight:700;font-size:15px;cursor:pointer">🔄 Recharger maintenant</button>' +
-      "</div>" +
+      '<button id="bmi-maj-btn" style="background:#fff;color:#1e5a8a;border:0;border-radius:10px;' +
+      'padding:10px 14px;font-weight:700;font-size:14px;cursor:pointer;white-space:nowrap">Mettre à jour</button>' +
     "</div>";
   document.body.appendChild(fond);
+  const texte = document.getElementById("bmi-maj-texte");
+  const etat = () => {
+    if (!texte) return;
+    texte.textContent = window.__bmiTravailEnCours
+      ? "Un panier est en cours : terminez-le, puis appuyez."
+      : sousTitre || "Appuyez quand vous êtes prêt(e).";
+  };
+  etat();
+  setInterval(etat, 2000);
   document.getElementById("bmi-maj-btn").onclick = (e) => {
-    // Le rechargement (extinction de l'ancienne version + nettoyage du
-    // cache + rechargement réel) n'est jamais instantané côté navigateur —
-    // sans retour visuel, on a tendance à cliquer plusieurs fois de suite,
-    // ce qui relance le même processus en double/triple et ralentit
-    // encore plus les choses. Signalé par Timo. On désactive le bouton dès
-    // le premier clic et on prévient qu'il faut patienter.
+    if (window.__bmiTravailEnCours &&
+        !window.confirm("Un panier est en cours : la mise à jour l'effacera.\n\nMettre à jour quand même ?")) return;
+    // Le rechargement n'est jamais instantané : on grise le bouton dès le
+    // premier clic (sinon on clique plusieurs fois et tout ralentit).
     const btn = e.currentTarget;
     btn.disabled = true;
     btn.style.opacity = "0.6";
     btn.style.cursor = "wait";
-    btn.textContent = "⏳ Rechargement en cours…";
+    btn.textContent = "⏳ En cours…";
     recharger();
-    // FILET DE SÉCURITÉ : sur certains navigateurs/webviews Android, la
-    // bascule automatique (extinction de l'ancienne version → l'événement
-    // du navigateur qui déclenche normalement le rechargement) ne se
-    // produit pas de façon fiable — le bouton restait alors bloqué pour de
-    // bon, sans que rien ne se passe, jusqu'à ce qu'on actualise la page à
-    // la main. Signalé par Timo : « la recharge ne marche pas, il faut
-    // actualiser la page d'abord ». Si rien ne s'est passé après quelques
-    // secondes, on force nous-mêmes un vrai rechargement — sans dépendre
-    // de ce mécanisme du navigateur pour sortir la personne de ce blocage.
+    // FILET : sur certains Android la bascule automatique ne se produit pas
+    // (« la recharge ne marche pas, il faut actualiser la page »). Si rien
+    // ne s'est passé après 3 s, on force un vrai rechargement.
     setTimeout(() => window.location.reload(), 3000);
   };
 }
