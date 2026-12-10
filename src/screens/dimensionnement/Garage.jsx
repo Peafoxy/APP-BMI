@@ -85,11 +85,17 @@ export function DimensionnementGarage({ db, profile, save, onConvertirEnVente, d
   const [largeur, setLargeur] = useState(besoinsRepris?.largeur ? String(besoinsRepris.largeur) : (brouillon?.largeur ?? ""));
   const [hauteur, setHauteur] = useState(besoinsRepris?.hauteur ? String(besoinsRepris.hauteur) : (brouillon?.hauteur ?? ""));
   const [poids, setPoids] = useState(besoinsRepris?.poids ? String(besoinsRepris.poids) : (brouillon?.poids ?? ""));
+  // 🚪 09/12/2026 (Timo : « double garage… pas obligatoirement 2, ça peut être 3 ou 4 ») :
+  // le NOMBRE DE PORTES IDENTIQUES. Largeur, hauteur et poids restent ceux d'UNE
+  // porte ; l'écran multiplie ce qui se compte par porte (porte, moteur, crémaillère,
+  // cellules, lampe, déverrouillage), jamais les télécommandes (tapées en tout).
+  const [nbPortes, setNbPortes] = useState(besoinsRepris?.nb_portes ? String(besoinsRepris.nb_portes) : (brouillon?.nbPortes ?? "1"));
   const [vantaux, setVantaux] = useState(besoinsRepris?.vantaux ? String(besoinsRepris.vantaux) : (brouillon?.vantaux ?? "1"));
   const [frequence, setFrequence] = useState(besoinsRepris?.frequence || brouillon?.frequence || "moyenne");
   const [telecosSouhaitees, setTelecosSouhaitees] = useState(besoinsRepris?.telecommandes != null ? String(besoinsRepris.telecommandes) : (brouillon?.telecosSouhaitees ?? "2"));
   const [alimentationProche, setAlimentationProche] = useState(besoinsRepris?.alimentation_proche != null ? besoinsRepris.alimentation_proche : (brouillon?.alimentationProche ?? true));
 
+  const nPortes = Math.min(99, Math.max(1, Math.floor(Number(nbPortes) || 1)));
   const estCoulissant = type === "portail_coulissant";
   const estBattant = type === "portail_battant";
 
@@ -106,16 +112,21 @@ export function DimensionnementGarage({ db, profile, save, onConvertirEnVente, d
   }, [type]);
 
   const surfacePorte = Math.round(Number(largeur || 0) * Number(hauteur || 0) * 100) / 100;
-  const sousTotalPorte = Math.round(surfacePorte * Number(prixM2Porte || 0));
+  // La surface facturée = celle d'UNE porte × le nombre de portes.
+  const surfaceTotalePortes = Math.round(surfacePorte * nPortes * 100) / 100;
+  const sousTotalPorte = Math.round(surfaceTotalePortes * Number(prixM2Porte || 0));
+  const libellePorte = `Porte — ${TYPES_PORTAIL.find((t) => t.id === type)?.label || ""} (${nPortes > 1 ? `${nPortes} × ${surfacePorte} m² = ${surfaceTotalePortes} m²` : `${surfacePorte} m²`})`;
 
   const besoinParRole = {
     moteur: poidsAjuste,
     cremaillere: longueurCremaillere,
     telecommande: Math.max(0, Number(telecosSouhaitees || 0)),
-    cellule: 2,
-    clignotant: 1,
-    verrouillage_manuel: 1,
+    cellule: 2 * nPortes,
+    clignotant: nPortes,
+    verrouillage_manuel: nPortes,
   };
+  // Les rôles dont le besoin est CELUI D'UNE PORTE : leur quantité est multipliée par le nombre de portes.
+  const foisParPorte = (role) => (role.unites.length === 0 ? 1 : nPortes);
 
   const roleActif = (role) => role.id !== "cremaillere" || estCoulissant;
 
@@ -151,12 +162,12 @@ export function DimensionnementGarage({ db, profile, save, onConvertirEnVente, d
     }
     if (!empilable(role.id)) {
       const suffisant = options.find((o) => o.spec.valeur >= besoin);
-      if (suffisant) return { type: "stock", produit_id: suffisant.p.id, qte: 1 };
+      if (suffisant) return { type: "stock", produit_id: suffisant.p.id, qte: nPortes };
       const plusGros = options[options.length - 1];
-      return { type: "stock", produit_id: plusGros.p.id, qte: 1 };
+      return { type: "stock", produit_id: plusGros.p.id, qte: nPortes };
     }
     const meilleur = options[options.length - 1];
-    const qte = quantiteNecessaire(besoin, meilleur.spec.valeur);
+    const qte = quantiteNecessaire(besoin, meilleur.spec.valeur) * nPortes;
     return { type: "stock", produit_id: meilleur.p.id, qte };
   };
 
@@ -208,6 +219,7 @@ export function DimensionnementGarage({ db, profile, save, onConvertirEnVente, d
     if (besoinsRepris?.hauteur) setHauteur(String(besoinsRepris.hauteur));
     if (besoinsRepris?.poids) setPoids(String(besoinsRepris.poids));
     if (besoinsRepris?.vantaux) setVantaux(String(besoinsRepris.vantaux));
+    setNbPortes(besoinsRepris?.nb_portes ? String(besoinsRepris.nb_portes) : "1"); // un devis d'avant n'a qu'UNE porte
     if (besoinsRepris?.frequence) setFrequence(besoinsRepris.frequence);
     if (besoinsRepris?.telecommandes != null) setTelecosSouhaitees(String(besoinsRepris.telecommandes));
     if (besoinsRepris?.alimentation_proche != null) setAlimentationProche(besoinsRepris.alimentation_proche);
@@ -225,7 +237,7 @@ export function DimensionnementGarage({ db, profile, save, onConvertirEnVente, d
     if (sauterPremierCalcul.current) { sauterPremierCalcul.current = false; return; }
     recalculerNonVerrouilles(ROLES_EQUIPEMENT_GARAGE);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type, largeur, poids, frequence, telecosSouhaitees, boutique, db.produits]);
+  }, [type, largeur, poids, frequence, telecosSouhaitees, nPortes, boutique, db.produits]);
 
   const ligneRole = (role) => {
     const c = choix[role.id];
@@ -245,9 +257,9 @@ export function DimensionnementGarage({ db, profile, save, onConvertirEnVente, d
     const besoin = besoinParRole[roleId];
     return role.unites.length === 0
       ? Math.max(1, besoin)
-      : spec && spec.valeur > 0
-      ? (!empilable(roleId) && spec.valeur >= besoin ? 1 : quantiteNecessaire(besoin, spec.valeur))
-      : 1;
+      : (spec && spec.valeur > 0
+        ? (!empilable(roleId) && spec.valeur >= besoin ? 1 : quantiteNecessaire(besoin, spec.valeur))
+        : 1) * foisParPorte(role);
   });
 
   const ouvrirManuel = (roleId) => ouvrirManuelBase(roleId, { nom: "", prix: "", qte: "1" });
@@ -282,7 +294,7 @@ export function DimensionnementGarage({ db, profile, save, onConvertirEnVente, d
   // devis réellement envoyé ou converti, jamais avant. Depuis le 08/09/2026,
   // il garde aussi les équipements, leurs quantités, les options et les
   // autres équipements : un F5 ne remet plus rien au calcul.
-  useEcrireBrouillonVolet("garage", profile, { type, largeur, hauteur, poids, vantaux, frequence, telecosSouhaitees, alimentationProche, prixM2Porte,
+  useEcrireBrouillonVolet("garage", profile, { type, largeur, hauteur, poids, vantaux, nbPortes, frequence, telecosSouhaitees, alimentationProche, prixM2Porte,
     choix, verrous, rolesHB, kitSolaire, prixKitSolaire, batterieSecours, prixBatterieSecours, autres });
 
   const totalKitSolaire = kitSolaire ? Number(prixKitSolaire || 0) : 0;
@@ -302,13 +314,13 @@ export function DimensionnementGarage({ db, profile, save, onConvertirEnVente, d
 
   // Le panier prêt à encaisser : le vendeur n'aura rien à ressaisir.
   const panierMetier = () => [
-    ...(sousTotalPorte > 0 ? [{ produit_id: null, article: `Porte — ${TYPES_PORTAIL.find((t) => t.id === type)?.label || ""} (${surfacePorte} m²)`, qte: surfacePorte, pu: prixM2Porte }] : []),
+    ...(sousTotalPorte > 0 ? [{ produit_id: null, article: libellePorte, qte: surfaceTotalePortes, pu: prixM2Porte }] : []),
     ...lignesDevis.filter((l) => l.produit).map((l) => ({ produit_id: l.produit.manuel ? null : l.produit.id, article: l.produit.nom, qte: l.qte, pu: l.produit.prix_vente, hors_boutique: !!rolesHB[l.role.id] })),
     ...(kitSolaire && totalKitSolaire > 0 ? [{ produit_id: null, article: "Kit solaire autonome (motorisation)", qte: 1, pu: totalKitSolaire }] : []),
     ...(batterieSecours && totalBatterieSecours > 0 ? [{ produit_id: null, article: "Batterie de secours (externe)", qte: 1, pu: totalBatterieSecours }] : []),
   ];
   const lignesMetier = () => [
-        ...(sousTotalPorte > 0 ? [{ categorie: "Porte", article: `Porte — ${TYPES_PORTAIL.find((t) => t.id === type)?.label || ""} (${surfacePorte} m²)`, qte: surfacePorte, pu: prixM2Porte, total: sousTotalPorte }] : []),
+        ...(sousTotalPorte > 0 ? [{ categorie: "Porte", article: libellePorte, qte: surfaceTotalePortes, pu: prixM2Porte, total: sousTotalPorte }] : []),
         ...lignesDevis.filter((l) => l.produit).map((l) => ({
           categorie: l.role.label, article: l.produit.nom, qte: l.qte,
           pu: l.produit.prix_vente, total: l.sousTotal, hors_boutique: !!rolesHB[l.role.id],
@@ -326,11 +338,12 @@ export function DimensionnementGarage({ db, profile, save, onConvertirEnVente, d
         type_ouvrant: type,
         largeur: Number(largeur || 0),
         hauteur: Number(hauteur || 0),
-        surface_porte: surfacePorte,
+        surface_porte: surfacePorte, // celle d'UNE porte (nb_portes dit combien)
         prix_m2_porte: Number(prixM2Porte || 0),
         poids: Number(poids || 0),
         poids_ajuste: poidsAjuste,
         vantaux: Number(vantaux || 1),
+        nb_portes: nPortes,
         frequence,
         telecommandes: Number(telecosSouhaitees || 0),
         alimentation_proche: alimentationProche,
@@ -339,7 +352,7 @@ export function DimensionnementGarage({ db, profile, save, onConvertirEnVente, d
     }),
     ligneEntete: [
       `🚪 Motorisation de portail/garage — *${fmt(totalDevis)}*`,
-      `${TYPES_PORTAIL.find((t) => t.id === type)?.label || ""}${Number(largeur) > 0 ? ` · ${largeur} m` : ""}${Number(poids) > 0 ? ` · ${poids} kg` : ""}`,
+      `${nPortes > 1 ? `${nPortes} × ` : ""}${TYPES_PORTAIL.find((t) => t.id === type)?.label || ""}${Number(largeur) > 0 ? ` · ${largeur} m` : ""}${Number(poids) > 0 ? ` · ${poids} kg` : ""}`,
     ],
   });
   const envoyerDevisWhatsApp = () => envoi.envoyer(argumentsEnvoi());
@@ -368,6 +381,9 @@ export function DimensionnementGarage({ db, profile, save, onConvertirEnVente, d
           <Field label="Largeur à motoriser (m)"><input type="number" min="0" step="0.1" className={inputCls} value={largeur} onChange={(e) => setLargeur(e.target.value)} /></Field>
           <Field label="Hauteur (m)"><input type="number" min="0" step="0.1" className={inputCls} value={hauteur} onChange={(e) => setHauteur(e.target.value)} /></Field>
           <Field label="Poids du vantail / de la porte (kg)"><input type="number" min="0" className={inputCls} value={poids} onChange={(e) => setPoids(e.target.value)} /></Field>
+          <Field label="Nombre de portes identiques">
+            <input type="number" min="1" max="99" step="1" className={inputCls} value={nbPortes} onChange={(e) => setNbPortes(e.target.value)} data-nb-portes />
+          </Field>
           {estBattant && (
             <Field label="Nombre de vantaux">
               <select className={inputCls} value={vantaux} onChange={(e) => setVantaux(e.target.value)}>
@@ -376,6 +392,7 @@ export function DimensionnementGarage({ db, profile, save, onConvertirEnVente, d
             </Field>
           )}
         </div>
+        {nPortes > 1 && <p className="text-xs text-sky-800 mt-2" data-aide-nb-portes>🚪 {nPortes} portes identiques : la largeur, la hauteur et le poids ci-dessus sont ceux d'<b>UNE</b> porte. Le moteur est choisi pour une porte, puis la porte, le moteur, la crémaillère, les cellules, la lampe et le déverrouillage sont comptés {nPortes} fois ; les télécommandes restent celles que vous tapez.</p>}
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
           <Field label="Fréquence d'usage quotidienne">
             <select className={inputCls} value={frequence} onChange={(e) => setFrequence(e.target.value)}>
@@ -394,7 +411,7 @@ export function DimensionnementGarage({ db, profile, save, onConvertirEnVente, d
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat label="Poids à motoriser" valeur={<>{poidsAjuste} kg</>} nature="technique" />
         <Stat label="Catégorie de moteur" valeur={<>{categorieMoteur(poidsAjuste)}</>} nature="technique" />
-        <Stat label="Crémaillère" valeur={<>{estCoulissant ? `${longueurCremaillere} m` : "— (non requise)"}</>} nature="technique" />
+        <Stat label="Crémaillère" valeur={<>{estCoulissant ? (nPortes > 1 ? `${nPortes} × ${longueurCremaillere} m` : `${longueurCremaillere} m`) : "— (non requise)"}</>} nature="technique" />
         <Stat label="Télécommandes" valeur={<>× {besoinParRole.telecommande}</>} nature="technique" />
       </div>
 
@@ -406,16 +423,16 @@ export function DimensionnementGarage({ db, profile, save, onConvertirEnVente, d
             {/* Porte / portail : calculée automatiquement au m² (largeur × hauteur), prix modifiable */}
             <tr className="border-t border-slate-100 bg-amber-50/40">
               <td className="px-3 py-2 font-semibold whitespace-nowrap">Porte</td>
-              <td className="px-3 py-2 text-xs text-slate-500">{TYPES_PORTAIL.find((t) => t.id === type)?.label || ""} — {Number(largeur || 0)} m × {Number(hauteur || 0)} m</td>
-              <td className="px-3 py-2 tabular-nums text-slate-500 whitespace-nowrap">{surfacePorte} m²</td>
-              <td className="px-3 py-2 tabular-nums text-slate-500 whitespace-nowrap">{surfacePorte} m²</td>
+              <td className="px-3 py-2 text-xs text-slate-500">{TYPES_PORTAIL.find((t) => t.id === type)?.label || ""} — {Number(largeur || 0)} m × {Number(hauteur || 0)} m{nPortes > 1 ? ` (× ${nPortes} portes)` : ""}</td>
+              <td className="px-3 py-2 tabular-nums text-slate-500 whitespace-nowrap">{surfaceTotalePortes} m²</td>
+              <td className="px-3 py-2 tabular-nums text-slate-500 whitespace-nowrap">{surfaceTotalePortes} m²</td>
               <td className="px-3 py-2"><input type="number" min="0" className={`${inputCls} w-28`} value={prixM2Porte} onChange={(e) => setPrixM2Porte(Math.max(0, Number(e.target.value) || 0))} /></td>
               <td className="px-3 py-2 tabular-nums font-bold">{fmt(sousTotalPorte)}</td>
               <td className="px-3 py-2"></td>
             </tr>
             {lignesDevis.map((l) => {
               const options = candidats(l.role);
-              const besoinAffiche = l.role.id === "moteur" ? `${besoinParRole.moteur} kg` : l.role.id === "cremaillere" ? `${besoinParRole.cremaillere} m` : `× ${besoinParRole[l.role.id]}`;
+              const besoinAffiche = l.role.id === "moteur" ? `${nPortes > 1 ? `${nPortes} × ` : ""}${besoinParRole.moteur} kg` : l.role.id === "cremaillere" ? `${nPortes > 1 ? `${nPortes} × ` : ""}${besoinParRole.cremaillere} m` : `× ${besoinParRole[l.role.id]}`;
               const enManuel = manuelOuvert[l.role.id] || (l.produit?.manuel);
               return (
                 <tr key={l.role.id} className="border-t border-slate-100 align-top">

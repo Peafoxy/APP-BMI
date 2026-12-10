@@ -5283,7 +5283,7 @@ titre("Portail et Autre : équipements, quantités et autres équipements surviv
     && /lignesReprises\?\.length \? reprisesAutres\(lignesReprises\) : \(Array\.isArray\(autresDuBrouillon\) \? autresDuBrouillon : \[\]\)/.test(part));
   const gar = readFileSync("src/screens/dimensionnement/Garage.jsx", "utf8");
   test("★ Portail : le brouillon garde équipements, verrous, HB, kit solaire, batterie de secours et autres équipements",
-    /useEcrireBrouillonVolet\("garage", profile, \{ type, largeur, hauteur, poids, vantaux, frequence, telecosSouhaitees, alimentationProche, prixM2Porte,\s*choix, verrous, rolesHB, kitSolaire, prixKitSolaire, batterieSecours, prixBatterieSecours, autres \}\)/.test(gar));
+    /useEcrireBrouillonVolet\("garage", profile, \{ type, largeur, hauteur, poids, vantaux, nbPortes, frequence, telecosSouhaitees, alimentationProche, prixM2Porte,\s*choix, verrous, rolesHB, kitSolaire, prixKitSolaire, batterieSecours, prixBatterieSecours, autres \}\)/.test(gar));
   test("★ Portail : au montage, la sélection repart du brouillon (un devis repris prime) et le premier calcul ne l'écrase pas",
     /const selectionDuBrouillon = !initialSelectionGarage && brouillon\?\.choix \? \{ choix: brouillon\.choix, verrous: brouillon\.verrous \|\| \{\}, hb: brouillon\.rolesHB \|\| \{\} \} : null;/.test(gar)
     && /useSelectionAvecVerrou\(meilleurChoix, initialSelectionGarage \|\| selectionDuBrouillon\)/.test(gar)

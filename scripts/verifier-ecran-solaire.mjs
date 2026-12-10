@@ -109,6 +109,23 @@ const avecZero = (id) => ({ brouillon_id: id, devis: { id, type_devis: "solaire"
 window.avecAutres = avecAutres; window.sansAutres = sansAutres; window.avecZero = avecZero;
 createRoot(document.getElementById("r3")).render(<EssaiReprise Volet={DimensionnementSolaire} nom="Solaire" />);
 createRoot(document.getElementById("r4")).render(<EssaiReprise Volet={DimensionnementGarage} nom="Garage" />);
+// 🚪 09/12/2026 (Timo : « double garage… pas obligatoirement 2, ça peut être 3 ou 4 ») : un volet Garage avec SON stock
+// (moteur, crémaillère, télécommande, cellule, lampe, déverrouillage), pour jouer « Nombre de portes identiques ».
+const departGarage = { ...depart, produits: [
+  { id: "m1", nom: "Moteur portail 800KG", boutique: "LOME", initial: 40, prix_vente: 150000, prix_achat: 100000 },
+  { id: "cr1", nom: "Crémaillère 1M", boutique: "LOME", initial: 200, prix_vente: 3000, prix_achat: 2000 },
+  { id: "t1", nom: "Télécommande 433MHz", boutique: "LOME", initial: 40, prix_vente: 8000, prix_achat: 5000 },
+  { id: "ce1", nom: "Photocellule infrarouge", boutique: "LOME", initial: 40, prix_vente: 12000, prix_achat: 8000 },
+  { id: "cl1", nom: "Lampe clignotante", boutique: "LOME", initial: 40, prix_vente: 9000, prix_achat: 6000 },
+  { id: "dv1", nom: "Déverrouillage manuel", boutique: "LOME", initial: 40, prix_vente: 7000, prix_achat: 4000 },
+] };
+function EssaiGarage() {
+  const [db, setDb] = useState(departGarage);
+  const [bq, setBq] = useState("LOME");
+  const save = (next) => { setDb(typeof next === "function" ? next(db) : next); };
+  return <DimensionnementGarage db={db} profile={{ id: "admG", nom: "TIMO G", role: "admin" }} save={save} bq={bq} setBq={setBq} devisAReprendre={null} onDevisRepriseConsomme={() => {}} />;
+}
+createRoot(document.getElementById("r8")).render(<EssaiGarage />);
 // 📱 La rangée des métiers (26/10/2026, Timo : « 2 ok » — la bande qui
 // défile sur téléphone) : plusieurs domaines, pour que la rangée déborde
 // sur un téléphone étroit.
@@ -143,7 +160,7 @@ const css = readdirSync("dist/assets").filter((f) => f.endsWith(".css"))[0];
 if (!css) { console.log("❌ Pas de CSS construit — lancez `npm run build` d'abord."); process.exit(1); }
 writeFileSync(html, `<!doctype html><html><head><meta charset="utf-8">
 <link rel="stylesheet" href="${join(process.cwd(), "dist/assets", css)}">
-</head><body><div id="r"></div><div id="r2"></div><div id="r3"></div><div id="r4"></div><div id="r5"></div><div id="r6"></div><div id="r7"></div><script src="bundle.js"></script></body></html>`);
+</head><body><div id="r"></div><div id="r2"></div><div id="r3"></div><div id="r4"></div><div id="r5"></div><div id="r6"></div><div id="r7"></div><div id="r8"></div><script src="bundle.js"></script></body></html>`);
 const nav = await chromium.launch({ executablePath: "/opt/pw-browsers/chromium" });
 const page = await nav.newPage({ viewport: { width: 1300, height: 1000 } });
 const erreurs = [];
@@ -397,6 +414,34 @@ console.log("\n📱 La rangée des métiers, en GRILLE à 2 colonnes sur télép
   test("★ sur ordinateur, la rangée ne défile pas (scrollWidth ≈ clientWidth, comme avant)",
     pc.scrollWidth <= pc.clientWidth + 2, JSON.stringify(pc));
   test("aucune erreur sur la rangée des métiers", erreurs.length === 0, erreurs.join(" | "));
+}
+
+// 🚪 09/12/2026 — Nombre de portes identiques (Garage) : joué avec un vrai stock.
+console.log("\n🚪 Garage : le nombre de portes identiques");
+{
+  const g = (label) => page.locator("#r8 tbody tr", { has: page.locator(`td:first-child:text-is("${label}")`) }).first();
+  const qte = async (label) => Number(await g(label).locator('input[type="number"]').first().inputValue());
+  const champ = (txt) => page.locator(`#r8 label:has-text("${txt}") input`).first();
+  await champ("Largeur à motoriser").fill("4");
+  await champ("Hauteur (m)").fill("2");
+  await champ("Poids du vantail").fill("300");
+  await attendre(300);
+  const un = { moteur: await qte("Moteur / motorisation"), crem: await qte("Crémaillère"), tel: await qte("Télécommande"), cel: await qte("Photocellules (cellules infrarouges)"), cli: await qte("Lampe clignotante"), dev: await qte("Déverrouillage manuel"), porte: propre(await g("Porte").innerText()) };
+  test("une seule porte (d'office) : 1 moteur, 5 m de crémaillère, 2 télécommandes, 2 cellules, 1 lampe, 1 déverrouillage, 8 m²",
+    un.moteur === 1 && un.crem === 5 && un.tel === 2 && un.cel === 2 && un.cli === 1 && un.dev === 1 && /8 m²/.test(un.porte), JSON.stringify(un));
+  await page.locator("#r8 [data-nb-portes]").fill("2");
+  await attendre(400);
+  const deux = { moteur: await qte("Moteur / motorisation"), crem: await qte("Crémaillère"), tel: await qte("Télécommande"), cel: await qte("Photocellules (cellules infrarouges)"), cli: await qte("Lampe clignotante"), dev: await qte("Déverrouillage manuel"), porte: propre(await g("Porte").innerText()) };
+  test("★ DEUX portes identiques : 2 moteurs, 10 m de crémaillère, cellules ×2, lampe ×2, déverrouillage ×2, 16 m² ; les télécommandes restent à 2 (tapées en tout)",
+    deux.moteur === 2 && deux.crem === 10 && deux.tel === 2 && deux.cel === 4 && deux.cli === 2 && deux.dev === 2 && /16 m²/.test(deux.porte), JSON.stringify(deux));
+  await page.locator("#r8 [data-nb-portes]").fill("4");
+  await attendre(400);
+  const quatre = { moteur: await qte("Moteur / motorisation"), crem: await qte("Crémaillère"), cel: await qte("Photocellules (cellules infrarouges)"), porte: propre(await g("Porte").innerText()) };
+  test("★ QUATRE portes (pas seulement 2) : 4 moteurs, 20 m de crémaillère, 8 cellules, 32 m² ; l'aide dit « UNE porte »",
+    quatre.moteur === 4 && quatre.crem === 20 && quatre.cel === 8 && /32 m²/.test(quatre.porte) && /4 portes identiques/.test(await page.locator("#r8 [data-aide-nb-portes]").innerText()), JSON.stringify(quatre));
+  await page.locator("#r8 [data-nb-portes]").fill("1");
+  await attendre(400);
+  test("revenir à 1 porte rend les quantités d'une seule (moteur 1, crémaillère 5)", (await qte("Moteur / motorisation")) === 1 && (await qte("Crémaillère")) === 5 && (await page.locator("#r8 [data-aide-nb-portes]").count()) === 0);
 }
 
 await nav.close();

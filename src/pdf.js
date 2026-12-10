@@ -434,8 +434,9 @@ function besoinPortail(doc, d, largeur, hauteur, y) {
     [String(b.frequence || "—").split("(")[0].trim() || "—", "Usage quotidien"],
   ]);
   y = ligneDetail(doc, y, [
+    Number(b.nb_portes) > 1 ? `${b.nb_portes} portes identiques` : "",
     Number(b.vantaux) > 1 ? `${b.vantaux} vantaux` : "",
-    b.surface_porte ? `Surface : ${nb(b.surface_porte)} m²` : "",
+    b.surface_porte ? `${Number(b.nb_portes) > 1 ? "Surface d'une porte" : "Surface"} : ${nb(b.surface_porte)} m²` : "",
     b.poids && Number(b.poids) !== retenu ? `Poids mesuré : ${fmtMontant(b.poids)} kg` : "",
     b.frequence ? `Usage : ${b.frequence}` : "",
     b.telecommandes ? `Télécommandes : ${b.telecommandes}` : "",

@@ -530,7 +530,7 @@ export function EspaceClient({ db, profile, save, setTab, devisOuvertInitial = n
                     {d.besoins && d.type_devis === "garage" && (
                       <div className="grid sm:grid-cols-3 gap-2 my-3">
                         <Info label="Installation" valeur={TYPES_PORTAIL.find((t) => t.id === d.besoins.type_ouvrant)?.label || "—"} />
-                        <Info label="Surface de la porte" valeur={d.besoins.surface_porte ? `${d.besoins.surface_porte} m²` : "—"} />
+                        <Info label={Number(d.besoins.nb_portes) > 1 ? `Surface d'une porte (${d.besoins.nb_portes} portes)` : "Surface de la porte"} valeur={d.besoins.surface_porte ? `${d.besoins.surface_porte} m²` : "—"} />
                         <Info label="Poids motorisé" valeur={`${d.besoins.poids_ajuste} kg`} />
                         <Info label="Télécommandes" valeur={`× ${d.besoins.telecommandes}`} />
                       </div>
