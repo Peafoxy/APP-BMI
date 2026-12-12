@@ -4,7 +4,7 @@
 // Des MOTS, rien d'autre. Chaque bouton, chaque chiffre vient du code :
 // screens/RendezVous.jsx (📅 Rendez-vous : la liste « 💼 Rendez-vous pro /
 // 🔒 Rendez-vous privé », « ➕ Nouveau rendez-vous pro / privé », Date,
-// Heure, Objet, Lieu, « 🔎 C'est une visite », 🔧 Techniciens / 👥 Autre
+// Heure, Objet, Lieu, « 🛠 Intervention chez un client ou un prospect », 🔧 Techniciens / 👥 Autre
 // personnel, « Chef de la visite », « Client ou prospect », « Son numéro »,
 // la bande des conflits, les groupes Aujourd'hui / Demain / Cette semaine /
 // Plus tard, 🕘 Passés, faits ou annulés ; les boutons ✅ Fait, ✏️ Modifier,
@@ -72,8 +72,9 @@ export const CHAPITRE = {
       ]],
       ["h3", "B. Fixer une visite (rendez-vous pro)"],
       ["etapes", [
-        { titre: "Choisir « 💼 Rendez-vous pro » → ➕ Nouveau rendez-vous pro", texte: "Date, heure, objet (« Visite chez MR ERIC »), lieu." },
-        { titre: "Cocher « 🔎 C'est une visite »", texte: "Le cadre « 🔧 Techniciens » vient en premier, puis « 👥 Autre personnel » (le commercial du prospect, par exemple). On coche qui y va : **au moins une personne** pour une visite. **Vous y êtes aussi**, marqué « vous, l'organisateur : cochez-vous si vous y allez » : l'organisateur ne fait partie de l'équipe que s'il se coche." },
+        { titre: "Choisir « 💼 Rendez-vous pro » → ➕ Nouveau rendez-vous pro", texte: "Date, heure, **objet** (à taper : « Visite technique », « Installation », « Dépannage »…), lieu. Il n'y a **qu'un seul champ Objet** : c'est lui que lisent les participants, le chef et le client." },
+        { titre: "Cocher « 🛠 Intervention chez un client ou un prospect »", texte: "Le cadre « 🔧 Techniciens » vient en premier, puis « 👥 Autre personnel » (le commercial du prospect, par exemple). On coche qui y va : **au moins une personne** pour une visite. **Vous y êtes aussi**, marqué « vous, l'organisateur : cochez-vous si vous y allez » : l'organisateur ne fait partie de l'équipe que s'il se coche." },
+        { titre: "Ce que le client reçoit", texte: "S'il a un numéro, le client est prévenu après une question, du numéro BMI : « BMI TOGO vous confirme **l'intervention de nos techniciens (Installation solaire)** le … à …, à … ». Le chef de l'intervention est nommé avec son numéro. ⚠ Ce message utilise le modèle **intervention_client** ; tant que Meta ne l'a pas approuvé, c'est l'ancien avis (« la visite de nos techniciens ») qui part à sa place." },
         { titre: "« Chef de la visite »", texte: "Choisi parmi les cochés (le premier d'office) — l'organisateur aussi, s'il s'est coché. C'est son nom et son numéro que le client recevra, et **lui seul reçoit le numéro du client**." },
         { titre: "« Client ou prospect »", texte: "Taper un nom ou des chiffres du numéro, puis **cliquer** une proposition (👤 compte client ou 🧲 prospect) : le nom, le numéro et le lieu se remplissent. Un nom tapé sans cliquer reste libre." },
         { titre: "Lire la bande ⚠ des conflits", texte: "« KOSSI a déjà un rendez-vous ce jour-là à 10 h… », « … est programmé ce jour-là sur l'installation de … ». **Ce n'est pas un refus** : la confirmation le répète, on enregistre quand même ou on change l'heure." },
@@ -81,7 +82,7 @@ export const CHAPITRE = {
       ]],
       ["h3", "C. Depuis 🧲 Prospects"],
       ["etapes", [
-        { titre: "📅 Planifier une visite", texte: "Ouvre 📅 Rendez-vous avec une visite pro déjà remplie : objet « Visite chez … », le lieu du prospect, le prospect rattaché. Il reste à choisir la date, l'heure et qui y va." },
+        { titre: "📅 Planifier une visite", texte: "Ouvre 📅 Rendez-vous avec une visite pro déjà remplie : objet « Visite technique », le lieu du prospect, le prospect rattaché. Il reste à choisir la date, l'heure et qui y va." },
       ]],
       ["h3", "D. Après le rendez-vous"],
       ["etapes", [
