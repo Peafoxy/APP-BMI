@@ -195,7 +195,8 @@ for (const [nom, a] of Object.entries(ATTENDU)) {
     const rv = readFileSync("src/screens/RendezVous.jsx", "utf8");
     test("★ le client reçoit d'abord l'avis avec l'objet ; refusé, l'avis « visite » part à sa place ; la case dit « Intervention », l'objet reste UN seul champ",
       /let phrase = await dire\(envoiInterventionClient\(/.test(rv) && /dire\(envoiVisiteClient\(/.test(rv)
-      && /Intervention chez un client ou un prospect/.test(rv) && (rv.match(/<Field label="Objet">/g) || []).length === 1);
+      && /Intervention chez un client ou un prospect/.test(rv) && /\{!\(typeForm === TYPE_PRO && f\.visite\) && <Field label="Objet">/.test(rv) && /\{f\.visite && \(\s*<Field label="Objet de l'intervention \(à taper\)"><input data-objet-intervention value=\{f\.objet\}/.test(rv)
+      && rv.indexOf("data-objet-intervention") < rv.indexOf("data-participants-techniciens") && rv.indexOf("Intervention chez un client") < rv.indexOf("data-objet-intervention"));
   }
   const desordre = Object.entries(M).filter(([k, t]) => typeof t === "string" && /\{\{\d+\}\}/.test(t))
     .filter(([, t]) => { const vus = []; for (const x of t.matchAll(/\{\{(\d+)\}\}/g)) if (!vus.includes(+x[1])) vus.push(+x[1]); return !vus.every((v, i) => v === i + 1); })

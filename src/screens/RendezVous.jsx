@@ -306,10 +306,10 @@ export function RendezVous({ db, save, profile, preRempli, onPreRempliLu }) {
                 bouton={vue === TYPE_PRO ? "➕ Nouveau rendez-vous pro" : "➕ Nouveau rendez-vous privé"}
                 titre={edition ? `✏️ Modifier — ${libelleType(edition.type)}` : `➕ ${libelleType(typeForm)}`}
                 apresBouton={note ? <span data-note-rendez-vous className="text-xs text-slate-600 whitespace-pre-line">{note}</span> : null}>
-                <div className="grid sm:grid-cols-4 gap-3">
+                <div className={`grid ${typeForm === TYPE_PRO && f.visite ? "sm:grid-cols-3" : "sm:grid-cols-4"} gap-3`}>
                   <Field label="Date"><input type="date" value={f.date} min={edition ? undefined : aujourdhui} onChange={champ("date")} className={inputCls} /></Field>
                   <Field label="Heure"><input type="time" value={f.heure} onChange={champ("heure")} className={inputCls} /></Field>
-                  <Field label="Objet"><input value={f.objet} maxLength={OBJET_MAX} onChange={champ("objet")} placeholder={typeForm === TYPE_PRO ? "Visite technique, installation, dépannage…" : "Banque, médecin…"} className={inputCls} /></Field>
+                  {!(typeForm === TYPE_PRO && f.visite) && <Field label="Objet"><input value={f.objet} maxLength={OBJET_MAX} onChange={champ("objet")} placeholder={typeForm === TYPE_PRO ? "Visite technique, installation, dépannage…" : "Banque, médecin…"} className={inputCls} /></Field>}
                   <Field label="Lieu"><input value={f.lieu} onChange={champ("lieu")} placeholder="Adagbe, près du marché" className={inputCls} /></Field>
                 </div>
                 {typeForm === TYPE_PRO && (
@@ -318,6 +318,9 @@ export function RendezVous({ db, save, profile, preRempli, onPreRempliLu }) {
                       <input type="checkbox" checked={f.visite} onChange={(e) => setF((x) => ({ ...x, visite: e.target.checked }))} />
                       🛠 Intervention chez un client ou un prospect (visite, installation, dépannage…)
                     </label>
+                    {f.visite && (
+                      <Field label="Objet de l'intervention (à taper)"><input data-objet-intervention value={f.objet} maxLength={OBJET_MAX} onChange={champ("objet")} placeholder="Visite technique, installation, dépannage…" className={inputCls} /></Field>
+                    )}
                     <div className="grid sm:grid-cols-2 gap-3">
                       <div data-participants-techniciens className="rounded-xl border border-slate-200 p-3">
                         <div className="text-xs font-bold text-slate-500 uppercase mb-1">🔧 Techniciens</div>
