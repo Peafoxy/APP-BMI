@@ -20167,7 +20167,8 @@ titre("🧲 Suivre les commerciaux qui prospectent : la colonne et le filtre « 
     /array\['articles','paiement','remise','remise_pct','rabais','frais_installation','frais_transport',\s*'boutique','caisse','date','par','commercial','responsable'\]/.test(sansCom));
   // Aucun geste de l'application ne réécrit un champ figé d'une vente (sinon le lot resterait coincé).
   const fichiersSrc = (function lister(d) { return readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? lister(join(d, e.name)) : (/\.(js|jsx)$/.test(e.name) ? [join(d, e.name)] : [])); })("src");
-  const reecrit = fichiersSrc.filter((f) => /\{ \.\.\.v,[^{}]*\b(articles|paiement|rabais|remise_pct|caisse|boutique|commercial|responsable|par|date):/.test(readFileSync(f, "utf8")));
+  // lib/rattachementDevis.js : la commande en attente d'un devis validé change de commercial — réservé à l'administrateur (testé plus bas), que securite-53 laisse passer.
+  const reecrit = fichiersSrc.filter((f) => !/rattachementDevis\.js$/.test(f) && /\{ \.\.\.v,[^{}]*\b(articles|paiement|rabais|remise_pct|caisse|boutique|commercial|responsable|par|date):/.test(readFileSync(f, "utf8")));
   test(`★★ 🔒 aucun geste de l'application ne réécrit un champ figé d'une vente${reecrit.length ? " — " + reecrit.join(", ") : ""}`, reecrit.length === 0);
   test("★★ 🔒 une dette : versements intacts, « payé » jamais sans sa ligne, montant figé (remise après-vente du gérant, pose seule corrigée avant versement)",
     /create trigger dettes_regles_argent_trg/.test(sansCom) && /if not \(ln @> la\)/.test(sansCom)
@@ -20803,6 +20804,49 @@ titre("📑 DUPLIQUER UN DEVIS (12/12/2026, « un autre devis carrément, avec u
     && /const dupliquerDevis = \(d\) => \{\s*if \(bloquerSiLecture\(db, profile\)\) return;\s*if \(!peutDupliquer\)/.test(tld)
     && /onModifierDevis\(devisEnCopie\(d\), d\.client, \{ copie: true/.test(tld) && /\{reste\.dupliquer\}/.test(tld));
   test("★ App.jsx transmet le drapeau `copie` à la reprise", /onModifierDevis=\{\(devis, client, extra\) => \{ setDevisAReprendre\(\{ devis, client, \.\.\.\(extra \|\| \{\}\) \}\)/.test(readFileSync("src/App.jsx", "utf8")));
+}
+
+titre("🤝 RATTACHER UN APPORTEUR OU UN COMMERCIAL À UN DEVIS DÉJÀ ENVOYÉ (12/12/2026, « pourquoi envoyer encore ? »)");
+{
+  const sR = join("node_modules", ".cache", `bmi-rattache-${process.pid}.mjs`);
+  await build({ entryPoints: ["src/lib/rattachementDevis.js"], bundle: true, format: "esm", platform: "node", outfile: sR, logLevel: "silent" });
+  const RT = await import(pathToFileURL(sR).href);
+  unlinkSync(sR);
+  const admin = { id: "a", nom: "TIMO", role: "admin" }, resp = { id: "r", nom: "REGIS", role: "resp_commercial" }, auteurU = { id: "u1", nom: "KOFFI", role: "commercial" }, autre = { id: "u2", nom: "AMA", role: "vendeur" };
+  const mk = (statut, extra = {}) => ({ users: [{ id: "c1", role: "client", devis: [{ id: "d1", statut, par: "KOFFI", par_id: "u1", par_role: "commercial", total: 500000, lignes: [{ article: "x" }], date: "2026-12-01", ...extra }] }],
+    ventes: [{ id: "v1", statut: "en_attente", commercial: "KOFFI", origine_devis: { devis_id: "d1", par_id: "u1", par_role: "commercial" } }], dettes: [], clients_installes: [] });
+  const dev = (r) => r.db.users[0].devis[0];
+  const r1 = RT.rattacherApporteur(mk("propose"), "c1", "d1", { nom: "FIFO", tel: "90000001" }, { profile: auteurU, quand: "2026-12-12" });
+  test("★ l'auteur rattache un apporteur externe à un devis ⏳ Proposé : 3 %, le reste du devis intact, rien d'autre ne bouge", !r1.erreur && dev(r1).apporteur_externe.taux === 3 && dev(r1).apporteur_externe.nom === "FIFO" && dev(r1).total === 500000 && dev(r1).statut === "propose" && dev(r1).date === "2026-12-01" && dev(r1).id === "d1" && dev(r1).rattache_par === "KOFFI");
+  const r2 = RT.rattacherApporteur(mk("propose"), "c1", "d1", { nom: "FIFO", taux: "10" }, { profile: auteurU, principal: false, quand: "2026-12-12" });
+  test("★ un taux autre que 3 % est ignoré hors administrateur principal (3 % d'office)", !r2.erreur && dev(r2).apporteur_externe.taux === 3);
+  const r3 = RT.rattacherApporteur(mk("propose"), "c1", "d1", { nom: "FIFO", taux: "5" }, { profile: admin, principal: true, quand: "2026-12-12" });
+  test("★ le principal fixe un autre taux, avec sa marque", !r3.erreur && dev(r3).apporteur_externe.taux === 5 && dev(r3).apporteur_externe.taux_fixe_par === "TIMO");
+  test("★ un devis ✅ Validé peut recevoir un apporteur ; 💰 Payé, rejeté, classé sans suite non", !RT.rattacherApporteur(mk("valide"), "c1", "d1", { nom: "F" }, { profile: admin, quand: "q" }).erreur
+    && !!RT.rattacherApporteur(mk("paye"), "c1", "d1", { nom: "F" }, { profile: admin, quand: "q" }).erreur
+    && !!RT.rattacherApporteur(mk("rejete"), "c1", "d1", { nom: "F" }, { profile: admin, quand: "q" }).erreur
+    && !!RT.rattacherApporteur(mk("sans_suite"), "c1", "d1", { nom: "F" }, { profile: admin, quand: "q" }).erreur);
+  test("★ une personne étrangère au devis (ni auteur, ni administrateur, ni resp. commercial) est refusée", !!RT.rattacherApporteur(mk("propose"), "c1", "d1", { nom: "F" }, { profile: autre, quand: "q" }).erreur && !RT.rattacherApporteur(mk("propose"), "c1", "d1", { nom: "F" }, { profile: resp, quand: "q" }).erreur);
+  test("★ un apporteur déjà payé ne se change plus", !!RT.rattacherApporteur(mk("valide", { apporteur_externe: { nom: "X", taux: 3, payee: true } }), "c1", "d1", { nom: "Y" }, { profile: admin, quand: "q" }).erreur);
+  const rr = RT.rattacherApporteur(mk("propose", { apporteur_externe: { nom: "X", taux: 3 } }), "c1", "d1", { nom: "" }, { profile: admin, quand: "q" });
+  test("★ un nom vide retire l'apporteur", !rr.erreur && !("apporteur_externe" in dev(rr)));
+  const dbPose = { ...mk("valide", { pose_seule: true, total: 300000, frais_installation: 300000 }), clients_installes: [{ id: "ch1", devis_id: "d1", pose_seule: true, dette_id: "dt1" }], dettes: [{ id: "dt1", montant: 300000 }] };
+  const rp = RT.rattacherApporteur(dbPose, "c1", "d1", { nom: "FIFO", tel: "9" }, { profile: admin, quand: "q" });
+  test("★ pose seule validée : l'apporteur est aussi posé sur la DETTE de pose (3 % de 300 000 = 9 000)", !rp.erreur && rp.db.dettes[0].apporteur?.montant === 9000 && rp.db.dettes[0].apporteur?.nom === "FIFO");
+  const rc = RT.rattacherCommercial(mk("valide"), "c1", "d1", { id: "u9", nom: "MAWULI", role: "commercial" }, { profile: admin, quand: "q" });
+  test("★ rattacher un commercial : le devis ET sa commande en attente passent à son nom", !rc.erreur && dev(rc).par === "MAWULI" && dev(rc).par_id === "u9" && rc.db.ventes[0].commercial === "MAWULI" && rc.db.ventes[0].origine_devis.par_id === "u9");
+  test("★ une commande déjà créée (devis validé) : seul l'administrateur change son commercial (la base fige le commercial d'une vente) ; le responsable commercial le fait sur un devis ⏳ Proposé",
+    !!RT.rattacherCommercial(mk("valide"), "c1", "d1", { id: "u9", nom: "M", role: "commercial" }, { profile: resp, quand: "q" }).erreur
+    && !RT.rattacherCommercial({ ...mk("propose"), ventes: [] }, "c1", "d1", { id: "u9", nom: "M", role: "commercial" }, { profile: resp, quand: "q" }).erreur);
+  test("★ rattacher un commercial = administrateur et responsable commercial seuls ; jamais le même ; jamais un devis payé",
+    !!RT.rattacherCommercial(mk("propose"), "c1", "d1", { id: "u9", nom: "M", role: "commercial" }, { profile: auteurU, quand: "q" }).erreur
+    && !!RT.rattacherCommercial(mk("propose"), "c1", "d1", { id: "u1", nom: "KOFFI", role: "commercial" }, { profile: admin, quand: "q" }).erreur
+    && !!RT.rattacherCommercial(mk("paye"), "c1", "d1", { id: "u9", nom: "M", role: "commercial" }, { profile: admin, quand: "q" }).erreur);
+  const tld2 = readFileSync("src/screens/TousLesDevis.jsx", "utf8");
+  test("★ le geste est revérifié sur la fiche fraîche, n'envoie RIEN au client (ni WhatsApp, ni message) et le bouton n'apparaît que s'il est permis",
+    /const frais = devisDans\(db, d\.client\.id, d\.id\);\s*const refus = motifRefusRattachement\(frais, profile\);/.test(tld2)
+    && /rattacher: !motifRefusRattachement\(d, profile\) \?/.test(tld2) && /\{reste\.rattacher\}/.test(tld2)
+    && !/envoyerModele|envoyerWhatsApp|lienWhatsApp/.test((tld2.match(/const rattacher = async[\s\S]*?\n  \};/) || [""])[0]));
 }
 
 titre("🧾 LA FACTURE D'UN DEVIS EXÉCUTÉ (09/12/2026, « FACTURE, visible dès que validé, admin et gérant »)");

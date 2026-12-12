@@ -16,17 +16,18 @@ import { fmt, dFR, today, heureCourte, envoyerWhatsApp, fichierPdf } from "../li
 import { envoyerModele, messagesAvecLigneEnvoi } from "../whatsapp";
 import { envoiRelanceDevis, envoiDevisDisponible, traceEnvoi, libelleTrace, SUITE_REPLI, lignePdfNonParti } from "../lib/whatsappModeles";
 import { estLigneCfVisite, devisACompleter, attendLaVisite, ONGLET_A_COMPLETER, peutCompleterDevis, motifRefusCompletion, MENTION_CF_VISITE, PHRASE_A_COMPLETER } from "../lib/devisCfVisite";
-import { completerDevis, peutEtablirPourAutrui, auteursDuFiltre, devisDeLAuteur, auteurDuDevis } from "./dimensionnement/devisCommun";
+import { completerDevis, peutEtablirPourAutrui, auteursDuFiltre, auteursPossibles, devisDeLAuteur, auteurDuDevis } from "./dimensionnement/devisCommun";
 import { envoyerPdfDuDevis } from "./dimensionnement/Partages";
 import { CompleterDevis } from "../components/CompleterDevis";
 import { texteRelanceDevis, devisRelancable, motDePasseConnu, peutModifierDevis, motifRefusModification, ADRESSE_APP, libelleRoleEmploye, estSansAcces } from "../lib/comptesClients";
 import { devisARelancer, joursSansReponse as joursSansReponseDepuis, SEUIL_RELANCE_JOURS, offreExpiree, phraseOffreExpiree } from "../lib/rappels";
 import { peutDemanderModif, motifRefusDemandeModif, poserDemandeModif, demandeModifEnCours, demandeModifAcceptee, cyclesModif, MAX_CYCLES_MODIF } from "../lib/modifDevis";
-import { inputCls, usePagination, Pagination, uAlert, uConfirm, uPrompt, champRecherche, CochesEnvoi, BoutonGeste, LigneGestes, GrilleGestes, NoteDepliable, IconeWhatsApp } from "../components/ui";
+import { inputCls, usePagination, Pagination, uAlert, uConfirm, uPrompt, uChoix, champRecherche, CochesEnvoi, BoutonGeste, LigneGestes, GrilleGestes, NoteDepliable, IconeWhatsApp } from "../components/ui";
 import { ListeCarnet, useTelephone } from "../components/ListeCarnet";
 import { dernierEnvoiPour } from "../lib/suiviEnvoi";
 import { etatRelanceAuto } from "../lib/relanceAutoDevis";
 import { devisEnCopie } from "../lib/devisCopie";
+import { motifRefusRattachement, rattacherApporteur, rattacherCommercial, peutRattacherCommercial } from "../lib/rattachementDevis";
 import { normNom, espaceDuCompte, espaceDuDevis, bloquerSiLecture, estAdminPrincipal, boutiquesVente, boutiquesVisibles , refuserSaufAdminPrincipal, refuserSaufAdmin, utilisateursDeLEspace, ONGLETS_ROLE, remiseExigeAdmin, plafondRemise, domaineParId } from "../lib/calculs";
 import { htmlContratInstallation, imprimerContratInstallation } from "../lib/impression";
 import { validerDevis } from "../lib/validationDevis";
@@ -568,6 +569,53 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
   };
 
   // ⚠ Le bouton ne suffit pas : tout geste réservé se revérifie DANS le geste.
+  // 🤝 RATTACHER un apporteur externe ou un commercial à un devis DÉJÀ envoyé
+  // (Timo, 12/12/2026 : « pourquoi envoyer encore ? On ajoute et on enregistre »).
+  // Information interne : rien n'est renvoyé au client. Revérifié DANS le geste
+  // sur la fiche FRAÎCHE (lib/rattachementDevis.js).
+  const rattacher = async (d) => {
+    if (bloquerSiLecture(db, profile)) return;
+    const frais = devisDans(db, d.client.id, d.id);
+    const refus = motifRefusRattachement(frais, profile);
+    if (refus) { await uAlert(refus); return; }
+    const nomClient = d.client?.nom_base || d.client?.nom || "ce client";
+    const L_APP = "🤝 Un apporteur externe", L_COM = "👤 Un commercial (commission)", L_RETIRER = "✖ Retirer l'apporteur externe";
+    const options = [L_APP, ...(peutRattacherCommercial(profile) ? [L_COM] : []), ...(frais.apporteur_externe ? [L_RETIRER] : [])];
+    const choix = await uChoix(`Rattacher à qui le devis de ${fmt(d.total)} pour ${nomClient} ?\n\nRien n'est renvoyé au client : c'est une information interne.${frais.apporteur_externe ? `\n\nApporteur actuel : ${frais.apporteur_externe.nom} (${frais.apporteur_externe.taux} %).` : ""}`, options);
+    if (choix === null) return;
+    const principal = estAdminPrincipal(db, profile);
+    let res;
+    if (choix === L_COM) {
+      const gens = auteursPossibles(utilisateursDeLEspace(db, profile), profile, ONGLETS_ROLE);
+      if (!gens.length) { await uAlert("Aucun commercial à qui rattacher ce devis dans cet espace (avec l'onglet Dimensionnement)."); return; }
+      const noms = gens.map((u) => `${u.nom} — ${libelleRoleEmploye(u)}`);
+      const qui = await uChoix(`Le devis passe au nom de qui ? Sa commission ira à cette personne.`, noms);
+      if (qui === null) return;
+      const auteur = gens[noms.indexOf(qui)];
+      if (!await uConfirm(`Rattacher le devis de ${fmt(d.total)} pour ${nomClient} à ${auteur.nom} ?\n\nIl passe à son nom (commission comprise). Rien n'est renvoyé au client.`)) return;
+      res = rattacherCommercial(db, d.client.id, d.id, auteur, { profile, quand: today() });
+    } else if (choix === L_RETIRER) {
+      if (!await uConfirm(`Retirer l'apporteur externe ${frais.apporteur_externe.nom} du devis de ${nomClient} ?`)) return;
+      res = rattacherApporteur(db, d.client.id, d.id, { nom: "" }, { profile, principal, quand: today() });
+    } else {
+      const nom = await uPrompt("Nom de l'apporteur externe :", frais.apporteur_externe?.nom || "");
+      if (nom === null) return;
+      if (!String(nom).trim()) { await uAlert("Indiquez le nom de l'apporteur externe."); return; }
+      const tel = await uPrompt("Son numéro (facultatif) :", frais.apporteur_externe?.tel || "");
+      if (tel === null) return;
+      let taux;
+      if (principal) {
+        taux = await uPrompt("Pourcentage de sa commission (3 % d'office) :", String(frais.apporteur_externe?.taux ?? 3));
+        if (taux === null) return;
+      }
+      if (!await uConfirm(`Rattacher ${String(nom).trim()} comme apporteur externe du devis de ${fmt(d.total)} pour ${nomClient} ?\n\nSa commission : ${principal ? taux : 3} % des articles, payée après la réception et le solde. Rien n'est renvoyé au client.`)) return;
+      res = rattacherApporteur(db, d.client.id, d.id, { nom, tel, taux }, { profile, principal, quand: today() });
+    }
+    if (res.erreur) { await uAlert(res.erreur); return; }
+    const phrase = choix === L_COM ? `rattaché à ${res.devis.par}` : res.retire ? "apporteur externe retiré" : `apporteur externe ${res.devis.apporteur_externe.nom} rattaché`;
+    save(res.db, `🤝 Devis de ${nomClient} (${fmt(d.total)} du ${dFR(d.date)}) : ${phrase} — par ${profile.nom}`);
+    await uAlert(`✅ Enregistré : ${phrase}.\n\nRien n'a été envoyé au client.`);
+  };
   // 📑 DUPLIQUER (Timo, 12/12/2026) : un NOUVEAU devis à partir de celui-ci,
   // pour le même client, avec un numéro différent — l'ancien ne change pas.
   // Qui : toute personne qui a 📐 Dimensionnement ; le devis part au nom de
@@ -810,6 +858,10 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
     modifier: peutModifierDevis(d, profile) && onModifierDevis ? (
       <BoutonGeste icone="✏️" nom={estSansAcces(d.client) ? "Modifier (puis réimprimer)" : "Modifier et renvoyer"} teinte="ambre" onClick={() => modifierDevis(d)} titre={estSansAcces(d.client) ? "✏️ Modifier (puis réimprimer)" : "✏️ Modifier et renvoyer"} />
     ) : null,
+    rattacher: !motifRefusRattachement(d, profile) ? (
+      <BoutonGeste data-bouton-rattacher icone="🤝" nom="Rattacher un apporteur / un commercial" teinte="ambre" onClick={() => rattacher(d)}
+        titre="🤝 Rattacher un apporteur externe ou un commercial à ce devis — enregistré tout de suite, rien n'est renvoyé au client" />
+    ) : null,
     dupliquer: peutDupliquer ? (
       <BoutonGeste data-bouton-dupliquer icone="📑" nom="Dupliquer (nouveau devis)" teinte="ambre" onClick={() => dupliquerDevis(d)}
         titre="📑 Dupliquer — un NOUVEAU devis à partir de celui-ci, avec un numéro différent ; l'ancien ne change pas" />
@@ -858,7 +910,7 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
                     <GrilleGestes data-gestes-devis className="mb-3">
                       <LigneGestes nom="Client">{reste.relancer}{reste.demander}{reste.encaisser}</LigneGestes>
                       <LigneGestes nom="Documents">{reste.pdf}{reste.facture}{reste.doctech}</LigneGestes>
-                      <LigneGestes nom="Modifier">{reste.modifier}{reste.dupliquer}{reste.completer}{reste.complement}</LigneGestes>
+                      <LigneGestes nom="Modifier">{reste.modifier}{reste.rattacher}{reste.dupliquer}{reste.completer}{reste.complement}</LigneGestes>
                       <LigneGestes nom="Classer">{reste.classer}{reste.rouvrir}{reste.supprimer}</LigneGestes>
                     </GrilleGestes>
                     {estSansSuite(d) && (
