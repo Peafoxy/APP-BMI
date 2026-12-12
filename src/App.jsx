@@ -1724,7 +1724,7 @@ export default function App() {
       )}
       {ongletsVisites.tous_devis && (
         <div className="anim-ecran" style={{ display: tab === "tous_devis" ? "block" : "none" }}>
-          <M.TousLesDevis db={db} save={save} profile={profile} cible={cible} onModifierDevis={(devis, client) => { setDevisAReprendre({ devis, client }); setTab("dimensionnement"); }}
+          <M.TousLesDevis db={db} save={save} profile={profile} cible={cible} onModifierDevis={(devis, client, extra) => { setDevisAReprendre({ devis, client, ...(extra || {}) }); setTab("dimensionnement"); }}
             onEncaisserCommande={(pre) => { setPreRempli(pre); setTab("ventes"); }} />
         </div>
       )}

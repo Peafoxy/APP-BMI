@@ -2,6 +2,7 @@
 // screens/dimensionnement/index.jsx — Conteneur du dimensionnement : un onglet
 // par DOMAINE, la liste venant des Paramètres. Point d'entrée du dossier.
 // ============================================================
+import { phraseCopieDevis } from "../../lib/devisCopie";
 import { useState, useEffect } from "react";
 import { fmt } from "../../lib/core";
 import { domainesDefinis, boutiqueParDefaut } from "../../lib/calculs";
@@ -128,6 +129,8 @@ export function Dimensionnement({ db, profile, save, cible, onConvertirEnVente, 
           <div className="text-sm text-amber-900">
             {devisAReprendre.brouillon_id ? (
               <b>📝 Reprise du brouillon {devisAReprendre.client?.nom ? `de ${devisAReprendre.client.nom}` : `de ${devisAReprendre.brouillon_nom || "?"} (sans compte : choisissez ou créez son compte avant d'envoyer)`} ({fmt(devisAReprendre.devis.total)}){devisAReprendre.brouillon_auteur ? `, brouillon de ${devisAReprendre.brouillon_auteur.nom} — il partira à son nom` : ""} — modifiez, puis « Envoyer par WhatsApp » ou « Enregistrer un brouillon » pour le garder.</b>
+            ) : devisAReprendre.copie ? (
+              <b data-copie-devis>{phraseCopieDevis(devisAReprendre.client?.nom_base || devisAReprendre.client?.nom || "?", fmt(devisAReprendre.copie_total || 0))}</b>
             ) : devisAReprendre.depuis_vente ? (
               <b>📋 Devis créé depuis la vente {devisAReprendre.devis.vente_numero} — ajoutez ce qu'il faut, puis envoyez-le au client{devisAReprendre.client ? ` (${devisAReprendre.client.nom_base || devisAReprendre.client.nom})` : ""}.</b>
             ) : (

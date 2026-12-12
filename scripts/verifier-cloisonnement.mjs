@@ -5195,7 +5195,7 @@ titre("📝 Mes brouillons : un devis gardé dans MA fiche, repris ou envoyé pl
     /const enregistrerBrouillon = async \(\{ totalDevis, messageVide, construire \}\) => \{\s*if \(bloquerSiLecture\(db, profile\)\) return;\s*if \(totalDevis <= 0\)/.test(part)
     && /uAlert\("Indiquez le nom et le numéro du client\."\)/.test(part) && /uAlert\("Choisissez d'abord le client\."\)/.test(part));
   test("★ un brouillon repris n'est PAS un devis déjà chez le client : à l'envoi on l'AJOUTE, et le brouillon disparaît",
-    /const idAReprendre = brouillonRepris \? undefined : devisAReprendre\?\.devis\?\.id;/.test(part)
+    /const idAReprendre = \(brouillonRepris \|\| devisAReprendre\?\.copie\) \? undefined : devisAReprendre\?\.devis\?\.id;/.test(part) /* RETOURNÉ 12/12/2026 : un devis dupliqué s'ajoute aussi */
     && /let dbEnvoi = brouillonRepris \? retirerBrouillon\(dbApres, idProprio, brouillonRepris\) : dbApres;/.test(part) /* RETOURNÉ 12/10/2026 : le brouillon d'un autre disparaît de SA liste */
     && /dbApres: dbEnvoi,/.test(part));
   test("★ convertir un brouillon en vente le retire aussi", /if \(brouillonRepris\) save\(retirerBrouillon\(db, profile\.id, brouillonRepris\)/.test(part));
@@ -20780,6 +20780,29 @@ titre("📞 AJOUTER LE CLIENT D'UNE VENTE DU COMPTOIR APRÈS COUP (08/12/2026, �
   test("★ le geste est réservé au gérant et à l'administrateur, DANS le geste, et le bouton ne s'offre que sur une vente sans numéro", /\["admin", "gerant"\]\.includes\(profile\.role\)/.test(corps) && /\["admin", "gerant"\]\.includes\(profile\.role\) && numeroManquant\(v\.tel\) && <BoutonGeste data-bouton-ajouter-client/.test(vj));
   test("★ il ne change QUE le nom et le numéro (vente et dette liée), jamais total, caisse, date ni articles ; une question avant, une trace au journal", /\{ \.\.\.x, client: nomPropre, tel: String\(tel\)\.trim\(\) \}/.test(corps) && !/montant:|paye:|paiement:|articles:|date:/.test(corps.split("const dbApres")[1].split("save(dbApres")[0]) && /uConfirm\(`Ajouter ce client/.test(corps) && /save\(dbApres, `📞 Client ajouté/.test(corps));
   test("★ un numéro de moins de 8 chiffres est refusé", /numeroManquant\(tel\)\) \{ uAlert/.test(corps));
+}
+
+titre("📑 DUPLIQUER UN DEVIS (12/12/2026, « un autre devis carrément, avec un numéro différent »)");
+{
+  const sC = join("node_modules", ".cache", `bmi-copie-${process.pid}.mjs`);
+  await build({ entryPoints: ["src/lib/devisCopie.js"], bundle: true, format: "esm", platform: "node", outfile: sC, logLevel: "silent" });
+  const DC = await import(pathToFileURL(sC).href);
+  unlinkSync(sC);
+  const dOrig = { id: "abc12345", date: "2026-11-01", heure: "10:00", par: "KOFFI", par_id: "u1", statut: "paye", boutique: "BMI DEMAKPOE", total: 1200000, pct_remise: 2, lignes: [{ article: "Panneau 550W", qte: 4 }], besoins: { appareils: [] }, panier: [{ nom: "Panneau" }],
+    modifie_le: "2026-11-05", nb_modifications: 2, historique_modif: [{}], envoi_whatsapp: { le: "x" }, relance_le: "2026-11-20", valide_le: "2026-11-03", contrat_numero: "C-1", signature: "data:", motif_rejet: "trop cher", demande_modif: "x", commande_id: "cmd1", vente_numero: "BMID-1", sans_suite: { le: "x" }, complete_le: "x", prepare_par: "ANGELE" };
+  const copie = DC.devisEnCopie(dOrig);
+  test("★ la copie garde le CONTENU (matériel, besoins, total, remise, boutique)", copie.lignes?.length === 1 && copie.total === 1200000 && copie.pct_remise === 2 && copie.boutique === "BMI DEMAKPOE" && !!copie.besoins && copie.panier?.length === 1);
+  test("★ la copie ne garde ni numéro, ni date, ni statut, ni auteur, ni signature, ni envoi, ni relance, ni modification, ni contrat, ni commande, ni rejet",
+    ["id", "date", "heure", "par", "par_id", "statut", "modifie_le", "nb_modifications", "historique_modif", "envoi_whatsapp", "relance_le", "valide_le", "contrat_numero", "signature", "motif_rejet", "demande_modif", "commande_id", "vente_numero", "sans_suite", "complete_le", "prepare_par"].every((k) => !(k in copie)));
+  test("★ aucun champ de la liste blanche n'est un champ d'identité ou d'histoire", !DC.CHAMPS_COPIES.some((k) => /^(id|date|heure|par|par_id|par_role|statut|historique|modifie|nb_modif|envoi|relance|valide|contrat|signature|motif|demande|commande|vente|sans_suite|complete|prepare)/.test(k)));
+  const part = readFileSync("src/screens/dimensionnement/Partages.jsx", "utf8");
+  test("★ un devis dupliqué s'AJOUTE chez le client (jamais « remplace ») : pas d'idAReprendre", /const idAReprendre = \(brouillonRepris \|\| devisAReprendre\?\.copie\) \? undefined : devisAReprendre\?\.devis\?\.id;/.test(part));
+  const tld = readFileSync("src/screens/TousLesDevis.jsx", "utf8");
+  test("★ le bouton « Dupliquer » est réservé à qui a 📐 Dimensionnement, DANS le geste, et passe `copie: true` à la reprise",
+    /const peutDupliquer = !!onModifierDevis && \(ONGLETS_ROLE\[profile\.role\] \|\| \[\]\)\.includes\("dimensionnement"\)/.test(tld)
+    && /const dupliquerDevis = \(d\) => \{\s*if \(bloquerSiLecture\(db, profile\)\) return;\s*if \(!peutDupliquer\)/.test(tld)
+    && /onModifierDevis\(devisEnCopie\(d\), d\.client, \{ copie: true/.test(tld) && /\{reste\.dupliquer\}/.test(tld));
+  test("★ App.jsx transmet le drapeau `copie` à la reprise", /onModifierDevis=\{\(devis, client, extra\) => \{ setDevisAReprendre\(\{ devis, client, \.\.\.\(extra \|\| \{\}\) \}\)/.test(readFileSync("src/App.jsx", "utf8")));
 }
 
 titre("🧾 LA FACTURE D'UN DEVIS EXÉCUTÉ (09/12/2026, « FACTURE, visible dès que validé, admin et gérant »)");

@@ -481,7 +481,8 @@ export function useEnvoiDevis({ db, save, profile, boutique, volet, devisARepren
   // Un brouillon repris n'est PAS un devis déjà dans la fiche du client : à
   // l'envoi on l'AJOUTE (idAReprendre vide), et on retire le brouillon.
   const brouillonRepris = devisAReprendre?.brouillon_id || null;
-  const idAReprendre = brouillonRepris ? undefined : devisAReprendre?.devis?.id;
+  // 📑 Un devis DUPLIQUÉ (`copie`) s'AJOUTE aussi : nouveau numéro, l'ancien ne bouge pas.
+  const idAReprendre = (brouillonRepris || devisAReprendre?.copie) ? undefined : devisAReprendre?.devis?.id;
   // ⚠ Cloisonnement : on ne propose que les clients de SON espace. Sans ce
   // filtre, un compte de formation adressait ses devis d'essai à de VRAIS
   // clients. La BOUTIQUE de travail décide, pas le compte : l'administrateur

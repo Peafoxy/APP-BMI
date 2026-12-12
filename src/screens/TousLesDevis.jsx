@@ -26,6 +26,7 @@ import { inputCls, usePagination, Pagination, uAlert, uConfirm, uPrompt, champRe
 import { ListeCarnet, useTelephone } from "../components/ListeCarnet";
 import { dernierEnvoiPour } from "../lib/suiviEnvoi";
 import { etatRelanceAuto } from "../lib/relanceAutoDevis";
+import { devisEnCopie } from "../lib/devisCopie";
 import { normNom, espaceDuCompte, espaceDuDevis, bloquerSiLecture, estAdminPrincipal, boutiquesVente, boutiquesVisibles , refuserSaufAdminPrincipal, refuserSaufAdmin, utilisateursDeLEspace, ONGLETS_ROLE, remiseExigeAdmin, plafondRemise, domaineParId } from "../lib/calculs";
 import { htmlContratInstallation, imprimerContratInstallation } from "../lib/impression";
 import { validerDevis } from "../lib/validationDevis";
@@ -567,6 +568,17 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
   };
 
   // ⚠ Le bouton ne suffit pas : tout geste réservé se revérifie DANS le geste.
+  // 📑 DUPLIQUER (Timo, 12/12/2026) : un NOUVEAU devis à partir de celui-ci,
+  // pour le même client, avec un numéro différent — l'ancien ne change pas.
+  // Qui : toute personne qui a 📐 Dimensionnement ; le devis part au nom de
+  // celui qui l'envoie (jamais de l'auteur d'origine).
+  const peutDupliquer = !!onModifierDevis && (ONGLETS_ROLE[profile.role] || []).includes("dimensionnement");
+  const dupliquerDevis = (d) => {
+    if (bloquerSiLecture(db, profile)) return;
+    if (!peutDupliquer) { uAlert("Dupliquer un devis demande l'onglet 📐 Dimensionnement."); return; }
+    onModifierDevis(devisEnCopie(d), d.client, { copie: true, copie_total: d.total });
+  };
+
   const modifierDevis = (d) => {
     if (bloquerSiLecture(db, profile)) return;
     const refus = motifRefusModification(d, profile);
@@ -798,6 +810,10 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
     modifier: peutModifierDevis(d, profile) && onModifierDevis ? (
       <BoutonGeste icone="✏️" nom={estSansAcces(d.client) ? "Modifier (puis réimprimer)" : "Modifier et renvoyer"} teinte="ambre" onClick={() => modifierDevis(d)} titre={estSansAcces(d.client) ? "✏️ Modifier (puis réimprimer)" : "✏️ Modifier et renvoyer"} />
     ) : null,
+    dupliquer: peutDupliquer ? (
+      <BoutonGeste data-bouton-dupliquer icone="📑" nom="Dupliquer (nouveau devis)" teinte="ambre" onClick={() => dupliquerDevis(d)}
+        titre="📑 Dupliquer — un NOUVEAU devis à partir de celui-ci, avec un numéro différent ; l'ancien ne change pas" />
+    ) : null,
     demander: peutDemanderModif(db, d, profile) && !estSansAcces(d.client) ? (
       <BoutonGeste icone="📝" nom="Demander une modification au client" teinte="ambre" onClick={() => demanderModifAuClient(d)} titre="✏️ Demander une modification au client — ce devis est signé : le client doit accepter avant toute correction" />
     ) : null,
@@ -842,7 +858,7 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
                     <GrilleGestes data-gestes-devis className="mb-3">
                       <LigneGestes nom="Client">{reste.relancer}{reste.demander}{reste.encaisser}</LigneGestes>
                       <LigneGestes nom="Documents">{reste.pdf}{reste.facture}{reste.doctech}</LigneGestes>
-                      <LigneGestes nom="Modifier">{reste.modifier}{reste.completer}{reste.complement}</LigneGestes>
+                      <LigneGestes nom="Modifier">{reste.modifier}{reste.dupliquer}{reste.completer}{reste.complement}</LigneGestes>
                       <LigneGestes nom="Classer">{reste.classer}{reste.rouvrir}{reste.supprimer}</LigneGestes>
                     </GrilleGestes>
                     {estSansSuite(d) && (
