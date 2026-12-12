@@ -314,6 +314,8 @@ export const MODELES = {
   rendez_vous_equipe: { categorie: "utility", variables: ["employe", "auteur", "objet", "date", "heure", "lieu", "participants"] },
   rendez_vous_modifie: { categorie: "utility", variables: ["employe", "objet", "changement"] },
   visite_client: { categorie: "utility", variables: ["client", "date", "heure", "lieu", "chef", "telephone_chef"] },
+  // 12/12/2026 : le même avis au client, avec l'OBJET tapé (installation, dépannage…).
+  intervention_client: { categorie: "utility", variables: ["client", "objet", "date", "heure", "lieu", "chef", "telephone_chef"] },
   // « C » : la VEILLE à 14 h et le JOUR MÊME à 7 h. SERVEUR SEUL
   // (api/_rendezVous.js) — aucun écran ne les envoie. Le rappel d'un privé
   // est NEUTRE, sans l'objet (« B a ») : la copie se lit sur le téléphone BMI.
@@ -465,7 +467,7 @@ export const MODELES_EN_SERVICE = [
   // 12/10/2026 : 📅 Rendez-vous — le participant ajouté, le changement, la
   // visite annoncée au client. En service AVANT l'accord de Meta : d'ici là
   // rien ne part (aucun repli), et l'écran le dit.
-  "rendez_vous_equipe", "rendez_vous_modifie", "visite_client",
+  "rendez_vous_equipe", "rendez_vous_modifie", "visite_client", "intervention_client",
   // 13/10/2026 : l'avis au CHEF de la visite, avec le numéro du client. En
   // service AVANT l'accord de Meta : d'ici là, l'avis ordinaire part à sa
   // place (sans le numéro), et l'écran le dit.
@@ -1109,6 +1111,7 @@ const LIGNES_ENVOI = {
   rendez_vous_equipe: ([employe, , objet, date, heure]) => `Avis de rendez-vous envoyé à ${employe} : ${objet}, le ${date} à ${heure}.`,
   rendez_vous_modifie: ([employe, objet, changement]) => `Avis de changement de rendez-vous envoyé à ${employe} (${objet}) : ${changement}`,
   // ⚠ Le numéro du chef de la visite (trou 6) n'est pas recopié dans le fil.
+  intervention_client: ([client, objet, date, heure, , chef]) => `Intervention annoncée à ${client} (${objet}) : le ${date} à ${heure}, chef de l'intervention ${chef}.`,
   visite_client: ([client, date, heure, , chef]) => `Visite annoncée à ${client} : le ${date} à ${heure}, chef de la visite ${chef}.`,
   depense_rejetee4: ([employe, montant, depense, date, boutique, motif]) => `Avis de dépense REJETÉE envoyé à ${employe} : ${montant} (${depense}) du ${date}, ${boutique}. Motif : ${motif}.`,
   depense_validee: ([employe, montant, depense, date, boutique]) => `Avis de dépense validée envoyé à ${employe} : ${montant} (${depense}) du ${date}, ${boutique}.`,
@@ -2727,6 +2730,12 @@ export function envoiVisiteClient({ client, rdv, chefNom, chefTel }) {
   if (!jour || !heure) return null;
   return { modele: "visite_client", variables: [nom, jour, heure, lieuRdv(rdv?.lieu), texteVariable(chefNom) || "à confirmer", telChef(chefTel)] };
 }
+export function envoiInterventionClient({ client, rdv, chefNom, chefTel }) {
+  const nom = texteVariable(client) || "cher client", jour = jourEnClair(rdv?.date), heure = heureEnClair(rdv?.heure);
+  const objet = texteVariable(rdv?.objet);
+  if (!jour || !heure || !objet) return null;
+  return { modele: "intervention_client", variables: [nom, objet, jour, heure, lieuRdv(rdv?.lieu), texteVariable(chefNom) || "à confirmer", telChef(chefTel)] };
+}
 export function envoiRappelRendezVous({ employe, rdv, participants }) {
   const nom = texteVariable(employe), jour = jourEnClair(rdv?.date), heure = heureEnClair(rdv?.heure);
   if (!nom || !jour || !heure) return null;
@@ -2748,7 +2757,21 @@ export function envoiRappelVisiteChef({ employe, rdv, equipe }) {
   if (!nom || !jour || !heure || !objet || !rdv?.visite) return null;
   return { modele: "rappel_visite_chef", variables: [nom, objet, jour, heure, lieuRdv(rdv?.lieu), clientVisite(rdv), telClientVisite(rdv), participantsRdv(equipe)] };
 }
-const TEXTES_RENDEZ_VOUS = { rendez_vous_equipe: TEXTE_RENDEZ_VOUS_EQUIPE, rendez_vous_modifie: TEXTE_RENDEZ_VOUS_MODIFIE, visite_client: TEXTE_VISITE_CLIENT, rappel_rendez_vous: TEXTE_RAPPEL_RENDEZ_VOUS, rappel_rendez_vous_prive: TEXTE_RAPPEL_RENDEZ_VOUS_PRIVE, visite_chef: TEXTE_VISITE_CHEF, rappel_visite_chef: TEXTE_RAPPEL_VISITE_CHEF };
+// 🛠 L'INTERVENTION ANNONCÉE AU CLIENT (Timo, 12/12/2026 : « au lieu de
+// obligatoirement visite, mettre OBJET » → « B, lance, un seul champ objet »).
+// Une sortie chez un client n'est pas toujours une visite (installation,
+// dépannage, entretien) : l'OBJET tapé à la main par le vendeur remplace le mot
+// « visite » du message au client. Nouveau modèle (un nom et une catégorie ne
+// se changent pas chez Meta) ; `visite_client` reste en repli tant qu'il n'est
+// pas approuvé.
+export const TEXTE_INTERVENTION_CLIENT = [
+  "Bonjour {{1}}, BMI TOGO vous confirme l'intervention de nos techniciens ({{2}}) le {{3}} à {{4}}, à {{5}}.",
+  "Le chef de l'intervention, {{6}}, est joignable au {{7}}.",
+  "",
+  ...BLOC_CONTACT_COURT,
+  "Merci de votre confiance.",
+].join("\n");
+const TEXTES_RENDEZ_VOUS = { intervention_client: TEXTE_INTERVENTION_CLIENT, rendez_vous_equipe: TEXTE_RENDEZ_VOUS_EQUIPE, rendez_vous_modifie: TEXTE_RENDEZ_VOUS_MODIFIE, visite_client: TEXTE_VISITE_CLIENT, rappel_rendez_vous: TEXTE_RAPPEL_RENDEZ_VOUS, rappel_rendez_vous_prive: TEXTE_RAPPEL_RENDEZ_VOUS_PRIVE, visite_chef: TEXTE_VISITE_CHEF, rappel_visite_chef: TEXTE_RAPPEL_VISITE_CHEF };
 export const texteRendezVous = (envoi) => {
   const t = envoi && TEXTES_RENDEZ_VOUS[envoi.modele];
   return t ? envoi.variables.reduce((x, v, i) => x.split(`{{${i + 1}}}`).join(v), t) : "";

@@ -78,7 +78,7 @@ export function critiqueRendezVous(r, { aujourdhui, creation = false } = {}) {
   if (!HEURE.test(String(r.heure || ""))) return "L'heure est obligatoire (ex : 09:30).";
   if (creation && aujourdhui && r.date < aujourdhui) return "La date est passée : un rendez-vous se fixe pour aujourd'hui ou plus tard.";
   const objet = String(r.objet || "").trim();
-  if (!objet) return "L'objet du rendez-vous est obligatoire (ex : « Visite chez MR ERIC »).";
+  if (!objet) return "L'objet du rendez-vous est obligatoire (ex : « Visite technique », « Installation », « Dépannage »).";
   if (objet.length > OBJET_MAX) return `L'objet tient en ${OBJET_MAX} caractères au plus.`;
   if (r.type === TYPE_PRIVE && ((r.participants || []).length || r.visite)) return "Un rendez-vous privé n'a ni participants ni visite.";
   if (r.visite && !(r.participants || []).length) return "Une visite demande au moins un participant : cochez qui y va.";

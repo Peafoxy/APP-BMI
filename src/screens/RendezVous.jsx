@@ -25,7 +25,7 @@ import {
   changementsRendezVous, prospectsPourVisite, propositionsVisite, marquerFait, annulerRdv, CHAMPS_DU_PARTICIPANT,
   equipeDuRdv, estChefDeLaVisite,
 } from "../lib/rendezVous";
-import { envoiRendezVousEquipe, envoiRendezVousModifie, envoiVisiteClient, envoiVisiteChef, jourEnClair, heureEnClair } from "../lib/whatsappModeles";
+import { envoiRendezVousEquipe, envoiRendezVousModifie, envoiVisiteClient, envoiInterventionClient, envoiVisiteChef, jourEnClair, heureEnClair } from "../lib/whatsappModeles";
 import { tableAbsente } from "../sync";
 
 const VIDE = { date: "", heure: "", objet: "", lieu: "", visite: false, participants: [], chef_id: "", client_texte: "", prospect_id: "", client_user_id: "", client_nom: "", client_tel: "" };
@@ -51,7 +51,7 @@ export function RendezVous({ db, save, profile, preRempli, onPreRempliLu }) {
     if (!preRempli) return;
     const p = preRempli.prospect || {};
     setVue(TYPE_PRO); setEdition(null);
-    setF({ ...VIDE, visite: true, objet: `Visite chez ${p.nom || ""}`.trim(), lieu: p.localisation || "",
+    setF({ ...VIDE, visite: true, objet: "Visite technique", lieu: p.localisation || "",
       client_texte: `${p.nom || ""}${p.tel ? ` — ${p.tel}` : ""}`, prospect_id: p.id || "", client_user_id: p.client_user_id || "", client_nom: p.nom || "", client_tel: p.tel || "" });
     setOuvert(true);
     onPreRempliLu?.();
@@ -158,11 +158,15 @@ export function RendezVous({ db, save, profile, preRempli, onPreRempliLu }) {
   // « G » : le client prévenu de la visite — APRÈS une question, jamais seul.
   const prevenirClient = async (r) => {
     if (r.formation || !r.visite || String(r.client_tel || "").replace(/\D/g, "").length < 8) return "";
-    if (!(await uConfirm(`Prévenir ${r.client_nom || "le client"} (${r.client_tel}) de la visite du ${jourEnClair(r.date)} à ${heureEnClair(r.heure)}, par WhatsApp du numéro BMI ?`))) return "";
+    if (!(await uConfirm(`Prévenir ${r.client_nom || "le client"} (${r.client_tel}) de l'intervention « ${r.objet} » du ${jourEnClair(r.date)} à ${heureEnClair(r.heure)}, par WhatsApp du numéro BMI ?`))) return "";
     const chef = ficheDe(r.chef_id);
-    const envoi = envoiVisiteClient({ client: r.client_nom, rdv: r, chefNom: chef?.nom, chefTel: chef?.tel });
     const { envoyerRecuSansQuestion } = await import("../whatsapp.js");
-    const phrase = await envoyerRecuSansQuestion({ envoi, tel: r.client_tel, nom: r.client_nom, espaceFormation: false, save, profile, ref: { rdv_id: r.id }, noms: { titre: "Avis de visite", sujet: "L'avis de visite" } });
+    const noms = { titre: "Avis d'intervention", sujet: "L'avis d'intervention" };
+    const dire = (envoi) => envoyerRecuSansQuestion({ envoi, tel: r.client_tel, nom: r.client_nom, espaceFormation: false, save, profile, ref: { rdv_id: r.id }, noms });
+    // L'OBJET tapé part d'abord (`intervention_client`) ; refusé (pas encore
+    // approuvé par Meta), l'avis « visite » d'avant part à sa place.
+    let phrase = await dire(envoiInterventionClient({ client: r.client_nom, rdv: r, chefNom: chef?.nom, chefTel: chef?.tel }));
+    if (!String(phrase || "").startsWith("📲")) phrase = (await dire(envoiVisiteClient({ client: r.client_nom, rdv: r, chefNom: chef?.nom, chefTel: chef?.tel }))) || phrase;
     if (phrase && phrase.startsWith("📲")) save((etat) => ({ ...etat, rendez_vous: (etat.rendez_vous || []).map((x) => (x.id === r.id ? { ...x, client_prevenu_le: today() } : x)) }), `Visite annoncée à ${r.client_nom}`);
     return phrase;
   };
@@ -305,14 +309,14 @@ export function RendezVous({ db, save, profile, preRempli, onPreRempliLu }) {
                 <div className="grid sm:grid-cols-4 gap-3">
                   <Field label="Date"><input type="date" value={f.date} min={edition ? undefined : aujourdhui} onChange={champ("date")} className={inputCls} /></Field>
                   <Field label="Heure"><input type="time" value={f.heure} onChange={champ("heure")} className={inputCls} /></Field>
-                  <Field label="Objet"><input value={f.objet} maxLength={OBJET_MAX} onChange={champ("objet")} placeholder={typeForm === TYPE_PRO ? "Visite chez MR ERIC" : "Banque, médecin…"} className={inputCls} /></Field>
+                  <Field label="Objet"><input value={f.objet} maxLength={OBJET_MAX} onChange={champ("objet")} placeholder={typeForm === TYPE_PRO ? "Visite technique, installation, dépannage…" : "Banque, médecin…"} className={inputCls} /></Field>
                   <Field label="Lieu"><input value={f.lieu} onChange={champ("lieu")} placeholder="Adagbe, près du marché" className={inputCls} /></Field>
                 </div>
                 {typeForm === TYPE_PRO && (
                   <div className="mt-3 space-y-3">
                     <label className="flex items-center gap-2 text-sm font-semibold">
                       <input type="checkbox" checked={f.visite} onChange={(e) => setF((x) => ({ ...x, visite: e.target.checked }))} />
-                      🔎 C'est une visite (chez un client ou un prospect)
+                      🛠 Intervention chez un client ou un prospect (visite, installation, dépannage…)
                     </label>
                     <div className="grid sm:grid-cols-2 gap-3">
                       <div data-participants-techniciens className="rounded-xl border border-slate-200 p-3">
