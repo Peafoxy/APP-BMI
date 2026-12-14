@@ -7,9 +7,9 @@
 // ============================================================
 import { useState } from "react";
 import { Field, inputCls } from "./ui";
-import { calepinage, phraseCalepinage, lireNombre, MARGE_BORD_DEFAUT, ECART_DEFAUT, INCLINAISON_DEFAUT, SOLEIL_MIN_DEFAUT } from "../lib/calepinage";
+import { calepinage, phraseCalepinage, lireNombre, MARGE_BORD_DEFAUT, ECART_DEFAUT, INCLINAISON_DEFAUT, SOLEIL_MIN_DEFAUT, GARDE_AU_SOL_DEFAUT } from "../lib/calepinage";
 
-const VIDE = { long: "", large: "", L: "", H: "", marge: String(MARGE_BORD_DEFAUT), ecart: String(ECART_DEFAUT), orientation: "auto", pose: "toit", inclinaison: String(INCLINAISON_DEFAUT), soleil: String(SOLEIL_MIN_DEFAUT), disposition: "rangees" };
+const VIDE = { long: "", large: "", L: "", H: "", marge: String(MARGE_BORD_DEFAUT), ecart: String(ECART_DEFAUT), orientation: "auto", pose: "toit", inclinaison: String(INCLINAISON_DEFAUT), soleil: String(SOLEIL_MIN_DEFAUT), disposition: "rangees", garde: String(GARDE_AU_SOL_DEFAUT) };
 
 // Un panneau dessiné comme un vrai : cadre alu, cellules (6 × 12 le long du
 // grand côté, comme un 550 W), reflet en diagonale. Un panneau « libre » (la
@@ -57,13 +57,13 @@ export function CoupeProfil({ c }) {
   if (retenu.mode === "plan") {
     // UN SEUL plan incliné : une pente continue, les rangées en segments.
     const profondeur = retenu.rows * retenu.h + Math.max(0, retenu.rows - 1) * retenu.entre;
-    const echellePlan = 300 / Math.max(profondeur + retenu.ombre, retenu.bord * 3, 1);
+    const echellePlan = 300 / Math.max(profondeur + retenu.ombreSol, retenu.hauteurHaut * 3, 1);
     const pp = (m) => Math.round(m * echellePlan * 10) / 10;
-    const solP = pp(retenu.bord) + 14, LP = pp(profondeur + retenu.ombre) + 20, HP = solP + 14;
+    const solP = pp(retenu.hauteurHaut) + 14, LP = pp(profondeur + retenu.ombreSol) + 20, HP = solP + 14;
     const segments = [];
     for (let k = 0; k < retenu.rows; k++) {
       const x1 = 10 + pp(k * (retenu.h + retenu.entre)), x2 = x1 + pp(retenu.h);
-      const y1 = solP - pp((retenu.bord * (k * (retenu.h + retenu.entre))) / profondeur), y2 = solP - pp((retenu.bord * (k * (retenu.h + retenu.entre) + retenu.h)) / profondeur);
+      const y1 = solP - pp(retenu.garde + (retenu.bord * (k * (retenu.h + retenu.entre))) / profondeur), y2 = solP - pp(retenu.garde + (retenu.bord * (k * (retenu.h + retenu.entre) + retenu.h)) / profondeur);
       segments.push(<line key={k} data-coupe-rangee={k + 1} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#17325f" strokeWidth="4" strokeLinecap="butt" />);
     }
     const xh = 10 + pp(profondeur);
@@ -71,33 +71,34 @@ export function CoupeProfil({ c }) {
       <div>
         <svg data-coupe-profil viewBox={`0 0 ${LP} ${HP}`} className="w-full max-w-md border border-slate-300 rounded bg-white" role="img" aria-label="Coupe de profil : un seul plan incliné">
           <line x1="2" y1={solP} x2={LP - 2} y2={solP} stroke="#475569" strokeWidth="2" />
-          <line x1={xh} y1={solP - pp(retenu.bord)} x2={xh} y2={solP} stroke="#64748b" strokeWidth="1.5" />
-          <line x1="10" y1={solP} x2="10" y2={solP - 6} stroke="#64748b" strokeWidth="1.5" />
+          <line x1={xh} y1={solP - pp(retenu.hauteurHaut)} x2={xh} y2={solP} stroke="#64748b" strokeWidth="1.5" />
+          <line x1="10" y1={solP - pp(retenu.garde)} x2="10" y2={solP} stroke="#64748b" strokeWidth="1.5" />
           {segments}
-          <line x1={xh} y1={solP - pp(retenu.bord)} x2={xh + pp(retenu.ombre)} y2={solP} stroke="#f59e0b" strokeWidth="1" strokeDasharray="3 2" />
+          <line x1={xh} y1={solP - pp(retenu.hauteurHaut)} x2={xh + pp(retenu.ombreSol)} y2={solP} stroke="#f59e0b" strokeWidth="1" strokeDasharray="3 2" />
           <text x="12" y="12" fontSize="9" fill="#334155">Sud ← → Nord</text>
         </svg>
         <div className="text-xs text-slate-500 mt-1" data-coupe-texte>
-          Vue de profil : un seul plan incliné à {c.inclinaison}°, de {retenu.rows} rangée(s) qui se touchent. Bord haut à {virgule(retenu.bord)} m du sol (à vérifier pour le vent et la structure), ombre portée de {virgule(retenu.ombre)} m derrière le plan (trait orange : soleil à {c.soleilMin}°).
+          Vue de profil : un seul plan incliné à {c.inclinaison}°, de {retenu.rows} rangée(s) qui se touchent. Bord bas à {virgule(retenu.garde)} m du sol, bord haut à {virgule(retenu.hauteurHaut)} m (à vérifier pour le vent et la structure), ombre portée de {virgule(retenu.ombreSol)} m derrière le plan (trait orange : soleil à {c.soleilMin}°).
         </div>
       </div>
     );
   }
   const n = Math.min(3, Math.max(1, retenu.rows));
-  const total = n * retenu.h + (n - 1) * retenu.entre + retenu.ombre;
-  const echelle = 300 / Math.max(total, retenu.bord * 3, 1);
+  const total = n * retenu.h + (n - 1) * retenu.entre + retenu.ombreSol;
+  const echelle = 300 / Math.max(total, retenu.hauteurHaut * 3, 1);
   const px = (m) => Math.round(m * echelle * 10) / 10;
-  const sol = px(retenu.bord) + 14;
+  const sol = px(retenu.hauteurHaut) + 14;
   const L = px(total) + 20, H = sol + 14;
   const rangees = [];
   for (let k = 0; k < n; k++) {
     const bx = 10 + px(k * (retenu.h + retenu.entre));
-    const hx = bx + px(retenu.h), hy = sol - px(retenu.bord);
+    const hx = bx + px(retenu.h), hy = sol - px(retenu.hauteurHaut), by = sol - px(retenu.garde);
     rangees.push(
       <g key={k} data-coupe-rangee={k + 1}>
         <line x1={hx} y1={hy} x2={hx} y2={sol} stroke="#64748b" strokeWidth="1.5" />
-        <line x1={bx} y1={sol} x2={hx} y2={hy} stroke="#17325f" strokeWidth="4" strokeLinecap="round" />
-        <line x1={hx} y1={hy} x2={hx + px(retenu.ombre)} y2={sol} stroke="#f59e0b" strokeWidth="1" strokeDasharray="3 2" />
+        <line x1={bx} y1={by} x2={bx} y2={sol} stroke="#64748b" strokeWidth="1.5" />
+        <line x1={bx} y1={by} x2={hx} y2={hy} stroke="#17325f" strokeWidth="4" strokeLinecap="round" />
+        <line x1={hx} y1={hy} x2={hx + px(retenu.ombreSol)} y2={sol} stroke="#f59e0b" strokeWidth="1" strokeDasharray="3 2" />
       </g>,
     );
   }
@@ -109,7 +110,7 @@ export function CoupeProfil({ c }) {
         <text x="12" y="12" fontSize="9" fill="#334155">Sud ← → Nord</text>
       </svg>
       <div className="text-xs text-slate-500 mt-1" data-coupe-texte>
-        Vue de profil : inclinaison {c.inclinaison}°, bord haut à {virgule(retenu.bord)} m du sol, ombre portée de {virgule(retenu.ombre)} m derrière chaque rangée (trait orange : rayon de soleil à {c.soleilMin}°).
+        Vue de profil : inclinaison {c.inclinaison}°, bord bas à {virgule(retenu.garde)} m du sol, bord haut à {virgule(retenu.hauteurHaut)} m, ombre portée de {virgule(retenu.ombreSol)} m derrière chaque rangée (trait orange : rayon de soleil à {c.soleilMin}°).
       </div>
     </div>
   );
@@ -152,7 +153,7 @@ export function BlocCalepinage({ panneaux = 0, initial = null, ouvertInitial = f
   // Le panneau se tape en millimètres (ce que dit sa fiche), le toit en mètres.
   const mm = (v) => { const n = lireNombre(v); return Number.isFinite(n) ? n / 1000 : NaN; };
   const c = ouvert
-    ? calepinage({ panneau: { long: mm(f.long), large: mm(f.large) }, toit: { largeur: f.L, hauteur: f.H }, margeBord: f.marge, ecart: f.ecart, orientation: f.orientation, besoin: panneaux, pose: f.pose, inclinaison: f.inclinaison, soleilMin: f.soleil, disposition: f.disposition })
+    ? calepinage({ panneau: { long: mm(f.long), large: mm(f.large) }, toit: { largeur: f.L, hauteur: f.H }, margeBord: f.marge, ecart: f.ecart, orientation: f.orientation, besoin: panneaux, pose: f.pose, inclinaison: f.inclinaison, soleilMin: f.soleil, disposition: f.disposition, gardeAuSol: f.garde })
     : null;
   const incline = f.pose === "dalle" || f.pose === "sol";
   const pret = c && !c.erreur;
@@ -183,6 +184,7 @@ export function BlocCalepinage({ panneaux = 0, initial = null, ouvertInitial = f
               </Field>
             )}
             {incline && <Field label="Inclinaison des panneaux (°)"><input inputMode="decimal" className={inputCls} value={f.inclinaison} onChange={champ("inclinaison")} data-calep="inclinaison" /></Field>}
+            {incline && <Field label="Bord bas au-dessus du sol (m)"><input inputMode="decimal" className={inputCls} value={f.garde} onChange={champ("garde")} data-calep="garde" /></Field>}
             {incline && <Field label="Hauteur du soleil retenue (°)"><input inputMode="decimal" className={inputCls} value={f.soleil} onChange={champ("soleil")} data-calep="soleil" /></Field>}
           </div>
           <div className="grid sm:grid-cols-4 gap-3">

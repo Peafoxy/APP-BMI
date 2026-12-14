@@ -20853,9 +20853,14 @@ titre("📐 LE CALEPINAGE : combien de panneaux tiennent sur un pan de toit (14/
   // Un SEUL plan incliné (photo de Timo, 16/12/2026) : les rangées se touchent. Dalle 8 × 8, 10° : portrait 6 colonnes × floor((7,2 + 0,02) ÷ (2,2433 + 0,02)) = 3 rangées → 18 ;
   // paysage 3 colonnes × floor(7,22 ÷ (1,1168 + 0,02)) = 6 rangées → 18 ; bord haut = (3 × 2,278 + 2 × 0,02 ÷ cos 10°) × sin 10° = 1,194 m.
   const cp = CK.calepinage({ panneau: pan, toit: { largeur: 8, hauteur: 8 }, pose: "dalle", disposition: "plan", besoin: 12 });
-  test("★ un SEUL plan incliné (dalle 8 × 8 m, 10°) : 18 panneaux, 3 rangées qui se touchent, bord haut à 1,19 m — contre 15 en rangées séparées (l'écart d'ombre en prend)",
+  test("★ un SEUL plan incliné (dalle 8 × 8 m, 10°) : 18 panneaux, 3 rangées qui se touchent, bord haut à 1,69 m (bord bas à 0,5 m + 1,19 m de pente) — contre 15 en rangées séparées (l'écart d'ombre en prend)",
     !cp.erreur && cp.retenu.mode === "plan" && cp.portrait.n === 18 && cp.portrait.rows === 3 && cp.paysage.n === 18 && Math.abs(cp.retenu.bord - 1.1938) < 0.005 && cp.retenu.entre === 0.02
-    && cd.retenu.n === 15 && cd.retenu.mode === "rangees" && /Un seul plan incliné à 10° : les rangées se touchent, le bord haut est à 1,19 m/.test(CK.phraseCalepinage(cp)));
+    && cd.retenu.n === 15 && cd.retenu.mode === "rangees" && /Un seul plan incliné à 10° : les rangées se touchent, le bord bas est à 0,5 m du sol, le bord haut à 1,69 m/.test(CK.phraseCalepinage(cp)));
+  // 🧱 Le bord bas n'est jamais au ras du sol (Timo, 16/12/2026) : 0,5 m d'office. Il monte tout le plan mais ne change PAS l'écart entre rangées.
+  const g0 = CK.calepinage({ panneau: pan, toit: { largeur: 8, hauteur: 8 }, pose: "dalle", gardeAuSol: 0 }), g1 = CK.calepinage({ panneau: pan, toit: { largeur: 8, hauteur: 8 }, pose: "dalle", gardeAuSol: 1 });
+  test("★ bord bas au-dessus du sol : 0,5 m d'office, le bord haut = bord bas + la montée (0,5 + 0,1969 = 0,6969 m en paysage) ; l'écart entre rangées et le nombre de panneaux ne bougent pas ; plus de 3 m est refusé",
+    Math.abs(cd.retenu.hauteurHaut - 0.6969) < 0.002 && cd.retenu.garde === 0.5 && g0.retenu.n === g1.retenu.n && Math.abs(g0.retenu.entre - g1.retenu.entre) < 1e-9 && g1.retenu.hauteurHaut - g0.retenu.hauteurHaut > 0.99 && g1.retenu.ombreSol > g0.retenu.ombreSol
+    && !!CK.calepinage({ panneau: pan, toit: { largeur: 8, hauteur: 8 }, pose: "dalle", gardeAuSol: 5 }).erreur);
   const sKr = join("node_modules", ".cache", `bmi-calep-rendu-${process.pid}.mjs`);
   await build({ stdin: { contents: `import React from "react"; import { renderToStaticMarkup } from "react-dom/server"; import { BlocCalepinage } from "./src/components/Calepinage.jsx";
     export const rendre = (p) => renderToStaticMarkup(React.createElement(BlocCalepinage, p));`, resolveDir: process.cwd(), loader: "jsx" },
@@ -20876,7 +20881,7 @@ titre("📐 LE CALEPINAGE : combien de panneaux tiennent sur un pan de toit (14/
   const planHtml = RK.rendre({ panneaux: 12, ouvertInitial: true, initial: { long: "2278", large: "1134", L: "8", H: "8", pose: "dalle", disposition: "plan" } });
   test("★ l'écran RENDU : le choix « Disposition » n'existe que sur dalle / sol ; en « un seul plan », la coupe montre UNE pente continue (3 segments) et le bord haut",
     !/data-calep="disposition"/.test(ouvert) && /data-calep="disposition"/.test(dalleHtml) && /Un seul plan incliné/.test(planHtml)
-    && /data-coupe-profil/.test(planHtml) && (planHtml.match(/data-coupe-rangee=/g) || []).length === 3 && /Bord haut à 1,19 m du sol/.test(planHtml));
+    && /data-coupe-profil/.test(planHtml) && (planHtml.match(/data-coupe-rangee=/g) || []).length === 3 && /bord haut à 1,69 m/.test(planHtml) && /Bord bas à 0,5 m du sol/.test(planHtml));
   test("★ les panneaux sont dessinés comme de VRAIS panneaux (cadre, cellules, reflet) ; la place restante est un contour pointillé ; le toit est en tuiles",
     (ouvert.match(/data-cellules/g) || []).length === 6 && (ouvert.match(/data-panneau-libre/g) || []).length === 3 && /id="tuiles"/.test(ouvert));
   test("★ le calepinage est monté dans le volet Solaire, avec le nombre de panneaux du devis, et n'écrit RIEN (ni save, ni enregistrement)",
