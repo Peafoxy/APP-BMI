@@ -17658,6 +17658,11 @@ titre("💸 L'argent remis HORS chantier, à tout le personnel : chaque somme à
     && (hO.match(/data-ligne-a-part="true"/g) || []).length === 4 && /data-tiroir-a-part/.test(hO)
     && /data-tiroir-entrees="true">0 F</.test(hO)
     && hV !== "" && !/^ERREUR/.test(hV) && !/data-ouvrir-detail-tiroir/.test(hV));
+  // 🔽 « commencer par les plus récents au plus ancien » (Timo, 14/12/2026) : les jours du plus récent au plus ancien, « maintenant » en tête.
+  const iJ = (j) => hO.indexOf(`data-jour-tiroir="${j}"`);
+  test("★★ le détail du tiroir va du plus RÉCENT au plus ancien : les jours en ordre inverse, « Dans le tiroir maintenant » avant le premier jour ; la règle de calcul garde l'ordre du temps",
+    iJ("2026-10-09") > 0 && iJ("2026-10-09") < iJ("2026-10-08") && iJ("2026-10-08") < iJ("2026-10-07")
+    && hO.indexOf("data-tiroir-maintenant") < iJ("2026-10-09") && dT.jours.map((j) => j.jour).join() === "2026-10-07,2026-10-08,2026-10-09");
 }
 
 

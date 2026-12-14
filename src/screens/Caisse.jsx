@@ -932,16 +932,17 @@ export function DetailTiroir({ detail, boutique }) {
         {general
           ? <>Depuis le dernier versement général, le {dFR(general.date)}{general.versement?.heure ? ` à ${general.versement.heure}` : ""}. Dans le tiroir la veille au soir : <b className="tabular-nums" data-tiroir-avant>{fmt(avant)}</b>.</>
           : <>Aucun versement général : depuis le premier mouvement en espèces{debut ? `, le ${dFR(debut)}` : ""}.</>}
-        {" "}Seul le liquide compte : une vente à crédit n'apporte que son avance, Flooz, Mixx et virement n'entrent jamais dans le tiroir.
+        {" "}Du plus récent au plus ancien. Seul le liquide compte : une vente à crédit n'apporte que son avance, Flooz, Mixx et virement n'entrent jamais dans le tiroir.
       </div>
+      <div className="mt-2 border-t border-slate-200 pt-2 text-right font-semibold">Dans le tiroir maintenant : <span className="tabular-nums" data-tiroir-maintenant>{fmt(maintenant)}</span></div>
       {jours.length === 0 && <div className="mt-2 text-slate-500">Aucun mouvement en espèces.</div>}
       <div className="mt-2 space-y-3" data-detail-tiroir-entier>
-        {jours.map((j) => (
+        {[...jours].reverse().map((j) => (
           <div key={j.jour} data-jour-tiroir={j.jour}>
             <div className="text-xs font-bold text-slate-600 border-b border-slate-200 pb-1">{dFR(j.jour)}</div>
             <table className="w-full text-xs mt-1">
               <tbody>
-                {j.lignes.map((l, i) => (
+                {[...j.lignes].reverse().map((l, i) => (
                   <tr key={i} className={l.general ? "bg-slate-800 text-white" : l.aPart ? "border-b border-slate-50 text-slate-400" : "border-b border-slate-50"} {...(l.aPart ? { "data-ligne-a-part": "true" } : {})}>
                     <td className="py-1 pr-2 w-12 tabular-nums align-top">{l.heure || ""}</td>
                     <td className="py-1 pr-2 align-top">{l.libelle}</td>
@@ -970,7 +971,6 @@ export function DetailTiroir({ detail, boutique }) {
           </div>
         ))}
       </div>
-      <div className="mt-2 border-t border-slate-200 pt-2 text-right font-semibold">Dans le tiroir maintenant : <span className="tabular-nums" data-tiroir-maintenant>{fmt(maintenant)}</span></div>
     </div>
   );
 }
