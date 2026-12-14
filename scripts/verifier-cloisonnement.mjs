@@ -20846,8 +20846,10 @@ titre("📐 LE CALEPINAGE : combien de panneaux tiennent sur un pan de toit (14/
   const ferme = RK.rendre({ panneaux: 6 }), ouvert = RK.rendre({ panneaux: 6, ouvertInitial: true, initial: { long: "2278", large: "1134", L: "8", H: "4,5" } }), ouvertTrop = RK.rendre({ panneaux: 12, ouvertInitial: true, initial: { long: "2278", large: "1134", L: "8", H: "4,5" } });
   test("★ l'écran RENDU : fermé, seul le bouton ; ouvert et rempli, le plan (9 cases) et la phrase « tiennent » ; avec 12 panneaux, l'avertissement rouge",
     /data-bouton-calepinage/.test(ferme) && !/data-plan-calepinage/.test(ferme)
-    && /data-plan-calepinage/.test(ouvert) && (ouvert.match(/data-panneau-plan=/g) || []).length === 9 && /Les 6 panneaux du devis tiennent/.test(ouvert)
+    && /data-plan-calepinage/.test(ouvert) && (ouvert.match(/data-panneau-plan=/g) || []).length === 6 && (ouvert.match(/data-panneau-libre/g) || []).length === 3 && /Les 6 panneaux du devis tiennent/.test(ouvert)
     && /Il manque de la place pour 3 panneau/.test(ouvertTrop) && /text-red-700/.test(ouvertTrop));
+  test("★ les panneaux sont dessinés comme de VRAIS panneaux (cadre, cellules, reflet) ; la place restante est un contour pointillé ; le toit est en tuiles",
+    (ouvert.match(/data-cellules/g) || []).length === 6 && (ouvert.match(/data-panneau-libre/g) || []).length === 3 && /id="tuiles"/.test(ouvert));
   test("★ le calepinage est monté dans le volet Solaire, avec le nombre de panneaux du devis, et n'écrit RIEN (ni save, ni enregistrement)",
     /<BlocCalepinage panneaux=\{nombrePanneaux\} \/>/.test(readFileSync("src/screens/dimensionnement/Solaire.jsx", "utf8"))
     && !/save\(|localStorage|sessionStorage/.test(readFileSync("src/components/Calepinage.jsx", "utf8")));

@@ -11,6 +11,43 @@ import { calepinage, phraseCalepinage, lireNombre, MARGE_BORD_DEFAUT, ECART_DEFA
 
 const VIDE = { long: "", large: "", L: "", H: "", marge: String(MARGE_BORD_DEFAUT), ecart: String(ECART_DEFAUT), orientation: "auto" };
 
+// Un panneau dessiné comme un vrai : cadre alu, cellules (6 × 12 le long du
+// grand côté, comme un 550 W), reflet en diagonale. Un panneau « libre » (la
+// place qui reste) est un contour pointillé gris.
+function Panneau({ x, y, w, h, numero, libre }) {
+  if (libre) {
+    return (
+      <g data-panneau-libre>
+        <rect x={x} y={y} width={w} height={h} fill="#e2e8f0" fillOpacity="0.55" stroke="#94a3b8" strokeWidth="1" strokeDasharray="4 3" rx="1" />
+      </g>
+    );
+  }
+  const cadre = Math.max(1, Math.min(w, h) * 0.035);
+  const iw = w - 2 * cadre, ih = h - 2 * cadre;
+  const petit = Math.min(iw, ih), grand = Math.max(iw, ih);
+  const nPetit = 6, nGrand = 12;
+  const colonnes = iw <= ih ? nPetit : nGrand, lignes = iw <= ih ? nGrand : nPetit;
+  const traits = [];
+  for (let k = 1; k < colonnes; k++) traits.push(<line key={"c" + k} x1={x + cadre + (iw * k) / colonnes} y1={y + cadre} x2={x + cadre + (iw * k) / colonnes} y2={y + cadre + ih} />);
+  for (let k = 1; k < lignes; k++) traits.push(<line key={"l" + k} x1={x + cadre} y1={y + cadre + (ih * k) / lignes} x2={x + cadre + iw} y2={y + cadre + (ih * k) / lignes} />);
+  const reflet = `${x + cadre},${y + cadre + ih * 0.55} ${x + cadre},${y + cadre + ih * 0.25} ${x + cadre + iw * 0.45},${y + cadre} ${x + cadre + iw * 0.75},${y + cadre}`;
+  void petit; void grand;
+  return (
+    <g data-panneau-plan={numero}>
+      <rect x={x} y={y} width={w} height={h} fill="#cbd5e1" stroke="#475569" strokeWidth="0.8" rx="1.2" />
+      <rect x={x + cadre} y={y + cadre} width={iw} height={ih} fill="#17325f" />
+      <g stroke="#6d93c9" strokeWidth="0.35" data-cellules>{traits}</g>
+      <polygon points={reflet} fill="#ffffff" fillOpacity="0.13" />
+      {Math.min(w, h) > 14 && (
+        <g>
+          <circle cx={x + w / 2} cy={y + h / 2} r={Math.min(7, Math.min(w, h) * 0.2)} fill="#0b1b36" fillOpacity="0.75" />
+          <text x={x + w / 2} y={y + h / 2 + 3} fontSize="9" fontWeight="700" textAnchor="middle" fill="#fff">{numero}</text>
+        </g>
+      )}
+    </g>
+  );
+}
+
 export function PlanCalepinage({ c }) {
   if (!c || c.erreur) return null;
   const { retenu, largeurToit: L, hauteurToit: H, marge, besoin } = c;
@@ -23,18 +60,18 @@ export function PlanCalepinage({ c }) {
   for (let r = 0; r < retenu.rows; r++) for (let q = 0; q < retenu.cols; q++) {
     k += 1;
     const utilise = !besoin || k <= besoin;
-    cases.push(
-      <g key={k} data-panneau-plan={k}>
-        <rect x={px(x0 + q * (retenu.w + c.ecart))} y={px(y0 + r * (retenu.h + c.ecart))} width={px(retenu.w)} height={px(retenu.h)}
-          fill={utilise ? "#bfdbfe" : "#e2e8f0"} stroke={utilise ? "#1d4ed8" : "#94a3b8"} strokeWidth="1" />
-        {px(retenu.w) > 16 && <text x={px(x0 + q * (retenu.w + c.ecart) + retenu.w / 2)} y={px(y0 + r * (retenu.h + c.ecart) + retenu.h / 2) + 3} fontSize="9" textAnchor="middle" fill="#334155">{k}</text>}
-      </g>,
-    );
+    cases.push(<Panneau key={k} x={px(x0 + q * (retenu.w + c.ecart))} y={px(y0 + r * (retenu.h + c.ecart))} w={px(retenu.w)} h={px(retenu.h)} numero={k} libre={!utilise} />);
   }
   return (
     <svg data-plan-calepinage viewBox={`-2 -2 ${px(L) + 4} ${px(H) + 4}`} className="w-full max-w-md border border-slate-300 rounded bg-white" role="img" aria-label="Plan de pose des panneaux sur le pan de toit">
-      <rect x="0" y="0" width={px(L)} height={px(H)} fill="#f8fafc" stroke="#475569" strokeWidth="2" />
-      <rect x={px(marge)} y={px(marge)} width={px(c.utileL)} height={px(c.utileH)} fill="none" stroke="#f59e0b" strokeDasharray="4 3" strokeWidth="1" />
+      <defs>
+        <pattern id="tuiles" width="14" height="9" patternUnits="userSpaceOnUse">
+          <rect width="14" height="9" fill="#d8b49a" />
+          <path d="M0 8.5H14M7 0V8.5M0 4.2H14" stroke="#b98d70" strokeWidth="0.6" fill="none" />
+        </pattern>
+      </defs>
+      <rect x="0" y="0" width={px(L)} height={px(H)} fill="url(#tuiles)" stroke="#475569" strokeWidth="2" />
+      <rect x={px(marge)} y={px(marge)} width={px(c.utileL)} height={px(c.utileH)} fill="none" stroke="#f59e0b" strokeDasharray="4 3" strokeWidth="1.2" />
       {cases}
     </svg>
   );
@@ -82,7 +119,7 @@ export function BlocCalepinage({ panneaux = 0, initial = null, ouvertInitial = f
               <div className={`text-sm font-semibold ${c.besoin && !c.tient ? "text-red-700" : "text-slate-800"}`} data-calep-resultat>{phraseCalepinage(c)}</div>
               <div className="text-xs text-slate-500" data-calep-comparaison>Portrait : {c.portrait.n} ({c.portrait.cols} × {c.portrait.rows}) · Paysage : {c.paysage.n} ({c.paysage.cols} × {c.paysage.rows})</div>
               <PlanCalepinage c={c} />
-              <div className="text-xs text-slate-500">En bleu : les panneaux du devis. En gris : la place qui reste. Trait orange : la marge au bord du toit.</div>
+              <div className="text-xs text-slate-500">Panneaux foncés numérotés : ceux du devis. Contour gris pointillé : la place qui reste. Trait orange : la marge au bord du toit.</div>
               <button type="button" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" onClick={() => window.print()}>🖨 Imprimer le plan</button>
             </div>
           )}
