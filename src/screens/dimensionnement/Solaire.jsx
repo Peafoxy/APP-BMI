@@ -12,6 +12,7 @@ import { HEURES_SOLEIL_SEPAREES } from "../../lib/constants";
 import { catalogueAppareils, suggestionsAppareils, appareilDuCatalogue } from "../../lib/appareils";
 import { ChampSuggestions } from "../../components/ChampSuggestions";
 import { BlocComplementTechnique } from "../../components/ComplementTechnique";
+import { BlocCalepinage } from "../../components/Calepinage";
 import { specDepuisNom, BlocAutresEquipements, BlocEnvoiDevisClient, quantiteNecessaire, puissanceUtileW, contientLeMot, memeFamille, lireBrouillonVolet, useEcrireBrouillonVolet, effacerBrouillonVolet, useAutresEquipements, useReglagesDevis, BlocsFinDevis, useEnvoiDevis } from "./Partages";
 import { construireDevis, panierAutres, brouillonManuelDe } from "./devisCommun";
 import { apporteurVide } from "../../lib/apporteurDevis";
@@ -1109,6 +1110,7 @@ export function DimensionnementSolaire({ db, profile, save, onConvertirEnVente, 
 
         <BlocsFinDevis r={r} onConvertir={convertir} aCompleter={aCompleter} />
         <BlocComplementTechnique r={r} panneaux={nombrePanneaux} />
+        <BlocCalepinage panneaux={nombrePanneaux} />
       </div>
 
       {/* ---- ENVOYER LE DEVIS AU CLIENT ---- */}

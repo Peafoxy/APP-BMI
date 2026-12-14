@@ -20811,6 +20811,48 @@ titre("📑 DUPLIQUER UN DEVIS (12/12/2026, « un autre devis carrément, avec u
   test("★ App.jsx transmet le drapeau `copie` à la reprise", /onModifierDevis=\{\(devis, client, extra\) => \{ setDevisAReprendre\(\{ devis, client, \.\.\.\(extra \|\| \{\}\) \}\)/.test(readFileSync("src/App.jsx", "utf8")));
 }
 
+titre("📐 LE CALEPINAGE : combien de panneaux tiennent sur un pan de toit (14/12/2026)");
+{
+  const sK = join("node_modules", ".cache", `bmi-calep-${process.pid}.mjs`);
+  await build({ entryPoints: ["src/lib/calepinage.js"], bundle: true, format: "esm", platform: "node", outfile: sK, logLevel: "silent" });
+  const CK = await import(pathToFileURL(sK).href);
+  unlinkSync(sK);
+  const pan = { long: 2.278, large: 1.134 };
+  // Zone utile 8 − 0,8 = 7,2 m × 4,5 − 0,8 = 3,7 m. Portrait : 1,134 de large → 6 colonnes (6,904 ≤ 7,2) ; 2,278 de haut → 1 rangée (2 rangées = 4,576 > 3,7) : 6. Paysage : 2,278 de large → 3 colonnes (6,914 ≤ 7,2) ; 1,134 de haut → 3 rangées (3,422 ≤ 3,7) : 9.
+  const c1 = CK.calepinage({ panneau: pan, toit: { largeur: 8, hauteur: 4.5 }, besoin: 6 });
+  test("★ un pan de 8 × 4,5 m, marge 0,4 m : 6 panneaux en portrait (6 × 1) ; en paysage 9 (3 × 3) ; le meilleur, le paysage, est retenu",
+    !c1.erreur && c1.portrait.n === 6 && c1.portrait.cols === 6 && c1.portrait.rows === 1 && c1.paysage.cols === 3 && c1.paysage.rows === 3 && c1.retenu.n === 9 && c1.retenu.orientation === "paysage");
+  test("★ les 6 panneaux du devis tiennent (3 de place en plus) ; 12 panneaux : il en manque 3, et la phrase le DIT",
+    c1.tient === true && c1.reste === 3
+    && CK.calepinage({ panneau: pan, toit: { largeur: 8, hauteur: 4.5 }, besoin: 12 }).manque === 3
+    && /Il manque de la place pour 3 panneau/.test(CK.phraseCalepinage(CK.calepinage({ panneau: pan, toit: { largeur: 8, hauteur: 4.5 }, besoin: 12 }))));
+  test("★ le rangement imposé est respecté (portrait / paysage), et l'automatique prend celui qui en place le plus",
+    CK.calepinage({ panneau: pan, toit: { largeur: 8, hauteur: 4.5 }, orientation: "portrait" }).retenu.n === 6
+    && CK.calepinage({ panneau: pan, toit: { largeur: 12, hauteur: 7 }, orientation: "auto" }).retenu.n === Math.max(CK.calepinage({ panneau: pan, toit: { largeur: 12, hauteur: 7 } }).portrait.n, CK.calepinage({ panneau: pan, toit: { largeur: 12, hauteur: 7 } }).paysage.n));
+  test("★ des données qui n'ont pas de sens sont REFUSÉES en français : dimension vide, toit trop petit pour la marge, unités confondues, négatif",
+    !!CK.calepinage({ panneau: { long: "", large: "" }, toit: { largeur: 8, hauteur: 4 } }).erreur
+    && /plus de place/.test(CK.calepinage({ panneau: pan, toit: { largeur: 0.7, hauteur: 4 } }).erreur || "")
+    && /unités/.test(CK.calepinage({ panneau: { long: 2278, large: 1134 }, toit: { largeur: 8, hauteur: 4 } }).erreur || "")
+    && !!CK.calepinage({ panneau: pan, toit: { largeur: 8, hauteur: 4 }, margeBord: -1 }).erreur);
+  test("★ la virgule française est lue (« 4,5 ») ; un panneau plus grand que le toit n'en place aucun",
+    CK.calepinage({ panneau: pan, toit: { largeur: "8", hauteur: "4,5" } }).retenu.n === 9 && CK.calepinage({ panneau: pan, toit: { largeur: 2, hauteur: 2 } }).retenu.n === 0);
+  const sKr = join("node_modules", ".cache", `bmi-calep-rendu-${process.pid}.mjs`);
+  await build({ stdin: { contents: `import React from "react"; import { renderToStaticMarkup } from "react-dom/server"; import { BlocCalepinage } from "./src/components/Calepinage.jsx";
+    export const rendre = (p) => renderToStaticMarkup(React.createElement(BlocCalepinage, p));`, resolveDir: process.cwd(), loader: "jsx" },
+    bundle: true, format: "esm", platform: "node", outfile: sKr, logLevel: "silent", jsx: "automatic", loader: { ".js": "jsx" },
+    define: { "import.meta.env": '{"VITE_SUPABASE_URL":"https://e.supabase.co","VITE_SUPABASE_ANON_KEY":"x","MODE":"test"}' }, external: ["react", "react-dom", "react-dom/server"] });
+  const RK = await import(pathToFileURL(sKr).href);
+  unlinkSync(sKr);
+  const ferme = RK.rendre({ panneaux: 6 }), ouvert = RK.rendre({ panneaux: 6, ouvertInitial: true, initial: { long: "2278", large: "1134", L: "8", H: "4,5" } }), ouvertTrop = RK.rendre({ panneaux: 12, ouvertInitial: true, initial: { long: "2278", large: "1134", L: "8", H: "4,5" } });
+  test("★ l'écran RENDU : fermé, seul le bouton ; ouvert et rempli, le plan (9 cases) et la phrase « tiennent » ; avec 12 panneaux, l'avertissement rouge",
+    /data-bouton-calepinage/.test(ferme) && !/data-plan-calepinage/.test(ferme)
+    && /data-plan-calepinage/.test(ouvert) && (ouvert.match(/data-panneau-plan=/g) || []).length === 9 && /Les 6 panneaux du devis tiennent/.test(ouvert)
+    && /Il manque de la place pour 3 panneau/.test(ouvertTrop) && /text-red-700/.test(ouvertTrop));
+  test("★ le calepinage est monté dans le volet Solaire, avec le nombre de panneaux du devis, et n'écrit RIEN (ni save, ni enregistrement)",
+    /<BlocCalepinage panneaux=\{nombrePanneaux\} \/>/.test(readFileSync("src/screens/dimensionnement/Solaire.jsx", "utf8"))
+    && !/save\(|localStorage|sessionStorage/.test(readFileSync("src/components/Calepinage.jsx", "utf8")));
+}
+
 titre("🤝 RATTACHER UN APPORTEUR OU UN COMMERCIAL À UN DEVIS DÉJÀ ENVOYÉ (12/12/2026, « pourquoi envoyer encore ? »)");
 {
   const sR = join("node_modules", ".cache", `bmi-rattache-${process.pid}.mjs`);
