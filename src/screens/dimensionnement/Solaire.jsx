@@ -1110,7 +1110,9 @@ export function DimensionnementSolaire({ db, profile, save, onConvertirEnVente, 
 
         <BlocsFinDevis r={r} onConvertir={convertir} aCompleter={aCompleter} />
         <BlocComplementTechnique r={r} panneaux={nombrePanneaux} />
-        <BlocCalepinage panneaux={nombrePanneaux} />
+        <BlocCalepinage panneaux={nombrePanneaux} joint={r.complement?.calepinage || null}
+          onJoindre={(k) => r.setComplement({ ...(r.complement || {}), calepinage: k })}
+          onRetirer={() => { const { calepinage: _retire, ...reste } = r.complement || {}; r.setComplement(reste); }} />
       </div>
 
       {/* ---- ENVOYER LE DEVIS AU CLIENT ---- */}

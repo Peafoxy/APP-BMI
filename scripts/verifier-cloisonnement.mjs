@@ -20241,6 +20241,21 @@ titre("🧲 Suivre les commerciaux qui prospectent : la colonne et le filtre « 
     && DT.documentTechnique({ ...devis, besoins: { ...devis.besoins, soleil: 6 } }).soleil === 6);
   const donneesPdf = { numero: "ABCDEF12", date: "16/11/2026", boutique: "APESSITO", client: "KOFFI AGBEKO", titre: "Solaire", tel: "90112233", formation: false, bq: null };
   const docT = PdfDt.genererDocumentTechnique(t, donneesPdf, null, true);
+  // 📐 Le calepinage JOINT au document technique (16/12/2026, « il doit être rattaché au document technique »).
+  const kJoint = { pose: "dalle", panneau_long_mm: 2278, panneau_large_mm: 1134, largeur_m: 8, hauteur_m: 8, marge_m: 0.4, ecart_m: 0.02, orientation: "auto", inclinaison: 10, soleil: 35, disposition: "plan", garde_m: 0.5 };
+  const devisK = { ...devis, complement_technique: { calepinage: kJoint, par: "ANGELE", le: "2026-12-16" } };
+  const tK = DT.documentTechnique(devisK, { produits });
+  const pdfK = texte(PdfDt.genererDocumentTechnique(tK, donneesPdf, null, true));
+  test("★ 📐 un calepinage joint au devis entre dans le document technique : section « 5 bis. Calepinage », ses données, la phrase « tiennent » avec le NOMBRE de panneaux du devis (4), le plan dessiné",
+    tK.calepinage?.c?.retenu?.n === 18 && tK.calepinage.besoin === 4 && /5 BIS\. CALEPINAGE/i.test(pdfK) && /Sur une dalle/.test(pdfK) && /Les 4 panneaux du devis tiennent/.test(pdfK) && /bord bas est à 0,5 m du sol, le bord haut à 1,69 m/.test(pdfK) && /Plan indicatif/.test(pdfK));
+  test("★ 📐 sans calepinage joint, le document est celui d'avant (rien de 5 bis) ; un calepinage qui ne se calcule plus (toit trop petit) n'écrit rien de faux",
+    tK && DT.documentTechnique(devis, { produits }).calepinage === null && !/5 BIS/i.test(texte(PdfDt.genererDocumentTechnique(DT.documentTechnique(devis, { produits }), donneesPdf, null, true)))
+    && DT.documentTechnique({ ...devisK, complement_technique: { calepinage: { ...kJoint, largeur_m: 0.5 } } }, { produits }).calepinage === null);
+  const CTc = await (async () => { const o = join("node_modules", ".cache", `bmi-ct-calepinage-${process.pid}.mjs`); await build({ entryPoints: ["src/lib/complementTechnique.js"], bundle: true, format: "esm", platform: "node", outfile: o, logLevel: "silent" }); const m = await import(pathToFileURL(o).href); unlinkSync(o); return m; })();
+  test("★ 📐 le complément ne garde du calepinage que ce qui a été TAPÉ et les bornes tiennent : un panneau de 0 mm, un toit de 200 m, une inclinaison de 80° écartent ou se corrigent ; « calepinage » est dans le résumé",
+    CTc.nettoyerComplement({ calepinage: kJoint }).calepinage?.inclinaison === 10 && !("inclinaison" in CTc.nettoyerComplement({ calepinage: { ...kJoint, pose: "toit" } }).calepinage)
+    && !("calepinage" in CTc.nettoyerComplement({ calepinage: { ...kJoint, panneau_long_mm: 0 } })) && !("calepinage" in CTc.nettoyerComplement({ calepinage: { ...kJoint, largeur_m: 200 } }))
+    && !("inclinaison" in CTc.nettoyerComplement({ calepinage: { ...kJoint, inclinaison: 80 } }).calepinage) && /calepinage/.test(CTc.resumeComplement({ calepinage: kJoint })));
   const txT = texte(docT);
   test("★ 📑 le PDF FABRIQUÉ : titre, numéro du devis, appareils, calcul, matériel, implantation tapée, plan d'entretien",
     /DOCUMENT TECHNIQUE/.test(txT) && /ABCDEF12/.test(txT) && /Téléviseur/.test(txT) && /PANNEAU 550W/.test(txT) && /Dalle du bâtiment A/.test(txT)
@@ -20884,9 +20899,13 @@ titre("📐 LE CALEPINAGE : combien de panneaux tiennent sur un pan de toit (14/
     && /data-coupe-profil/.test(planHtml) && (planHtml.match(/data-coupe-rangee=/g) || []).length === 3 && /bord haut à 1,69 m/.test(planHtml) && /Bord bas à 0,5 m du sol/.test(planHtml));
   test("★ les panneaux sont dessinés comme de VRAIS panneaux (cadre, cellules, reflet) ; la place restante est un contour pointillé ; le toit est en tuiles",
     (ouvert.match(/data-cellules/g) || []).length === 6 && (ouvert.match(/data-panneau-libre/g) || []).length === 3 && /id="tuiles"/.test(ouvert));
-  test("★ le calepinage est monté dans le volet Solaire, avec le nombre de panneaux du devis, et n'écrit RIEN (ni save, ni enregistrement)",
-    /<BlocCalepinage panneaux=\{nombrePanneaux\} \/>/.test(readFileSync("src/screens/dimensionnement/Solaire.jsx", "utf8"))
-    && !/save\(|localStorage|sessionStorage/.test(readFileSync("src/components/Calepinage.jsx", "utf8")));
+  // RETOURNÉ le 16/12/2026 : le calepinage s'écrit sur le devis SEULEMENT quand on appuie sur « Joindre au document technique » (jamais tout seul).
+  const calepSrc = readFileSync("src/components/Calepinage.jsx", "utf8");
+  test("★ le calepinage est monté dans le volet Solaire avec le nombre de panneaux du devis ; il ne s'écrit sur le devis que par le bouton « Joindre » (onJoindre), jamais tout seul : aucun save, aucun stockage dans le composant",
+    /<BlocCalepinage panneaux=\{nombrePanneaux\} joint=\{r\.complement\?\.calepinage \|\| null\}/.test(readFileSync("src/screens/dimensionnement/Solaire.jsx", "utf8"))
+    && /onJoindre=\{\(k\) => r\.setComplement\(\{ \.\.\.\(r\.complement \|\| \{\}\), calepinage: k \}\)\}/.test(readFileSync("src/screens/dimensionnement/Solaire.jsx", "utf8"))
+    && /onClick=\{\(\) => onJoindre\(saisieCalepinage\(f\)\)\}/.test(calepSrc) && !/save\(|localStorage|sessionStorage/.test(calepSrc)
+    && /<BlocCalepinage panneaux=\{panneaux \|\| 0\} joint=\{valeur\.calepinage/.test(readFileSync("src/components/ComplementTechnique.jsx", "utf8")));
 }
 
 titre("🤝 RATTACHER UN APPORTEUR OU UN COMMERCIAL À UN DEVIS DÉJÀ ENVOYÉ (12/12/2026, « pourquoi envoyer encore ? »)");

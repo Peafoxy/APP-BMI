@@ -975,6 +975,42 @@ export function genererDocumentTechnique(t, d, logo, retournerDoc = false) {
     if (co.autres) paragraphe(`Précisions : ${co.autres}`);
     paragraphe(co.phrase, 7.5);
   }
+  // 📐 Le calepinage JOINT (16/12/2026) : le plan de pose, dessiné ici comme à l'écran.
+  if (t.calepinage) {
+    const k = t.calepinage, c = k.c, r = c.retenu;
+    const echelle = Math.min(100 / c.largeurToit, 75 / c.hauteurToit);
+    y = placePour(doc, y, hauteur, c.hauteurToit * echelle + 40);
+    y = titreBloc(doc, y, "5 bis. Calepinage (plan de pose)");
+    autoTable(doc, {
+      head: [[enTete("Donnée"), enTete("Valeur")]],
+      body: k.lignes.map((i) => [texteSurPdf(i.libelle), texteSurPdf(i.valeur)]),
+      startY: y, styles, headStyles, columnStyles: { 0: { cellWidth: 80 } }, margin: { left: 14, right: 14 },
+    });
+    y = doc.lastAutoTable.finalY + 4;
+    paragraphe(k.phrase);
+    const lx = 14 + 2, ly = y + 2, mm = (m) => m * echelle;
+    y = placePour(doc, y, hauteur, mm(c.hauteurToit) + 14);
+    const oy = y + 2;
+    doc.setDrawColor(71, 85, 105); doc.setFillColor(216, 180, 154); doc.setLineWidth(0.5);
+    doc.rect(lx, oy, mm(c.largeurToit), mm(c.hauteurToit), "FD");
+    doc.setDrawColor(245, 158, 11); doc.setLineWidth(0.2); doc.setLineDashPattern([1.2, 1], 0);
+    doc.rect(lx + mm(c.marge), oy + mm(c.marge), mm(c.utileL), mm(c.utileH), "S");
+    doc.setLineDashPattern([], 0);
+    const entre = r.entre ?? c.ecart;
+    const x0 = c.marge + (c.utileL - (r.cols * r.w + (r.cols - 1) * c.ecart)) / 2;
+    let numero = 0;
+    for (let ro = 0; ro < r.rows; ro++) for (let q = 0; q < r.cols; q++) {
+      numero += 1;
+      const px = lx + mm(x0 + q * (r.w + c.ecart)), py = oy + mm(c.marge + ro * (r.h + entre));
+      const pris = !c.besoin || numero <= c.besoin;
+      doc.setLineWidth(0.25);
+      if (pris) { doc.setDrawColor(71, 85, 105); doc.setFillColor(23, 50, 95); } else { doc.setDrawColor(148, 163, 184); doc.setFillColor(226, 232, 240); }
+      doc.rect(px, py, mm(r.w), mm(r.h), "FD");
+      if (pris && mm(r.w) > 6) { doc.setFontSize(6); doc.setTextColor(255, 255, 255); doc.text(String(numero), px + mm(r.w) / 2, py + mm(r.h) / 2 + 1, { align: "center" }); }
+    }
+    y = oy + mm(c.hauteurToit) + 3;
+    paragraphe("Panneaux foncés numérotés : ceux du devis. Panneaux gris : la place qui reste. Trait orange : la marge au bord. Plan indicatif, à vérifier sur place.", 7.5);
+  }
   y += 2;
 
   y = placePour(doc, y, hauteur, 40);

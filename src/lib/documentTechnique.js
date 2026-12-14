@@ -24,7 +24,8 @@
 import { besoinsDepuisConsommation, qteAppareil, RENDEMENT_SYSTEME } from "./solaire.js";
 import { specDepuisNom, puissanceUtileW, estHybrideTexte, SOLEIL_DEFAUT, LIBELLE_RACCORDEMENT } from "./choixSolaire.js";
 import { ligneGrise } from "./ficheArticle.js";
-import { complementDuDevis, CABLES, PROTECTIONS, PHRASE_A_VALIDER } from "./complementTechnique.js";
+import { complementDuDevis, CABLES, PROTECTIONS, PHRASE_A_VALIDER, panneauxDuDevis } from "./complementTechnique.js";
+import { calepinage, phraseCalepinage } from "./calepinage.js";
 
 export const TITRE_DOCUMENT = "DOCUMENT TECHNIQUE";
 export const PHRASE_A_CONFIRMER = "À confirmer lors de la visite technique.";
@@ -146,6 +147,35 @@ export function materielRetenu(materiel, tensionCalcul) {
   return { wc, ah, w, kwhBatterie, sansSpec };
 }
 
+// 📐 Le calepinage JOINT au devis (16/12/2026) : relu avec LA règle de l'écran
+// (lib/calepinage.js) à partir de ce qui a été tapé — jamais un résultat rangé.
+// null si rien n'est joint ou si les données ne se calculent plus.
+export function calepinagePourDocument(devis) {
+  const k = complementDuDevis(devis).calepinage;
+  if (!k) return null;
+  const nb = panneauxDuDevis(devis);
+  const besoin = Array.isArray(nb) ? nb : Number(nb) || 0;
+  const c = calepinage({
+    panneau: { long: k.panneau_long_mm / 1000, large: k.panneau_large_mm / 1000 }, toit: { largeur: k.largeur_m, hauteur: k.hauteur_m },
+    margeBord: k.marge_m, ecart: k.ecart_m, orientation: k.orientation || "auto", besoin: typeof besoin === "number" ? besoin : 0,
+    pose: k.pose, inclinaison: k.inclinaison, soleilMin: k.soleil, disposition: k.disposition || "rangees", gardeAuSol: k.garde_m,
+  });
+  if (c.erreur) return null;
+  const lieu = { toit: "Sur un toit (à plat, suit la pente)", dalle: "Sur une dalle / terrasse (cadres inclinés)", sol: "Au sol (cadres inclinés)" }[k.pose];
+  const v = (n) => String(n).replace(".", ",");
+  const lignes = [
+    { libelle: "Lieu de pose", valeur: lieu },
+    { libelle: "Panneau (longueur × largeur)", valeur: `${v(k.panneau_long_mm)} × ${v(k.panneau_large_mm)} mm` },
+    { libelle: k.pose === "toit" ? "Pan de toit (largeur × hauteur dans la pente)" : "Surface (est-ouest × nord-sud)", valeur: `${v(k.largeur_m)} × ${v(k.hauteur_m)} m` },
+    { libelle: "Marge au bord · écart entre panneaux", valeur: `${v(c.marge)} m · ${v(c.ecart)} m` },
+  ];
+  if (k.pose !== "toit") {
+    lignes.push({ libelle: "Inclinaison · bord bas au-dessus du sol", valeur: `${v(c.inclinaison)}° · ${v(c.retenu.garde)} m` });
+    lignes.push({ libelle: "Disposition", valeur: c.retenu.mode === "plan" ? "Un seul plan incliné (rangées jointives)" : "Rangées séparées (écart d'ombre)" });
+  }
+  return { c, phrase: phraseCalepinage(c), lignes, besoin: c.besoin };
+}
+
 // Le complément de la fiche (implantation, montage, câbles, protections), lu SUR
 // le devis, mis en phrases pour le document. Ce qui n'est pas renseigné reste
 // « à confirmer » : on n'écrit jamais une valeur que personne n'a donnée.
@@ -240,6 +270,7 @@ export function documentTechnique(devis, { produits = [] } = {}) {
     couverture,
     materiel,
     complement: complementPourDocument(devis),
+    calepinage: calepinagePourDocument(devis),
     maintenance: MAINTENANCE,
     cablage: PHRASE_CABLAGE,
     sansSpec: retenu.sansSpec,

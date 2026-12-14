@@ -146,9 +146,27 @@ export function PlanCalepinage({ c }) {
   );
 }
 
-export function BlocCalepinage({ panneaux = 0, initial = null, ouvertInitial = false }) {
+// Ce qui se range sur le devis : seulement ce qui a été TAPÉ (jamais le résultat).
+export function saisieCalepinage(f) {
+  const n = (v) => lireNombre(v);
+  const o = { pose: f.pose, panneau_long_mm: n(f.long), panneau_large_mm: n(f.large), largeur_m: n(f.L), hauteur_m: n(f.H), marge_m: n(f.marge), ecart_m: n(f.ecart), orientation: f.orientation };
+  if (f.pose !== "toit") Object.assign(o, { inclinaison: n(f.inclinaison), soleil: n(f.soleil), disposition: f.disposition, garde_m: n(f.garde) });
+  return o;
+}
+// L'inverse : relire un calepinage joint pour le remettre dans les cases.
+export function formDepuisCalepinage(k) {
+  if (!k) return {};
+  const t = (v) => (v === undefined || v === null ? undefined : String(v));
+  const o = { pose: k.pose || "toit", long: t(k.panneau_long_mm), large: t(k.panneau_large_mm), L: t(k.largeur_m), H: t(k.hauteur_m), marge: t(k.marge_m), ecart: t(k.ecart_m), orientation: k.orientation, inclinaison: t(k.inclinaison), soleil: t(k.soleil), disposition: k.disposition, garde: t(k.garde_m) };
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+}
+
+// `joint` = le calepinage déjà joint au document technique (complément du devis) ;
+// `onJoindre(saisie)` / `onRetirer()` le rangent ou le retirent : c'est le CHOIX de celui
+// qui établit le devis (rien n'est joint tout seul).
+export function BlocCalepinage({ panneaux = 0, initial = null, ouvertInitial = false, joint = null, onJoindre = null, onRetirer = null }) {
   const [ouvert, setOuvert] = useState(ouvertInitial);
-  const [f, setF] = useState({ ...VIDE, ...(initial || {}) });
+  const [f, setF] = useState({ ...VIDE, ...formDepuisCalepinage(joint), ...(initial || {}) });
   const champ = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   // Le panneau se tape en millimètres (ce que dit sa fiche), le toit en mètres.
   const mm = (v) => { const n = lireNombre(v); return Number.isFinite(n) ? n / 1000 : NaN; };
@@ -163,7 +181,7 @@ export function BlocCalepinage({ panneaux = 0, initial = null, ouvertInitial = f
         <button type="button" className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-1.5 text-sm font-semibold text-sky-900" onClick={() => setOuvert(!ouvert)} data-bouton-calepinage>
           📐 Calepinage (plan de pose) {ouvert ? "▲" : "▼"}
         </button>
-        <span className="text-xs text-slate-500">Les panneaux du devis tiennent-ils sur le toit ? Tout se tape ici, rien n'est enregistré.</span>
+        <span className="text-xs text-slate-500">Les panneaux du devis tiennent-ils sur le toit ? Tout se tape ici ; le plan ne va au document technique que si vous le joignez.</span>
       </div>
       {ouvert && (
         <div className="mt-2 rounded-lg border border-slate-200 bg-white p-3 space-y-3">
@@ -211,7 +229,18 @@ export function BlocCalepinage({ panneaux = 0, initial = null, ouvertInitial = f
               <PlanCalepinage c={c} />
               <CoupeProfil c={c} />
               <div className="text-xs text-slate-500">Panneaux foncés numérotés : ceux du devis. Contour gris pointillé : la place qui reste. Trait orange : la marge au bord du toit.</div>
-              <button type="button" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" onClick={() => window.print()}>🖨 Imprimer le plan</button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" onClick={() => window.print()}>🖨 Imprimer le plan</button>
+                {onJoindre && (
+                  <button type="button" data-joindre-calepinage className="rounded-lg bg-sky-700 px-3 py-1.5 text-sm font-semibold text-white" onClick={() => onJoindre(saisieCalepinage(f))}>
+                    📎 {joint ? "Mettre à jour le calepinage joint" : "Joindre au document technique"}
+                  </button>
+                )}
+                {onRetirer && joint && (
+                  <button type="button" data-retirer-calepinage className="rounded-lg border border-red-300 px-3 py-1.5 text-sm text-red-700" onClick={onRetirer}>✖ Retirer du document</button>
+                )}
+              </div>
+              {joint && <div className="text-xs font-semibold text-emerald-700" data-calepinage-joint>✅ Un calepinage est joint au document technique de ce devis (les cases ci-dessus sont celles qui ont été jointes ; « Mettre à jour » enregistre les valeurs actuelles).</div>}
             </div>
           )}
           <div className="text-xs text-slate-500">{incline ? "Niveau simple : une surface rectangulaire, rangées de cadres inclinés tous orientés au sud. Ni obstacle, ni pente du terrain — à mesurer sur place. Les 35° de soleil sont ceux de Lomé vers 9 h et 15 h en décembre : à régler selon votre règle de pose." : "Niveau simple : un pan de toit rectangulaire, panneaux posés à plat (toit en pente, ils prennent la pente du toit). Ni cheminée, ni lucarne — à mesurer sur place. Pour une dalle ou le sol, choisissez le lieu de pose."}</div>

@@ -115,6 +115,27 @@ export function nettoyerComplement(c) {
   }).filter(Boolean);
   if (libres.length) sortie.protections_libres = libres;
 
+  // 📐 Le calepinage JOINT au document (16/12/2026) : on ne garde que ce que la
+  // personne a tapé (dimensions, lieu de pose, marges…), jamais le résultat — le
+  // document le recalcule avec lib/calepinage.js. Une valeur hors limites écarte tout.
+  const cal = src.calepinage;
+  if (cal && typeof cal === "object") {
+    const pl = nombre(cal.panneau_long_mm), pg = nombre(cal.panneau_large_mm), L = nombre(cal.largeur_m), H = nombre(cal.hauteur_m);
+    if (pl > 0 && pl <= 10000 && pg > 0 && pg <= 10000 && L > 0 && L <= 100 && H > 0 && H <= 100) {
+      const o = { pose: dansListe(cal.pose, ["toit", "dalle", "sol"]) || "toit", panneau_long_mm: pl, panneau_large_mm: pg, largeur_m: L, hauteur_m: H };
+      const marge = nombre(cal.marge_m); if (marge !== null && marge >= 0 && marge <= 10) o.marge_m = marge;
+      const ecart = nombre(cal.ecart_m); if (ecart !== null && ecart >= 0 && ecart <= 1) o.ecart_m = ecart;
+      const ori = dansListe(cal.orientation, ["auto", "portrait", "paysage"]); if (ori) o.orientation = ori;
+      if (o.pose !== "toit") {
+        const inc = nombre(cal.inclinaison); if (inc !== null && inc >= 0 && inc <= 60) o.inclinaison = inc;
+        const sol = nombre(cal.soleil); if (sol !== null && sol >= 10 && sol <= 80) o.soleil = sol;
+        const dis = dansListe(cal.disposition, ["rangees", "plan"]); if (dis) o.disposition = dis;
+        const gar = nombre(cal.garde_m); if (gar !== null && gar >= 0 && gar <= 3) o.garde_m = gar;
+      }
+      sortie.calepinage = o;
+    }
+  }
+
   const autres = texte(src.autres, AUTRES_MAX); if (autres) sortie.autres = autres;
   return sortie;
 }
@@ -203,6 +224,7 @@ export function resumeComplement(c) {
   const nbProt = Object.keys(p.protections || {}).length + (p.protections_libres || []).length;
   if (p.implantation) bouts.push("implantation");
   if (p.montage) bouts.push("montage");
+  if (p.calepinage) bouts.push("calepinage");
   if (nbCables) bouts.push(`${nbCables} câble${nbCables > 1 ? "s" : ""}`);
   if (nbProt) bouts.push(`${nbProt} protection${nbProt > 1 ? "s" : ""}`);
   if (p.autres) bouts.push("précisions");

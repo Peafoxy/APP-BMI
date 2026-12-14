@@ -11,6 +11,7 @@
 // ============================================================
 import { useState } from "react";
 import { Field, inputCls } from "./ui";
+import { BlocCalepinage } from "./Calepinage";
 import {
   CABLES, PROTECTIONS, SECTIONS_CABLE, SUPPORTS, ORIENTATIONS, LOCAL_MAX, CALIBRE_MAX, AUTRES_MAX, NOM_PROTECTION_MAX,
   resumeComplement, avertissementMontage, nettoyerComplement,
@@ -164,6 +165,9 @@ export function ComplementDuDevis({ devis, valeurInitiale, panneaux = null, onAn
         Le devis, son matériel et son prix ne changent pas : seul le document technique s'enrichit.
       </div>
       <FormulaireComplement valeur={valeur} onChange={setValeur} panneaux={panneaux} />
+      <BlocCalepinage panneaux={panneaux || 0} joint={valeur.calepinage || null}
+        onJoindre={(k) => setValeur({ ...valeur, calepinage: k })}
+        onRetirer={() => { const { calepinage: _retire, ...reste } = valeur; setValeur(reste); }} />
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="rounded-lg bg-sky-700 px-4 py-2 text-sm font-semibold text-white" onClick={() => onEnregistrer(valeur)} data-enregistrer-complement>
           {vide && devis && devis.complement_technique ? "💾 Retirer le complément" : "💾 Enregistrer le complément"}
