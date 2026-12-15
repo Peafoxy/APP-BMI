@@ -1010,6 +1010,47 @@ export function genererDocumentTechnique(t, d, logo, retournerDoc = false) {
     }
     y = oy + mm(c.hauteurToit) + 3;
     paragraphe("Panneaux foncés numérotés : ceux du devis. Panneaux gris : la place qui reste. Trait orange : la marge au bord. Plan indicatif, à vérifier sur place.", 7.5);
+    // 📐 La VUE DE PROFIL (dalle / sol, 16/12/2026) : l'inclinaison, le bord bas surélevé, le bord haut, l'ombre portée.
+    if (c.pose !== "toit") {
+      const nR = r.mode === "plan" ? r.rows : Math.min(3, Math.max(1, r.rows));
+      const profondeur = nR * r.h + Math.max(0, nR - 1) * r.entre;
+      const largeurCoupe = profondeur + r.ombreSol;
+      const e = Math.min(110 / largeurCoupe, 38 / r.hauteurHaut);
+      const m2 = (m) => m * e;
+      const virg = (n) => String(Math.round(n * 100) / 100).replace(".", ",");
+      y = placePour(doc, y, hauteur, m2(r.hauteurHaut) + 26);
+      doc.setFontSize(8.5); doc.setTextColor(...GRIS_TEXTE);
+      doc.text("Vue de profil (Sud à gauche, Nord à droite)", 14, y + 3);
+      const sol = y + 6 + m2(r.hauteurHaut), x0p = 18;
+      doc.setDrawColor(71, 85, 105); doc.setLineWidth(0.6);
+      doc.line(14, sol, 14 + m2(largeurCoupe) + 10, sol);
+      doc.setLineWidth(0.3); doc.setDrawColor(100, 116, 139);
+      const pas = r.h + r.entre;
+      if (r.mode === "plan") {
+        doc.line(x0p, sol, x0p, sol - m2(r.garde));
+        doc.line(x0p + m2(profondeur), sol, x0p + m2(profondeur), sol - m2(r.hauteurHaut));
+        doc.setDrawColor(23, 50, 95); doc.setLineWidth(1.2);
+        for (let k = 0; k < r.rows; k++) {
+          doc.line(x0p + m2(k * pas), sol - m2(r.garde + (r.bord * (k * pas)) / profondeur), x0p + m2(k * pas + r.h), sol - m2(r.garde + (r.bord * (k * pas + r.h)) / profondeur));
+        }
+        doc.setDrawColor(245, 158, 11); doc.setLineWidth(0.25); doc.setLineDashPattern([1.2, 1], 0);
+        doc.line(x0p + m2(profondeur), sol - m2(r.hauteurHaut), x0p + m2(profondeur + r.ombreSol), sol);
+        doc.setLineDashPattern([], 0);
+      } else {
+        for (let k = 0; k < nR; k++) {
+          const bx = x0p + m2(k * pas), hx = bx + m2(r.h);
+          doc.setDrawColor(100, 116, 139); doc.setLineWidth(0.3);
+          doc.line(bx, sol, bx, sol - m2(r.garde)); doc.line(hx, sol, hx, sol - m2(r.hauteurHaut));
+          doc.setDrawColor(23, 50, 95); doc.setLineWidth(1.2);
+          doc.line(bx, sol - m2(r.garde), hx, sol - m2(r.hauteurHaut));
+          doc.setDrawColor(245, 158, 11); doc.setLineWidth(0.25); doc.setLineDashPattern([1.2, 1], 0);
+          doc.line(hx, sol - m2(r.hauteurHaut), hx + m2(r.ombreSol), sol);
+          doc.setLineDashPattern([], 0);
+        }
+      }
+      y = sol + 3;
+      paragraphe(`Inclinaison ${virg(c.inclinaison)}° — bord bas à ${virg(r.garde)} m du sol, bord haut à ${virg(r.hauteurHaut)} m — ombre portée de ${virg(r.ombreSol)} m derrière ${r.mode === "plan" ? "le plan" : "chaque rangée"} (soleil à ${virg(c.soleilMin)}°). Hauteur du bord haut à vérifier pour le vent et la structure.`, 7.5);
+    }
   }
   y += 2;
 

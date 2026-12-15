@@ -20247,7 +20247,9 @@ titre("🧲 Suivre les commerciaux qui prospectent : la colonne et le filtre « 
   const tK = DT.documentTechnique(devisK, { produits });
   const pdfK = texte(PdfDt.genererDocumentTechnique(tK, donneesPdf, null, true));
   test("★ 📐 un calepinage joint au devis entre dans le document technique : section « 5 bis. Calepinage », ses données, la phrase « tiennent » avec le NOMBRE de panneaux du devis (4), le plan dessiné",
-    tK.calepinage?.c?.retenu?.n === 18 && tK.calepinage.besoin === 4 && /5 BIS\. CALEPINAGE/i.test(pdfK) && /Sur une dalle/.test(pdfK) && /Les 4 panneaux du devis tiennent/.test(pdfK) && /bord bas est à 0,5 m du sol, le bord haut à 1,69 m/.test(pdfK) && /Plan indicatif/.test(pdfK));
+    tK.calepinage?.c?.retenu?.n === 18 && tK.calepinage.besoin === 4 && /5 BIS\. CALEPINAGE/i.test(pdfK) && /Sur une dalle/.test(pdfK) && /Les 4 panneaux du devis tiennent/.test(pdfK) && /bord bas est à 0,5 m du sol, le bord haut à 1,69 m/.test(pdfK) && /Plan indicatif/.test(pdfK)
+    && /Vue de profil \(Sud à gauche/.test(pdfK) && /Inclinaison 10° - bord bas à 0,5 m du sol, bord haut à 1,69 m - ombre portée de 2,42 m derrière le plan/.test(pdfK)
+    && !/Vue de profil/.test(texte(PdfDt.genererDocumentTechnique(DT.documentTechnique({ ...devisK, complement_technique: { calepinage: { ...kJoint, pose: "toit" } } }, { produits }), donneesPdf, null, true))));
   test("★ 📐 sans calepinage joint, le document est celui d'avant (rien de 5 bis) ; un calepinage qui ne se calcule plus (toit trop petit) n'écrit rien de faux",
     tK && DT.documentTechnique(devis, { produits }).calepinage === null && !/5 BIS/i.test(texte(PdfDt.genererDocumentTechnique(DT.documentTechnique(devis, { produits }), donneesPdf, null, true)))
     && DT.documentTechnique({ ...devisK, complement_technique: { calepinage: { ...kJoint, largeur_m: 0.5 } } }, { produits }).calepinage === null);
