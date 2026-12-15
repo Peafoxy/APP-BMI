@@ -2706,7 +2706,7 @@ export const souhaitsDuJour = (db, dateDuJour = today()) => {
 // L'administrateur peut en désactiver n'importe lequel : les identifiants
 // désactivés sont stockés dans u.droits_off.
 export const LIBELLE_ONGLET = {
-  travaux: "🛠 Travaux à crédit", rendez_vous: "📅 Rendez-vous",
+  travaux: "🛠 Travaux à crédit", rendez_vous: "📅 Rendez-vous", appels_offres: "📑 AO (appels d'offres)",
   dashboard: "📊 Tableau de bord", ventes: "💰 Ventes", commande: "🛒 Nouvelle commande", commandes: "📥 Commandes reçues",
   dimensionnement: "☀️ Dimensionnement", depenses: "📤 Dépenses", dettes: "🧾 Dettes", clients: "👤 Clients",
   caisse: "🔒 Caisse", stocks: "📦 Stocks", fournisseurs: "🚚 Fournisseurs", commerciaux: "🎯 Commerciaux",
@@ -2726,7 +2726,7 @@ export const LIBELLE_ONGLET = {
 };
 
 export const ONGLETS_ROLE = {
-  admin: ["dashboard", "rentabilite", "ventes", "commandes", "dimensionnement", "tous_devis", "contrats", "depenses", "chez_comptable", "dettes", "clients", "caisse", "stocks", "fournisseurs", "commerciaux", "equipe", "prospects", "parc", "rendez_vous", "messages", "whatsapp", "salaires", "users", "historique", "parametres", "travaux", "outillage"],
+  admin: ["dashboard", "rentabilite", "ventes", "commandes", "dimensionnement", "tous_devis", "contrats", "depenses", "chez_comptable", "dettes", "clients", "caisse", "stocks", "fournisseurs", "commerciaux", "equipe", "prospects", "parc", "rendez_vous", "messages", "whatsapp", "salaires", "users", "historique", "parametres", "travaux", "outillage", "appels_offres"],
   commercial: ["commande", "dimensionnement", "tous_devis", "prospects", "parc", "taches", "rendez_vous", "messages", "whatsapp", "commission", "equipe", "nouveau_client", "contrats"],
   technicien: ["commande", "dimensionnement", "tous_devis", "prospects", "parc", "taches", "rendez_vous", "messages", "whatsapp", "commission", "equipe", "nouveau_client", "primes_recues", "contrats", "depenses", "outillage"],
   resp_commercial: ["equipe", "ventes", "prospects", "taches", "parc", "dimensionnement", "tous_devis", "contrats", "rendez_vous", "messages", "whatsapp", "commission", "salaire", "primes_recues", "nouveau_client"],

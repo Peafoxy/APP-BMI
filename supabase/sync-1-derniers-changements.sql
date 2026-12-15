@@ -40,7 +40,7 @@ begin
     'boutiques','users','produits','ventes','depenses','dettes','fournisseurs',
     'ajustements','clotures','commerciaux','audits','prospects',
     'categories_prospects','commandes','messages','clients_installes',
-    'proformas','groupes','paie','rendez_vous'
+    'proformas','groupes','paie','rendez_vous','appels_offres'
   ] loop
     if to_regclass('public.' || t) is not null then
       begin

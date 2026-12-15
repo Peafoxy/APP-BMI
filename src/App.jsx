@@ -35,6 +35,7 @@ import { ClientsInstalles } from "./screens/ClientsInstalles";
 import { Travaux } from "./screens/Travaux";
 import { Outillage } from "./screens/Outillage";
 import { RendezVous } from "./screens/RendezVous";
+import { AppelsOffres } from "./screens/AppelsOffres";
 import { rendezVousVisibles, personnesDuRdv, STATUT_A_VENIR } from "./lib/rendezVous";
 import { mesOutils, doitJustifier, peutTenirOutillage } from "./lib/outillage";
 import { commissionsAAviser, marquerCommissionAvisee } from "./lib/commissionsDues";
@@ -78,7 +79,7 @@ const M = Object.fromEntries(Object.entries({
   Dimensionnement, TousLesDevis, Prospects, EspaceClient, MesDonnees, Messagerie, Whatsapp,
   ClientsInstalles, PrimesRemises, PrimesRecues, ArgentRecu, ContratsInstallation,
   Commerciaux, MesTaches, Rentabilite, SalairesAdmin, Salaire, MonEquipe,
-  MaCommission, Fournisseurs, Users, Historique, Parametres, Travaux, Outillage, RendezVous,
+  MaCommission, Fournisseurs, Users, Historique, Parametres, Travaux, Outillage, RendezVous, AppelsOffres,
 }).map(([n, C]) => [n, memoEcran(C)]));
 import {
   ADRESSE_APP, chiffresTel, identifiantClient, motDePasseClient, envoyerIdentifiantsWhatsApp,
@@ -1385,7 +1386,7 @@ export default function App() {
     .filter((r) => r.statut === STATUT_A_VENIR && r.date === today() && personnesDuRdv(r).includes(profile.id)).length;
   const labelRdv = `📅 Rendez-vous${rdvDuJour ? ` (${rdvDuJour})` : ""}`;
   const tabs = isAdmin
-    ? [["dashboard", "📊 Tableau de bord"], ["rentabilite", "📈 Rentabilité"], ["ventes", "💰 Ventes"], ["commandes", labelCommandes], ["dimensionnement", "☀️ Dimensionnement"], ["tous_devis", labelTousDevis], ["contrats", "📄 Contrats"], ["depenses", "📤 Dépenses"], ["chez_comptable", "🧾 Chez le comptable"], ["dettes", "🧾 Dettes"], ["clients", "👤 Clients"], ["caisse", "🔒 Caisse"], ["stocks", labelStocksAdmin], ["fournisseurs", "🚚 Fournisseurs"], ["commerciaux", "🎯 Commerciaux"], ["equipe", labelEquipe], ["prospects", "🧲 Prospects"], ["parc", labelParc], ["travaux", "🛠 Travaux à crédit"], ["outillage", labelOutillage], ["rendez_vous", labelRdv], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["salaires", "💵 Salaires"], ["users", labelUsers], ["historique", "🕘 Historique"], ["parametres", "⚙ Paramètres"]]
+    ? [["dashboard", "📊 Tableau de bord"], ["rentabilite", "📈 Rentabilité"], ["ventes", "💰 Ventes"], ["commandes", labelCommandes], ["dimensionnement", "☀️ Dimensionnement"], ["tous_devis", labelTousDevis], ["contrats", "📄 Contrats"], ["depenses", "📤 Dépenses"], ["chez_comptable", "🧾 Chez le comptable"], ["dettes", "🧾 Dettes"], ["clients", "👤 Clients"], ["caisse", "🔒 Caisse"], ["stocks", labelStocksAdmin], ["fournisseurs", "🚚 Fournisseurs"], ["commerciaux", "🎯 Commerciaux"], ["equipe", labelEquipe], ["prospects", "🧲 Prospects"], ["parc", labelParc], ["travaux", "🛠 Travaux à crédit"], ["outillage", labelOutillage], ["rendez_vous", labelRdv], ["appels_offres", "📑 AO"], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["salaires", "💵 Salaires"], ["users", labelUsers], ["historique", "🕘 Historique"], ["parametres", "⚙ Paramètres"]]
     // ⚠ Le comptable N'A PAS 📲 WhatsApp (Timo, 20/09/2026, « 2a ») : l'onglet
     // était resté ici et s'ouvrait vide. Trouvé le 01/10/2026 en écrivant son
     // guide ; un contrôle compare désormais ces lignes à ONGLETS_ROLE.
@@ -1838,6 +1839,12 @@ export default function App() {
       {ongletsVisites.rendez_vous && !isClient && (
         <div className="anim-ecran" style={{ display: tab === "rendez_vous" ? "block" : "none" }}>
           <M.RendezVous db={db} save={save} profile={profile} preRempli={rdvPreRempli} onPreRempliLu={() => setRdvPreRempli(null)} />
+        </div>
+      )}
+      {/* 📑 AO — appels d'offres (15/12/2026) : les administrateurs seuls. */}
+      {ongletsVisites.appels_offres && isAdmin && (
+        <div className="anim-ecran" style={{ display: tab === "appels_offres" ? "block" : "none" }}>
+          <M.AppelsOffres db={db} save={save} profile={profile} />
         </div>
       )}
       {ongletsVisites.argent_recu && aDeLArgentRecu && (

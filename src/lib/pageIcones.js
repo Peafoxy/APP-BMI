@@ -45,7 +45,7 @@ const COULEURS = {
   stocks: "#fef3c7", ravitaillement: "#fef3c7", transfert: "#fef3c7", outillage: "#fef3c7",
   fournisseurs: "#e0e7ff",
   parc: "#ffedd5", travaux: "#ffedd5", primes_remises: "#ffedd5",
-  equipe: "#fce7f3", commerciaux: "#fce7f3", taches: "#fce7f3", rendez_vous: "#fce7f3", salaires: "#fce7f3",
+  equipe: "#fce7f3", commerciaux: "#fce7f3", taches: "#fce7f3", rendez_vous: "#fce7f3", appels_offres: "#fef3c7", salaires: "#fce7f3",
   salaire: "#fce7f3", users: "#fce7f3", commission: "#fce7f3", primes_recues: "#fce7f3",
   messages: "#cffafe",
   // 06/11/2026 (Timo : « mettre un vrai icône de WhatsApp ») : la tuile verte

@@ -16,7 +16,10 @@ export const TABLES = [...TABLES_V1, "audits", "prospects", "categories_prospect
   // 📅 Les RENDEZ-VOUS (12/10/2026) : une table que le serveur garde
   // (supabase/rendez-vous-1-table.sql) — un privé ne descend que chez son
   // auteur, un pro chez tout le personnel de l'espace.
-  "rendez_vous"];
+  "rendez_vous",
+  // 📑 Les APPELS D'OFFRES (15/12/2026) : une table réservée aux administrateurs
+  // (supabase/appels-offres-1-table.sql).
+  "appels_offres"];
 
 // Base locale IndexedDB : fonctionne toujours, même sans connexion
 export const idb = new Dexie("bmi-gestion-boutiques");
@@ -44,6 +47,8 @@ idb.version(7).stores({ groupes: "id" });
 idb.version(8).stores({ paie: "id" });
 // v9 : les rendez-vous (onglet 📅 Rendez-vous). Voir lib/rendezVous.js.
 idb.version(9).stores({ rendez_vous: "id" });
+// v10 : les appels d'offres (onglet 📑 AO). Voir lib/appelsOffres.js.
+idb.version(10).stores({ appels_offres: "id" });
 
 // Au tout premier lancement, remplit la base locale avec les données de départ.
 // Ces données ne sont PAS mises dans l'outbox : elles restent locales

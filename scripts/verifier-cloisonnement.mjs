@@ -15653,7 +15653,7 @@ titre("⚡ Un seul contrôle avant de lire (18/11/2026, quota de journaux Supaba
     && (sync.match(/secuMs: MARGE_HORLOGE_MS/g) || []).length === 2 && /lecturesTables\.set\(t, Date\.now\(\)\)/.test(sync) && /lecturesTables\.clear\(\)/.test(sync));
   test("★ le SQL absent (PGRST202 / 42883) ne casse rien : on lit comme avant et on ne redemande plus",
     /error\.code === "PGRST202" \|\| error\.code === "42883"/.test(sync) && /baseSansModifs = true/.test(sync) && /if \(baseSansModifs\) return null/.test(sync));
-  test("★ le SQL : lecture seule, avec les droits de la personne (invoker), fermée au visiteur, une table illisible OMISE, vingt tables + les suppressions = celles de l'application",
+  test("★ le SQL : lecture seule, avec les droits de la personne (invoker), fermée au visiteur, une table illisible OMISE, vingt et une tables + les suppressions = celles de l'application",
     /security invoker/.test(sql) && /revoke all on function public\.dernieres_modifs\(\) from anon/.test(sql) && /exception when others then/.test(sql) && !/security definer/.test(sql)
     && (() => { const tabs = [...sql.match(/array\[([\s\S]*?)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]).sort();
       const db = readFileSync("src/db.js", "utf8"); const noms = [...(db.match(/TABLES_V1 = \[([\s\S]*?)\]/)[1] + db.match(/export const TABLES = \[\.\.\.TABLES_V1, ([\s\S]*?)\];/)[1].replace(/\/\/.*$/gm, "")).matchAll(/"(\w+)"/g)].map((m) => m[1]).sort();
@@ -15687,7 +15687,7 @@ titre("📘 Les guides par poste suivent les VRAIS onglets de leur poste (01/10/
     dettes: [7], clients: [3], nouveau_client: [3], caisse: [6], stocks: [8], transfert: [9], ravitaillement: [9],
     fournisseurs: [10], commerciaux: [16], equipe: [16], commission: [16], primes_remises: [16], primes_recues: [16],
     prospects: [4], parc: [15], travaux: [15], taches: [15], outillage: [19], messages: [20], whatsapp: [20],
-    salaire: [18], salaires: [18], users: [2], parametres: [23], rendez_vous: [26],
+    salaire: [18], salaires: [18], users: [2], parametres: [23], rendez_vous: [26], appels_offres: [27],
   };
   const app = readFileSync("src/App.jsx", "utf8");
   const BRANCHE = {
@@ -19320,7 +19320,11 @@ titre("✍️ Les messages internes : la marque « écrit par » (securite-47, 0
     test("★ le pouvoir « ✅ Assigner des tâches » est LISTÉ pour l'assistant(e) : l'administrateur peut le lui retirer",
       R.ACTIONS_POUVOIR.find(([id]) => id === "act_taches")[2]("assistant_direction") && R.ROLES_TACHES.includes("assistant_direction"));
     const TABLES_SQL = [...readFileSync("supabase/securite-48-assistant-direction.sql", "utf8").match(/foreach t in array array\[([\s\S]*?)\]/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]).sort();
-    const TABLES_APP = R.TABLES.filter((t) => !AD.TABLES_ECRITES_PAR_ASSISTANT.includes(t)).sort();
+    // RETOURNÉ le 15/12/2026 : « appels_offres » (📑 AO) est refusée à tout
+    // compte qui n'est pas administrateur par SA PROPRE règle de lecture /
+    // écriture (supabase/appels-offres-1-table.sql) — le déclencheur de
+    // securite-48 n'a pas à la nommer ; l'application, elle, la garde bien.
+    const TABLES_APP = R.TABLES.filter((t) => !AD.TABLES_ECRITES_PAR_ASSISTANT.includes(t) && t !== "appels_offres").sort();
     test(`★★ LE COUPLE : la base (securite-48) refuse EXACTEMENT les tables que l'application lui interdit — application : ${TABLES_APP.length}, serveur : ${TABLES_SQL.length}`,
       TABLES_APP.join() === TABLES_SQL.join() && TABLES_SQL.length === 15);
     const base = { boutiques: [{ nom: "B" }], users: [
@@ -20991,6 +20995,77 @@ titre("🧾 LA FACTURE D'UN DEVIS EXÉCUTÉ (09/12/2026, « FACTURE, visible dè
   test("★ l'écran : le bouton 🧾 ne s'offre qu'à qui peut (rôle) sur un devis validé ou payé, dans la ligne Documents ; le geste revérifie ET n'écrit rien (aucun save)",
     /facture: peutSortirLaFacture\(profile\) && devisFacturable\(d\)/.test(tdv) && /\{reste\.pdf\}\{reste\.facture\}/.test(tdv) && /critiqueFacture\(profile, d\)/.test(tdv)
     && !/const sortirFacture[\s\S]*?save\(/.test((tdv.match(/const sortirFacture[\s\S]*?\n  \};/) || [""])[0]));
+}
+
+titre("📑 AO — les appels d'offres : la table réservée aux administrateurs, les dates clés, la création depuis un devis (15/12/2026, « Tout admin… TVA dans le paramétrage… »)");
+{
+  const sortieAO = join("node_modules", ".cache", `bmi-ao-${process.pid}.mjs`);
+  let R = null, err = "";
+  try {
+    await build({ entryPoints: ["scripts/_rendu-appels-offres.jsx"], bundle: true, format: "esm",
+      platform: "node", outfile: sortieAO, logLevel: "silent", jsx: "automatic", loader: { ".js": "jsx" },
+      define: { "import.meta.env": '{"VITE_SUPABASE_URL":"https://exemple.supabase.co","VITE_SUPABASE_ANON_KEY":"x","MODE":"test"}' },
+      external: ["react", "react-dom", "react-dom/server", "@supabase/supabase-js", "web-push"] });
+    R = await import(pathToFileURL(sortieAO).href);
+  } catch (e) { err = String(e && e.message || e).split("\n")[0]; }
+  try { unlinkSync(sortieAO); } catch {}
+  test("📑 l'écran AO se monte dans le banc" + (err ? ` (${err})` : ""), !!R);
+  if (R) {
+    const tim = { id: "u_t", nom: "TIMO", role: "admin", admin_principal: true, actif: true };
+    const ven = { id: "u_v", nom: "ANGELE", role: "vendeur", boutique: "DEMAKPOE", actif: true };
+    const cli = { id: "u_c", nom: "ECOLE ESSOR", role: "client", actif: true, devis: [
+      { id: "d1", date: "2026-11-02", total: 4500000, statut: "propose", besoins: { appareils: [{ nom: "Ampoule", qte: 10 }] } },
+      { id: "d2", date: "2026-11-03", total: 90000, statut: "propose", besoins: {} },
+      { id: "d3", date: "2026-11-04", total: 1000, statut: "sans_suite", besoins: { appareils: [{ nom: "X", qte: 1 }] } },
+    ] };
+    const ao = { id: "a1", reference: "DAO 002/2026", intitule: "Centre de santé", maitre_ouvrage: "CMS Segbe", statut: "preparation", dates: { visite: "2099-01-02", questions: "", depot: "2099-01-10" }, controle: {}, pieces: [{ id: "p1", nom: "RCCM", fait: true }, { id: "p2", nom: "NIF", fait: false }], formation: false, cree_le: "2026-12-01" };
+    const aoF = { ...ao, id: "a2", reference: "ESSAI FORMATION", formation: true };
+    const db = { users: [tim, ven, cli], boutiques: [{ id: "b", nom: "DEMAKPOE" }], appels_offres: [ao, aoF] };
+    let hT = "", hV = "", hNu = "";
+    try { hT = R.rendreAO(db, tim); hV = R.rendreAO(db, ven); hNu = R.rendreAO({ users: [tim], boutiques: [] }, tim); } catch (e) { err = String(e.message || e); }
+    test("★★ RENDU : l'administrateur voit son dossier, sa référence, ses pièces « 1 / 2 » et le bouton de création ; pas le dossier de formation" + (err ? ` (${err})` : ""),
+      hT.includes("DAO 002/2026") && hT.includes("Pièces : 1 / 2") && hT.includes("data-ao-ouvrir") && hT.includes("Nouvel appel d&#x27;offres") && !hT.includes("ESSAI FORMATION"));
+    test("★★ RENDU : un vendeur ne voit RIEN (l'écran ne rend rien, et la base ne lui envoie rien)", hV === "");
+    test("★ RENDU : sur une base nue (aucun dossier reçu), l'écran dit « Aucun appel d'offres » sans tomber", hNu.includes("data-ao-vide"));
+    const j = R.compteARebours;
+    test("★ compte à rebours : aujourd'hui, demain, dans 5 j, passée — lu sur la date donnée, jamais l'horloge de l'appareil",
+      j("2026-12-15", "2026-12-15").texte === "aujourd'hui" && j("2026-12-16", "2026-12-15").texte === "demain"
+      && j("2026-12-20", "2026-12-15").texte === "dans 5 j" && j("2026-12-20", "2026-12-15").urgence === "normal"
+      && j("2026-12-17", "2026-12-15").urgence === "urgent" && j("2026-12-13", "2026-12-15").urgence === "passee" && j("", "2026-12-15") === null && j("abc", "2026-12-15") === null);
+    const e = R.prochaineEcheance(ao, "2099-01-01");
+    test("★ la prochaine échéance est la plus proche À VENIR, et seulement en préparation",
+      e && e.cle === "visite" && R.prochaineEcheance({ ...ao, statut: "depose" }, "2099-01-01") === null
+      && R.prochaineEcheance(ao, "2099-01-05").cle === "depot");
+    test("★ critique : référence ou intitulé exigé, date mal écrite refusée, statut inconnu refusé",
+      !!R.critiqueAppelOffres({ reference: "", intitule: "", statut: "preparation", dates: {} })
+      && !!R.critiqueAppelOffres({ reference: "X", statut: "preparation", dates: { depot: "15/12/2026" } })
+      && !!R.critiqueAppelOffres({ reference: "X", statut: "zzz", dates: {} })
+      && R.critiqueAppelOffres({ reference: "X", statut: "preparation", dates: { depot: "2026-12-15" } }) === "");
+    const nu = R.nouvelAppelOffres({ id: "n", profile: tim, formation: true, maintenant: "2026-12-15" });
+    test("★ un dossier neuf : espace posé, sept pièces de départ, statut « préparation », aucun devis", nu.formation === true && nu.pieces.length === 7 && nu.statut === "preparation" && nu.devis === null && nu.par_id === "u_t");
+    const poss = R.devisSolairesPossibles([cli]);
+    test("★ les devis proposés : solaires seulement, sans suite écartés, le plus récent d'abord (d1 seul : d2 n'a pas d'appareils, d3 est classé sans suite)", poss.length === 1 && poss[0].devis.id === "d1");
+    const dep = R.depuisDevis(nu, cli, cli.devis[0]);
+    test("★ créé depuis un devis : le dossier garde la RÉFÉRENCE (client, devis, total), pas une copie des appareils", dep.devis.devis_id === "d1" && dep.devis.total === 4500000 && dep.maitre_ouvrage === "ECOLE ESSOR" && !("besoins" in dep) && !JSON.stringify(dep).includes("Ampoule"));
+    const propre = R.nettoyerAppelOffres({ ...nu, reference: "  DAO   1  ", pieces: [{ id: "x", nom: "  ", fait: true }, { id: "y", nom: "NIF", fait: 1 }] });
+    test("★ nettoyer : textes bornés, pièce sans nom retirée, case = vrai ou faux", propre.reference === "DAO 1" && propre.pieces.length === 1 && propre.pieces[0].fait === true);
+    test("★ appelsOffresVisibles : le mur (formation / réel) et l'administrateur seul",
+      R.appelsOffresVisibles([ao, aoF], tim, false).length === 1 && R.appelsOffresVisibles([ao, aoF], tim, true)[0].id === "a2" && R.appelsOffresVisibles([ao, aoF], ven, false).length === 0);
+    test("★ l'onglet est celui de l'administrateur SEUL (ONGLETS_ROLE)",
+      Object.entries(R.ONGLETS_ROLE).every(([r, l]) => (r === "admin") === l.includes("appels_offres")));
+    const sqlAO = readFileSync("supabase/appels-offres-1-table.sql", "utf8");
+    const appC = readFileSync("src/App.jsx", "utf8"), dbJs = readFileSync("src/db.js", "utf8"), scr = readFileSync("src/screens/AppelsOffres.jsx", "utf8");
+    test("★ la base : réservée aux administrateurs, fermée au visiteur, mur de l'espace, auteur et espace figés, lecture seule, écriture groupée et contrôle des modifications à jour, aucun rollback",
+      /= ''admin''/.test(sqlAO) && /revoke all on public\.appels_offres from anon/.test(sqlAO) && /espace_cloisonnement/.test(sqlAO) && /role_lecture_seule/.test(sqlAO)
+      && /'paie', 'rendez_vous', 'appels_offres'/.test(sqlAO) && /'paie','rendez_vous','appels_offres'/.test(sqlAO) && /l''auteur et l''espace/.test(sqlAO) && !/rollback/i.test(sqlAO)
+      && /"tester-appels-offres": "bash scripts\/tester-appels-offres-sql\.sh"/.test(readFileSync("package.json", "utf8")));
+    test("★ branchement : la table est synchronisée (db.js, Dexie 10), l'écran n'est monté que pour l'administrateur, et le geste revérifie le droit d'écrire",
+      /"appels_offres"\]/.test(dbJs) && /idb\.version\(10\)\.stores\(\{ appels_offres: "id" \}\)/.test(dbJs)
+      && /ongletsVisites\.appels_offres && isAdmin/.test(appC) && /M\.AppelsOffres/.test(appC)
+      && /const ranger = \(ao, message, apres\) => \{\s*\n\s*if \(bloquerSiLecture\(db, profile\)\) return;/.test(scr)
+      && /if \(!peutVoirAppelsOffres\(profile\)\) return null;/.test(scr));
+    test("★ la suppression : motif obligatoire, confirmation, jamais un bouton rond (charte)", /Pourquoi supprimer l'appel d'offres/.test(scr) && /if \(!motif \|\| !motif\.trim\(\)\) return;/.test(scr) && !/BoutonRond|boutonAction/.test(scr));
+  }
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);

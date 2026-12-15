@@ -1,7 +1,7 @@
 {
   "name": "bmi-gestion-boutiques",
   "private": true,
-  "version": "2.101.875",
+  "version": "2.101.876",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -36,6 +36,7 @@
     "tester-devis-chantiers": "bash scripts/tester-devis-chantiers-sql.sh",
     "tester-paie": "bash scripts/tester-paie-sql.sh",
     "tester-rendez-vous": "bash scripts/tester-rendez-vous-sql.sh",
+    "tester-appels-offres": "bash scripts/tester-appels-offres-sql.sh",
     "verifier-imports": "bash scripts/verifier-imports.sh",
     "tester-rapprochement": "bash scripts/tester-rapprochement.sh",
     "tester-client-lecture": "bash scripts/tester-client-lecture-sql.sh",
