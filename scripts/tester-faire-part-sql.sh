@@ -118,5 +118,25 @@ essai "l'éditeur SQL (jeton vide) vide une table : le faire-part TRUNCATE passe
   "set local request.jwt.claims = ''; set local role postgres; truncate public.ventes; select count(*) from public.tombstones where record_id='__TRUNCATE__';"
 
 echo
+echo "── LES NOUVELLES TABLES (securite-55 : rendez-vous, appels d'offres) ──"
+psql -h /tmp -p $PORT -U postgres -d bmi -q -v ON_ERROR_STOP=1 -c "
+create table if not exists public.rendez_vous (id text primary key, data jsonb, updated_at timestamptz default now());
+create table if not exists public.appels_offres (id text primary key, data jsonb, updated_at timestamptz default now());
+grant all on public.rendez_vous, public.appels_offres to authenticated;
+insert into public.appels_offres (id, data) values ('ao_vivant','{}') on conflict do nothing;" >/dev/null
+FP_AO_FANTOME="with x as (insert into public.tombstones (id, table_name, record_id) values ('appels_offres:ao_parti','appels_offres','ao_parti') returning 1) select count(*) from x;"
+FP_AO_VIVANT="with x as (insert into public.tombstones (id, table_name, record_id) values ('appels_offres:ao_vivant','appels_offres','ao_vivant') returning 1) select count(*) from x;"
+FP_RDV="with x as (insert into public.tombstones (id, table_name, record_id) values ('rendez_vous:r_parti','rendez_vous','r_parti') returning 1) select count(*) from x;"
+essai "AVANT securite-55 : le faire-part d'un appel d'offres supprimé est refusé (le défaut de la capture)" "REFUSE" "$ADMIN" "$FP_AO_FANTOME"
+psql -h /tmp -p $PORT -U postgres -d bmi -q -v ON_ERROR_STOP=1 -f supabase/securite-55-faire-part-nouvelles-tables.sql >/dev/null
+essai "APRÈS : le faire-part d'un appel d'offres SUPPRIMÉ passe" "PERMIS" "$ADMIN" "$FP_AO_FANTOME"
+essai "APRÈS : celui d'un rendez-vous supprimé passe aussi" "PERMIS" "$VENDEUR" "$FP_RDV"
+essai "★ un faire-part sur un appel d'offres qui existe ENCORE reste refusé (un mensonge)" "REFUSE" "$ADMIN" "$FP_AO_VIVANT"
+essai "★ une table inconnue reste refusée" "REFUSE" "$VENDEUR" \
+  "with x as (insert into public.tombstones (id, table_name, record_id) values ('wifi:2','wifi_clients','2') returning 1) select count(*) from x;"
+essai "★ un CLIENT ne dépose toujours aucun faire-part" "REFUSE" "$CLIENT" "$FP_AO_FANTOME"
+if psql -h /tmp -p $PORT -U postgres -d bmi -q -v ON_ERROR_STOP=1 -f supabase/securite-55-faire-part-nouvelles-tables.sql >/dev/null 2>&1; then ok=$((ok+1)); echo "  ✓ relancer securite-55 est sans danger"; else ko=$((ko+1)); echo "  ✗ le second passage a échoué"; fi
+
+echo
 if [ $ko -eq 0 ]; then echo "✅  $ok vérification(s) passée(s), 0 en échec."; exit 0;
 else echo "❌  $ko vérification(s) EN ÉCHEC sur $((ok+ko))."; exit 1; fi

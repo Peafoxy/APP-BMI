@@ -21064,6 +21064,16 @@ titre("📑 AO — les appels d'offres : la table réservée aux administrateurs
       && /ongletsVisites\.appels_offres && isAdmin/.test(appC) && /M\.AppelsOffres/.test(appC)
       && /const ranger = \(ao, message, apres\) => \{\s*\n\s*if \(bloquerSiLecture\(db, profile\)\) return;/.test(scr)
       && /if \(!peutVoirAppelsOffres\(profile\)\) return null;/.test(scr));
+    {
+      // 16/12/2026 : supprimer un appel d'offres était refusé (« Faire-part sur une
+      // table inconnue ») — la liste de securite-3 ne connaissait pas les tables
+      // nées après elle. Le dernier script qui pose la fonction les nomme TOUTES.
+      const fp = readFileSync("supabase/securite-55-faire-part-nouvelles-tables.sql", "utf8");
+      const liste = [...fp.match(/new\.table_name not in \(([\s\S]*?)\) then/)[1].matchAll(/'(\w+)'/g)].map((m) => m[1]).sort();
+      const attendues = R.TABLES_SYNC.slice().sort();
+      test(`★ securite-55 : la liste des faire-part = toutes les tables synchronisées (${attendues.length}) — une table nouvelle qu'on oublie ici ne se supprime plus`,
+        JSON.stringify(liste) === JSON.stringify(attendues) && /liste_a_jour/.test(fp));
+    }
     test("★ la suppression : motif obligatoire, confirmation, jamais un bouton rond (charte)", /Pourquoi supprimer l'appel d'offres/.test(scr) && /if \(!motif \|\| !motif\.trim\(\)\) return;/.test(scr) && !/BoutonRond|boutonAction/.test(scr));
   }
 }

@@ -7,5 +7,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { AppelsOffres } from "../src/screens/AppelsOffres.jsx";
 export * from "../src/lib/appelsOffres.js";
 export { ONGLETS_ROLE } from "../src/lib/calculs.js";
+export { TABLES as TABLES_SYNC } from "../src/db.js";
 
 export const rendreAO = (db, profile) => renderToStaticMarkup(React.createElement(AppelsOffres, { db, profile, save: () => {} }));
