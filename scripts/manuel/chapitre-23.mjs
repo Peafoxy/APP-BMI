@@ -57,7 +57,7 @@ export const CHAPITRE = {
       ["p", "**⚙ Paramètres** est le dernier onglet de l'administrateur. L'écran est rangé en onglets, du plus courant au plus lourd :"],
       ["table", { entetes: ["Onglet", "Ce qu'on y règle"], largeurs: [2700, 6600], lignes: [
         ["🏪 Boutiques", "👁 Je regarde (principal), Ajouter une boutique, le tableau des boutiques et leurs boutons."],
-        ["🗂 Catalogue & devis", "Taux de parrainage, domaines et familles, rail, stock à prévoir, limite de remise sans administrateur, frottements du forage, banques, assistant WhatsApp, note du dimensionnement."],
+        ["🗂 Catalogue & devis", "Taux de parrainage, domaines et familles, rail, stock à prévoir, limite de remise sans administrateur, TVA des appels d'offres, frottements du forage, banques, assistant WhatsApp, note du dimensionnement."],
         ["🔌 Appareils", "La liste des appareils du volet solaire, et « À classer » (le nombre s'affiche sur l'onglet)."],
         ["🎨 Apparence", "L'écran de connexion, la fenêtre de verrouillage, le fond de la page d'icônes, le cachet (principal)."],
         ["💾 Données", "Sauvegarde de secours, sauvegarde automatique toutes les heures, synchronisation forcée."],
@@ -108,6 +108,7 @@ export const CHAPITRE = {
         "**🗂 Domaines et familles** : Solaire et Garage savent calculer ; un domaine créé est **sans calcul** et apparaît tout de suite dans ☀️ Dimensionnement. Ajouter une famille (Entrée), la retirer (×). Seul un domaine libre se supprime.",
         "**🔩 Rail** : le prix du mètre et la longueur d'une barre (4,2 m d'office) ; l'exemple « 10 panneaux → 22 m → 6 barres » se recalcule sous vos yeux. Les devis déjà envoyés gardent leur prix.",
         "**📦 Stock à prévoir** : le nombre de jours de ventes que propose « À réapprovisionner » (21 d'office).",
+        "**📑 TVA des appels d'offres** (16/12/2026) : le taux de TVA ajouté à l'offre financière de l'onglet 📑 AO (18 % proposé, **à faire confirmer par le comptable**, 0 = sans TVA ; 40 au plus). Administrateur. **Il ne sert qu'à 📑 AO** : BMI n'ajoute pas de TVA sur ses reçus ni ses devis.",
         "**🏷 Limite de remise sans administrateur** (29/10/2026) : au-delà de ce pourcentage (3 % d'office), une remise — générale, de ligne, sur un devis, une vente, une proforma, une commande ou des travaux à crédit — est réservée à l'administrateur. Se monte ou se baisse à tout moment ; le serveur applique la MÊME limite. Au-delà, sur une vente, le vendeur ou le gérant peut **demander** une remise ponctuelle : tout administrateur l'accorde depuis 💰 Ventes (« 🏷 Remises à autoriser »), pour ce panier seulement (chapitre 5).",
         "**💳 Remise de la carte de fidélité (%)** (29/10/2026, **administrateur principal seul**) : la remise COMMUNE de toutes les cartes de fidélité (3 % d'office, 50 % au plus). Changez-la : toutes les cartes qui la suivent l'appliquent au prochain scan, sans rien réimprimer (la carte ne porte aucun pourcentage). Une carte qui a **sa remise à lui** (👥 Utilisateurs ou 📋 Clients → 💳 → ✏️ Changer la remise) ne bouge pas ; « 🏷 Suivre la remise commune » la ramène. Le serveur applique le même chiffre (chapitres 3 et 5).",
         "**💧 Frottements dans le tuyau (%)** : l'estimation ajoutée à la hauteur à vaincre dans « Quelle pompe pour ce forage ? ».",

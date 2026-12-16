@@ -4,6 +4,7 @@
 // principal et réinitialisation (réservée au logiciel Windows
 // et à l'admin principal — helpers dans lib/calculs.js).
 // ============================================================
+import { tvaDesBoutiques, critiqueTva, TVA_AO_MAX } from "../lib/appelsOffres";
 import { useState, useEffect, Fragment } from "react";
 import { maintenantISO } from "../lib/horloge";
 import { CarteChoixPosition } from "../components/Carte";
@@ -636,6 +637,19 @@ export function Parametres({ db, save, setDb, profile, dossierAuto, setDossierAu
   // diminuer à tout moment »). UN chiffre pour toutes les boutiques, rangé
   // comme la durée de stock visée — administrateur, et le serveur applique
   // la MÊME limite (securite-42).
+  // 📑 LE TAUX DE TVA DES APPELS D'OFFRES (16/12/2026, « TVA à renseigner dans
+  // le paramétrage »). Il ne sert QU'à l'offre financière de l'onglet 📑 AO :
+  // BMI n'est pas enregistré pour la TVA, jamais sur un reçu ni un devis.
+  const [tvaAoSaisie, setTvaAoSaisie] = useState(String(tvaDesBoutiques(db.boutiques)));
+  const enregistrerTvaAo = () => {
+    if (refuserSaufAdmin(profile, "Modifier le taux de TVA des appels d'offres")) return;
+    if (bloquerSiLecture(db, profile)) return;
+    const motif = critiqueTva(tvaAoSaisie);
+    if (motif) { uAlert(motif); return; }
+    const v = Number(String(tvaAoSaisie).replace(",", "."));
+    save({ ...db, boutiques: db.boutiques.map((b) => ({ ...b, tva_ao_pct: v })) }, `Taux de TVA des appels d'offres fixé à ${v} %`);
+    uAlert(`✅ La TVA des appels d'offres est de ${v} %${v === 0 ? " (sans TVA)" : ""}.\n\nElle ne s'applique qu'à l'onglet 📑 AO : les reçus et les devis n'en portent pas.`);
+  };
   const [plafondRemiseSaisi, setPlafondRemiseSaisi] = useState(String(plafondRemise(db)));
   const enregistrerPlafondRemise = () => {
     if (refuserSaufAdmin(profile, "Modifier la limite de remise sans administrateur")) return;
@@ -1913,6 +1927,15 @@ export function Parametres({ db, save, setDb, profile, dossierAuto, setDossierAu
               <input type="number" min="0" max="100" step="0.5" className={inputCls + " w-24"} value={tauxParr} onChange={(e) => setTauxParr(e.target.value)} />
             </Field>
             <button onClick={enregistrerTauxParrainage} className={btnDark}>✅ Enregistrer le taux</button>
+          </div>)}
+
+        {carteReglage("tva-ao", "📑 TVA des appels d'offres",
+          <>Le taux de TVA ajouté à l'offre financière d'un appel d'offres (HT, TVA, TTC). 18 % est proposé : à faire confirmer par votre comptable. Mettez 0 pour une offre sans TVA. Ce taux ne sert qu'à l'onglet 📑 AO : BMI n'ajoute pas de TVA sur ses reçus ni ses devis.</>,
+          <div className="flex gap-2 items-end flex-wrap">
+            <Field label="TVA (%)">
+              <input type="number" min="0" max={TVA_AO_MAX} step="0.5" className={inputCls + " w-24"} value={tvaAoSaisie} onChange={(e) => setTvaAoSaisie(e.target.value)} />
+            </Field>
+            <button onClick={enregistrerTvaAo} className={btnDark}>✅ Enregistrer la TVA</button>
           </div>)}
 
         {carteReglage("plafond-remise", "🏷 Limite de remise sans administrateur",

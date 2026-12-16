@@ -3951,7 +3951,8 @@ titre("Vague 3, étape 2 (application) : chaque geste d'argent revérifie son r�
   test("★★ ⚙ Paramètres → 🗂 Catalogue & devis COMPACT (18/11/2026) : six réglages en cases de même taille (carteReglage, h-full), domaines en tableau qui se déplie (et cartes sur téléphone), banques et note repliables, l'assistant en blocs repliés — explications derrière le « i », droits inchangés",
     (() => { const pa = readFileSync("src/screens/Parametres.jsx", "utf8");
       const cartes = (pa.match(/\{(?:jeSuisPrincipal && )?carteReglage\("/g) || []).length;
-      return cartes === 9 && /data-blocs-reglages/.test(pa) && /data-blocs-catalogue/.test(pa)
+      // RETOURNÉ le 16/12/2026 : dix cartes — la TVA des appels d'offres (📑 AO) s'ajoute.
+      return cartes === 10 && /data-blocs-reglages/.test(pa) && /data-blocs-catalogue/.test(pa)
         && /const carteReglage = \(cle, titre, explication, contenu\) => \(\s*<div className="[^"]*h-full" data-reglage=\{cle\}>/.test(pa)
         && /const \[domaineDeplie, setDomaineDeplie\] = useState\(null\);/.test(pa) && /data-domaines-cartes/.test(pa) && /data-domaine-detail=/.test(pa)
         && /<CarteRepliable titre="☀️ Note affichée sous le dimensionnement" ouvertParDefaut=\{false\}/.test(pa)
@@ -21073,6 +21074,55 @@ titre("📑 AO — les appels d'offres : la table réservée aux administrateurs
       const attendues = R.TABLES_SYNC.slice().sort();
       test(`★ securite-55 : la liste des faire-part = toutes les tables synchronisées (${attendues.length}) — une table nouvelle qu'on oublie ici ne se supprime plus`,
         JSON.stringify(liste) === JSON.stringify(attendues) && /liste_a_jour/.test(fp));
+    }
+    {
+      // 💰 L'OFFRE FINANCIÈRE (étape 2, morceau A, 16/12/2026)
+      const L = R.montantEnLettres;
+      test("★ le total EN LETTRES : 71, 80, 1 000, 1 080, 2 millions, 72 790 070 — accords du français (quatre-vingts, deux cents, « de francs » après un million rond)",
+        L(1) === "Un franc CFA" && L(71) === "Soixante et onze francs CFA" && L(80) === "Quatre-vingts francs CFA" && L(1000) === "Mille francs CFA"
+        && L(1080) === "Mille quatre-vingts francs CFA" && L(200) === "Deux cents francs CFA" && L(2000000) === "Deux millions de francs CFA"
+        && L(80000000) === "Quatre-vingts millions de francs CFA" && L(2500000) === "Deux millions cinq cent mille francs CFA"
+        && L(43384470) === "Quarante-trois millions trois cent quatre-vingt-quatre mille quatre cent soixante-dix francs CFA"
+        && L(72790070) === "Soixante-douze millions sept cent quatre-vingt-dix mille soixante-dix francs CFA");
+      const pr = { lignes: [{ qte: 2, pu: 100000 }, { qte: 1, pu: 50000 }], installation: { mode: "pct", valeur: 10 }, transport: { mode: "montant", valeur: 15000 }, remise: { mode: "pct", valeur: 5 } };
+      const c = R.calculerProposition(pr, 18);
+      test("★ le calcul : articles 250 000 + transport 15 000 + installation 10 % (25 000) − remise 5 % (12 500) = HT 277 500 ; TVA 18 % = 49 950 ; TTC 327 450",
+        c.articles === 250000 && c.transport === 15000 && c.installation === 25000 && c.remise === 12500 && c.ht === 277500 && c.tva === 49950 && c.ttc === 327450);
+      test("★ la TVA se calcule sur le HT, à 0 % elle disparaît ; la remise ne dépasse jamais les articles ; un prix négatif ne compte pas",
+        R.calculerProposition(pr, 0).tva === 0 && R.calculerProposition(pr, 0).ttc === 277500
+        && R.calculerProposition({ lignes: [{ qte: 1, pu: 1000 }], remise: { mode: "montant", valeur: 99999 } }, 18).remise === 1000
+        && R.calculerProposition({ lignes: [{ qte: 1, pu: -500 }, { qte: 1, pu: 1000 }] }, 0).articles === 1000);
+      test("★ le taux de TVA : 18 % d'office, celui des boutiques quand il est réglé (0 compris), jamais au-delà de 40 ; contrôle du champ",
+        R.tvaDesBoutiques([]) === 18 && R.tvaDesBoutiques([{ nom: "B" }]) === 18 && R.tvaDesBoutiques([{ tva_ao_pct: 0 }]) === 0 && R.tvaDesBoutiques([{ tva_ao_pct: 7.5 }]) === 7.5
+        && R.tvaDesBoutiques([{ tva_ao_pct: 90 }]) === 18 && !!R.critiqueTva("") && !!R.critiqueTva("abc") && !!R.critiqueTva("41") && R.critiqueTva("0") === "" && R.critiqueTva("18") === "");
+      const devisL = { lignes: [
+        { categorie: "Panneaux solaires", article: "Panneau 550W", qte: 4, pu: 150000, produit_id: "p1" },
+        { categorie: "Installation", article: "Frais d'installation (10 %)", qte: 1, pu: 60000 },
+        { categorie: "Transport", article: "Transport / livraison", qte: 1, pu: 10000 },
+        { categorie: "Remise", article: "Remise (3 %)", qte: 1, pu: -5000 },
+        { categorie: "À compléter", article: "Mât", qte: 1, pu: 0, cf_visite: true },
+      ] };
+      const rep = R.lignesDepuisDevis(devisL, (i) => `l${i}`);
+      test("★ reprendre le matériel du devis : les ARTICLES seulement, au prix du devis (jamais l'installation, le transport, la remise ni un élément « cf. visite »)",
+        rep.length === 1 && rep[0].designation === "Panneau 550W" && rep[0].qte === 4 && rep[0].pu === 150000 && rep[0].produit_id === "p1");
+      test("★ critique d'une proposition : un nom, une désignation, une quantité > 0, un prix ≥ 0, un pourcentage ≤ 100",
+        !!R.critiqueProposition({ nom: "", lignes: [] }) && !!R.critiqueProposition({ nom: "A", lignes: [{ designation: "", qte: 1, pu: 1 }] })
+        && !!R.critiqueProposition({ nom: "A", lignes: [{ designation: "X", qte: 0, pu: 1 }] }) && !!R.critiqueProposition({ nom: "A", lignes: [{ designation: "X", qte: 1, pu: -1 }] })
+        && !!R.critiqueProposition({ nom: "A", lignes: [], remise: { mode: "pct", valeur: 150 } }) && R.critiqueProposition({ nom: "A", lignes: [{ designation: "X", qte: 1, pu: 5 }] }) === ""
+        && !!R.critiqueAppelOffres({ reference: "X", statut: "preparation", dates: {}, propositions: [{ nom: "", lignes: [] }] }));
+      const aoP = { ...ao, id: "a3", reference: "DAO P", devis: { client_id: "u_c", devis_id: "d1", client_nom: "ECOLE ESSOR", total: 4500000 },
+        propositions: [{ id: "pr1", nom: "Ultra-prioritaires", lignes: [{ id: "l1", designation: "Panneau 550W", qte: 4, pu: 150000, produit_id: "" }], installation: { mode: "pct", valeur: 10 }, transport: { mode: "montant", valeur: 0 }, remise: { mode: "montant", valeur: 0 } }] };
+      let hO = "";
+      try { hO = R.rendreAO({ ...db, appels_offres: [aoP], boutiques: [{ id: "b", nom: "DEMAKPOE", tva_ao_pct: 18 }], produits: [] }, tim, "a3"); } catch (e) { hO = `ERREUR ${e.message}`; }
+      test("★★ RENDU : le dossier ouvert montre sa proposition, ses lignes, HT 660 000 / TVA 118 800 / TTC 778 800, le total en lettres et le bouton « Reprendre le matériel du devis » (le devis lié existe)",
+        hO.includes("data-ao-offre-financiere") && hO.includes("Ultra-prioritaires") && hO.includes("data-ao-ligne=\"l1\"") && /data-ao-ht[^>]*>660[\s  ]000/.test(hO)
+        && /data-ao-tva[^>]*>118[\s  ]800/.test(hO) && /data-ao-ttc[^>]*>778[\s  ]800/.test(hO) && hO.includes("Sept cent soixante-dix-huit mille huit cents francs CFA") && hO.includes("data-ao-reprendre-devis"));
+      const scrO = readFileSync("src/screens/AppelsOffres.jsx", "utf8"), parO = readFileSync("src/screens/Parametres.jsx", "utf8");
+      test("★ le bouton « Reprendre le matériel du devis » ne s'offre que si le devis lié existe, lit LES MÊMES règles (lignesDepuisDevis) ; le stock cherché est celui des boutiques de l'espace regardé",
+        /\{devisLie && \(/.test(scrO) && /lignesDepuisDevis\(devisLie/.test(scrO) && /boutiquesVisibles\(db, profile, boutiquesVente\(db\)\)\.filter\(\(b\) => !!b\.formation === !!ao\.formation\)/.test(scrO));
+      test("★ ⚙ Paramètres : le taux de TVA des appels d'offres est un réglage de l'administrateur (revérifié dans le geste), écrit sur les boutiques, jamais lu par un reçu ni un devis",
+        /refuserSaufAdmin\(profile, "Modifier le taux de TVA des appels d'offres"\)/.test(parO) && /tva_ao_pct: v/.test(parO) && /carteReglage\("tva-ao"/.test(parO)
+        && execSync("grep -rl 'tva_ao_pct' src | grep -v appelsOffres.js | grep -v Parametres.jsx || true").toString().trim() === "");
     }
     test("★ la suppression : motif obligatoire, confirmation, jamais un bouton rond (charte)", /Pourquoi supprimer l'appel d'offres/.test(scr) && /if \(!motif \|\| !motif\.trim\(\)\) return;/.test(scr) && !/BoutonRond|boutonAction/.test(scr));
   }

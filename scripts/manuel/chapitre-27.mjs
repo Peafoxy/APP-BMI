@@ -31,7 +31,8 @@ export const CHAPITRE = {
         "changer le **statut** (en préparation, déposé, gagné, perdu).",
       ]],
       ["regle", "**Les dossiers ne se lisent que chez les administrateurs.** Ce n'est pas l'écran qui les cache : la base ne les envoie pas aux autres appareils."],
-      ["note", "Cette première version tient le **dossier** (fiche, dates, contrôle, pièces). L'offre technique, l'offre financière et le PDF à déposer viennent ensuite."],
+      ["note", "Cette version tient le **dossier** (fiche, dates, contrôle, pièces) et l'**offre financière**. L'offre technique et le PDF à déposer viennent ensuite."],
+      ["p", "L'**offre financière** : une ou plusieurs **propositions** (par exemple « Ultra-prioritaires » et « Prioritaires »), chacune avec ses lignes, son transport, son installation, sa remise, et son total **HT, TVA, TTC écrit aussi en lettres**."],
     ]},
 
     { titre: "Qui peut l'utiliser", blocs: [
@@ -56,6 +57,7 @@ export const CHAPITRE = {
         { titre: "Les dates clés", texte: "Visite du site, dernière date pour les questions, dépôt de l'offre. Une date vide n'est pas comptée." },
         { titre: "Créer le dossier", texte: "Les **pièces administratives** de départ sont proposées (RCCM, NIF, attestations…) : on les corrige à l'ouverture." },
         { titre: "▸ Ouvrir le dossier, puis 💾 Enregistrer", texte: "Changer le statut, les dates, la fiche de contrôle, cocher les pièces obtenues, ajouter ou retirer une pièce, écrire des notes internes." },
+        { titre: "💰 Offre financière", texte: "Dans le dossier ouvert : **➕ Ajouter une proposition**, puis ses lignes. Un article se **cherche dans le stock** d'une boutique (son prix de vente est repris, **modifiable**) ou se tape en **ligne libre**. Si le dossier vient d'un devis solaire, **↧ Reprendre le matériel du devis** remplit les lignes (les articles seulement, au prix du devis, jamais ses frais). Le **transport**, l'**installation** (10 % d'office) et la **remise** se donnent en % ou en montant libre. Les totaux se mettent à jour tout seuls. Une proposition se **duplique** ou se **retire**." },
         { titre: "🗑 Supprimer le dossier", texte: "**Motif obligatoire**, puis une confirmation. La suppression est définitive ; le motif reste dans le journal." },
       ]],
     ]},
@@ -75,6 +77,7 @@ export const CHAPITRE = {
       ["ul", [
         "**Le compte à rebours** (« demain », « dans 5 j », « passée depuis 2 j ») se calcule sur l'**heure du serveur**, jamais celle de l'appareil ; il passe au rouge à 3 jours ou moins.",
         "**Seule la prochaine date à venir** s'affiche sur la liste, et seulement tant que le dossier est « en préparation ».",
+        "**Le total** : articles + transport + installation − remise = **HT** ; la **TVA** se calcule sur le HT ; le **TTC** s'écrit aussi en lettres. La remise ne dépasse jamais les articles.",
         "**Rien n'est envoyé** à personne : ni message, ni notification (un rappel la veille de la date de dépôt pourra venir plus tard).",
         "Les dossiers ont **leur propre table** : si elle n'existe pas encore sur le serveur, l'écran le dit en haut et rien ne s'enregistre.",
       ]],
@@ -84,7 +87,7 @@ export const CHAPITRE = {
       ["table", { entetes: ["Module", "Le lien"], largeurs: [3100, 6200], lignes: [
         ["☀️ Dimensionnement (ch. 11)", "Le devis solaire dont on part : client, date, total."],
         ["📋 Tous les devis (ch. 13)", "Le devis d'origine y reste intact."],
-        ["⚙ Paramètres (ch. 23)", "Plus tard : le taux de TVA, la présentation de BMI et les références."],
+        ["⚙ Paramètres (ch. 23)", "Le **taux de TVA** de l'offre financière (carte « 📑 TVA des appels d'offres »). Plus tard : la présentation de BMI et les références."],
       ]}],
     ]},
 
@@ -120,6 +123,7 @@ export const CHAPITRE = {
         "Ouvrir un dossier sans devis, avec les trois dates.",
         "En ouvrir un second à partir d'un devis solaire.",
         "Cocher deux pièces, remplir la fiche de contrôle, enregistrer.",
+        "Créer une proposition avec deux articles du stock et une ligne libre ; lire le HT, la TVA, le TTC et le total en lettres.",
         "Passer un dossier en « Déposé », puis le supprimer avec un motif.",
       ]],
       ["h3", "Questions de contrôle"],
@@ -140,6 +144,7 @@ export const CHAPITRE = {
       "Crée un dossier depuis un devis solaire",
       "Coche les pièces obtenues et remplit la fiche de contrôle",
       "Change le statut et enregistre",
+      "Compose une proposition et lit ses totaux",
       "Supprime avec un motif",
       "Répond juste aux six questions de la rubrique 11",
     ],
