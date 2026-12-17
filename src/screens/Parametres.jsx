@@ -4,7 +4,7 @@
 // principal et réinitialisation (réservée au logiciel Windows
 // et à l'admin principal — helpers dans lib/calculs.js).
 // ============================================================
-import { tvaDesBoutiques, critiqueTva, TVA_AO_MAX } from "../lib/appelsOffres";
+import { tvaDesBoutiques, critiqueTva, TVA_AO_MAX, presentationBmi, referencesBmi, PRESENTATION_MAX, REFERENCES_MAX } from "../lib/appelsOffres";
 import { useState, useEffect, Fragment } from "react";
 import { maintenantISO } from "../lib/horloge";
 import { CarteChoixPosition } from "../components/Carte";
@@ -649,6 +649,15 @@ export function Parametres({ db, save, setDb, profile, dossierAuto, setDossierAu
     const v = Number(String(tvaAoSaisie).replace(",", "."));
     save({ ...db, boutiques: db.boutiques.map((b) => ({ ...b, tva_ao_pct: v })) }, `Taux de TVA des appels d'offres fixé à ${v} %`);
     uAlert(`✅ La TVA des appels d'offres est de ${v} %${v === 0 ? " (sans TVA)" : ""}.\n\nElle ne s'applique qu'à l'onglet 📑 AO : les reçus et les devis n'en portent pas.`);
+  };
+  const [presentationSaisie, setPresentationSaisie] = useState(presentationBmi(db.boutiques));
+  const [referencesSaisies, setReferencesSaisies] = useState(referencesBmi(db.boutiques));
+  const enregistrerPresentationAo = () => {
+    if (refuserSaufAdmin(profile, "Modifier la présentation de BMI des appels d'offres")) return;
+    if (bloquerSiLecture(db, profile)) return;
+    save({ ...db, boutiques: db.boutiques.map((b) => ({ ...b, presentation_bmi: presentationSaisie.slice(0, PRESENTATION_MAX), references_bmi: referencesSaisies.slice(0, REFERENCES_MAX) })) },
+      "Présentation de BMI et références des appels d'offres enregistrées");
+    uAlert("✅ La présentation de BMI et les références sont enregistrées. Elles s'ajouteront à l'offre technique des PDF d'appel d'offres.");
   };
   const [plafondRemiseSaisi, setPlafondRemiseSaisi] = useState(String(plafondRemise(db)));
   const enregistrerPlafondRemise = () => {
@@ -1936,6 +1945,18 @@ export function Parametres({ db, save, setDb, profile, dossierAuto, setDossierAu
               <input type="number" min="0" max={TVA_AO_MAX} step="0.5" className={inputCls + " w-24"} value={tvaAoSaisie} onChange={(e) => setTvaAoSaisie(e.target.value)} />
             </Field>
             <button onClick={enregistrerTvaAo} className={btnDark}>✅ Enregistrer la TVA</button>
+          </div>)}
+
+        {carteReglage("presentation-ao", "📑 Présentation de BMI et références (appels d'offres)",
+          <>Les deux textes qui terminent l'offre technique d'un dossier d'appel d'offres : qui est BMI TOGO, puis la liste de vos références (une par ligne). Ils ne servent qu'à l'onglet 📑 AO.</>,
+          <div className="space-y-2">
+            <Field label="Présentation de BMI TOGO">
+              <textarea className={inputCls} rows={5} maxLength={PRESENTATION_MAX} value={presentationSaisie} onChange={(e) => setPresentationSaisie(e.target.value)} />
+            </Field>
+            <Field label="Références (une par ligne)">
+              <textarea className={inputCls} rows={5} maxLength={REFERENCES_MAX} value={referencesSaisies} onChange={(e) => setReferencesSaisies(e.target.value)} />
+            </Field>
+            <button onClick={enregistrerPresentationAo} className={btnDark}>✅ Enregistrer</button>
           </div>)}
 
         {carteReglage("plafond-remise", "🏷 Limite de remise sans administrateur",

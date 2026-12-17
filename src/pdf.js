@@ -8,6 +8,7 @@ import { estLigneCfVisite, devisACompleter, MENTION_CF_VISITE, PHRASE_A_COMPLETE
 import { nomSurDocument, nomCourtSurDocument } from "./lib/nomSurDocument.js";
 import { qteAppareil } from "./lib/solaire.js";
 import { motsPdf } from "./lib/demandesPrix.js";
+import { calculerProposition, montantEnLettres, totalLigne, libelleStatutAO, DATES_CLES, ETAPES_CONTROLE } from "./lib/appelsOffres.js";
 // La phrase d'un devis à compléter tient sur UNE ligne sous le bandeau (toute
 // la largeur : rien d'autre n'est écrit là). Le banc mesure qu'elle y tient.
 const LARGEUR_PHRASE_CF = 176;
@@ -1626,4 +1627,187 @@ export function genererCapitalStock(d, { periode = "", boutique = "", domaine = 
   if (retournerDoc) return doc;
   doc.save(fichierPdf(avec ? "Stock dormant" : "Stock", { client: [boutique, domaine].filter(Boolean).join(" - ") || "tous", numero: periode || "" }));
   return null;
+}
+
+
+// ============ 📑 DOSSIER D'APPEL D'OFFRES (étape 2B, 17/12/2026) ============
+// UN seul PDF (page de garde, fiche de contrôle, sommaire, puis les parties)
+// ou, avec `sections`, un fichier PAR PARTIE (offre technique, offre
+// financière, pièces administratives) : la même fabrique, un autre choix de
+// parties. Les parties, dans l'ordre : "technique" (site, descriptif, calculs
+// du devis lié, entretien, présentation de BMI et références), "financier"
+// (chaque proposition : lignes, frais, HT, TVA, TTC et le total en lettres),
+// "pieces" (la liste des pièces administratives, cochées ou non).
+// `ctx` : { bq, formation, tva, t (le document technique du devis lié, sinon
+// null), presentation, references, edite }. Le PDF ne calcule rien d'autre :
+// les totaux viennent de calculerProposition, les mots de montantEnLettres.
+export const PARTIES_DOSSIER_AO = {
+  technique: "Offre technique",
+  financier: "Offre financière",
+  pieces: "Pièces administratives",
+};
+export function genererDossierAO(ao, ctx = {}, { sections = ["technique", "financier", "pieces"], logo = null } = {}, retournerDoc = false) {
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+  const largeur = doc.internal.pageSize.getWidth();
+  const hauteur = doc.internal.pageSize.getHeight();
+  const complet = sections.length === 3;
+  const titreDoc = complet ? "DOSSIER D'APPEL D'OFFRES" : PARTIES_DOSSIER_AO[sections[0]].toUpperCase();
+  const t = ctx.t || null;
+  const styles = { fontSize: 8, cellPadding: 1.2, textColor: GRIS_TEXTE };
+  const headStyles = { fillColor: GRIS_CLAIR, textColor: GRIS_TEXTE, fontStyle: "bold" };
+  const refAO = texteSurPdf(ao.reference || ao.intitule || "");
+
+  enteteSociete(doc, logo, largeur, ctx.bq || null);
+  let y = bandeauTitre(doc, largeur, titreDoc, ctx.formation);
+  y += 6;
+  doc.setFontSize(15); doc.setTextColor(...BLEU);
+  const intitule = doc.splitTextToSize(texteSurPdf(ao.intitule || ao.reference || "Appel d'offres"), largeur - 28);
+  doc.text(intitule, 14, y); y += 7 * intitule.length;
+  doc.setFontSize(9.5); doc.setTextColor(...GRIS_TEXTE);
+  const infos = [
+    ["Référence", ao.reference], ["Maître d'ouvrage", ao.maitre_ouvrage], ["Lieu du projet", ao.lieu],
+    ...DATES_CLES.filter(([k]) => ao.dates?.[k]).map(([k, nom]) => [nom.replace(/^\S+\s/, ""), dFR(ao.dates[k])]),
+    ["Statut", libelleStatutAO(ao.statut).replace(/^\S+\s/, "")],
+  ].filter(([, v]) => v);
+  infos.forEach(([k, v]) => { doc.text(`${k} : ${texteSurPdf(v)}`, 14, y); y += 5; });
+  y += 3;
+  y = titreBloc(doc, y, "Fiche de contrôle");
+  autoTable(doc, {
+    head: [[enTete("Étape"), enTete("Nom"), enTete("Date et signature")]],
+    body: ETAPES_CONTROLE.map(([k, nom]) => [nom, texteSurPdf(ao.controle?.[k] || ""), ""]),
+    startY: y, styles: { ...styles, minCellHeight: 9 }, headStyles, columnStyles: { 0: { cellWidth: 40 }, 2: { cellWidth: 60 } },
+    margin: { left: 14, right: 14 },
+  });
+  y = doc.lastAutoTable.finalY + 6;
+  const ySommaire = y;           // le sommaire se remplit à la fin (il connaît alors les pages)
+  const parties = [];            // { titre, page }
+
+  const paragraphe = (texte, taille = 9) => {
+    doc.setFontSize(taille); doc.setTextColor(...GRIS_TEXTE);
+    const lignes = doc.splitTextToSize(texteSurPdf(texte), largeur - 28);
+    for (const l of lignes) { y = placePour(doc, y, hauteur, 5); doc.text(l, 14, y); y += 4.4; }
+    y += 1.5;
+  };
+  const nouvellePartie = (titre) => {
+    doc.addPage(); y = 20;
+    parties.push({ titre, page: doc.internal.getNumberOfPages() });
+    y = titreBloc(doc, y, titre) + 2;
+  };
+  let n = 0;
+  const numero = (titre) => `${++n}. ${titre}`;
+
+  if (sections.includes("technique")) {
+    if (ao.site) { nouvellePartie(numero("Présentation du site")); paragraphe(ao.site); }
+    nouvellePartie(numero("Offre technique"));
+    if (ao.technique_texte) paragraphe(ao.technique_texte);
+    if (t) {
+      if (t.appareils.length > 0) {
+        y = placePour(doc, y, hauteur, 30);
+        autoTable(doc, {
+          head: [[enTete("Appareil"), enTete("Puissance (W)", "right"), enTete("Qté", "center"), enTete("Cumulée (W)", "right"), enTete("Heures / jour", "center"), enTete("Consommation (Wh)", "right")]],
+          body: t.appareils.map((a) => [texteSurPdf(a.nom), fmtMontant(a.puissance), String(a.qte), fmtMontant(a.cumulee), nb(a.heures), fmtMontant(a.wh)]),
+          foot: [["Total", "", "", { content: `${fmtMontant(t.totalCumulee)} W`, styles: { halign: "right" } }, "", { content: `${fmtMontant(t.totalWh)} Wh`, styles: { halign: "right" } }]],
+          startY: y, styles, headStyles, footStyles: { fillColor: [255, 255, 255], textColor: GRIS_TEXTE, fontStyle: "bold" },
+          columnStyles: { 1: { halign: "right" }, 2: { halign: "center" }, 3: { halign: "right" }, 4: { halign: "center" }, 5: { halign: "right" } },
+          margin: { left: 14, right: 14 },
+        });
+        y = doc.lastAutoTable.finalY + 5;
+      }
+      y = placePour(doc, y, hauteur, 30);
+      autoTable(doc, {
+        head: [[enTete("Dimensionnement"), enTete("Besoin calculé", "right"), enTete("Comment")]],
+        body: t.calcul.map((c) => [c.libelle, c.valeur, texteSurPdf(c.detail)]),
+        startY: y, styles, headStyles, columnStyles: { 0: { cellWidth: 42 }, 1: { halign: "right", cellWidth: 38 } }, margin: { left: 14, right: 14 },
+      });
+      y = doc.lastAutoTable.finalY + 5;
+      if (t.materiel.length > 0) {
+        y = placePour(doc, y, hauteur, 30);
+        autoTable(doc, {
+          head: [[enTete("Catégorie"), enTete("Article"), enTete("Qté", "center"), enTete("Caractéristiques"), enTete("Garantie")]],
+          body: t.materiel.map((m) => [texteSurPdf(m.categorie), texteSurPdf(m.article), String(nb(m.qte)), texteSurPdf(m.caracteristiques), texteSurPdf(m.garantie)]),
+          startY: y, styles, headStyles, columnStyles: { 2: { halign: "center", cellWidth: 12 } }, margin: { left: 14, right: 14 },
+        });
+        y = doc.lastAutoTable.finalY + 5;
+      }
+      nouvellePartie(numero("Plan d'entretien"));
+      autoTable(doc, {
+        head: [[enTete("N°", "center"), enTete("Activité d'entretien"), ...["1 mois", "6 mois", "1 an"].map((m) => enTete(m, "center"))]],
+        body: t.maintenance.map((m, i) => [String(i + 1), texteSurPdf(m.activite), ...["1 mois", "6 mois", "1 an"].map((q) => (m.quand === q ? "X" : ""))]),
+        startY: y, styles, headStyles, columnStyles: { 0: { halign: "center", cellWidth: 9 }, 2: { halign: "center", cellWidth: 16 }, 3: { halign: "center", cellWidth: 16 }, 4: { halign: "center", cellWidth: 16 } },
+        margin: { left: 14, right: 14 },
+      });
+      y = doc.lastAutoTable.finalY + 4;
+    }
+    if (ctx.presentation || ctx.references) {
+      nouvellePartie(numero("Présentation de BMI TOGO et références"));
+      if (ctx.presentation) paragraphe(ctx.presentation);
+      if (ctx.references) {
+        y = titreBloc(doc, y + 2, "Références") + 1;
+        String(ctx.references).split("\n").map((l) => l.trim()).filter(Boolean).forEach((l) => paragraphe(`- ${l}`));
+      }
+    }
+  }
+
+  if (sections.includes("financier")) {
+    nouvellePartie(numero("Offre financière"));
+    const props = ao.propositions || [];
+    if (props.length === 0) paragraphe("Aucune proposition n'a encore été établie.");
+    props.forEach((pr, i) => {
+      const c = calculerProposition(pr, ctx.tva);
+      y = placePour(doc, y, hauteur, 50);
+      if (props.length > 1 || pr.nom) { doc.setFontSize(10.5); doc.setTextColor(...BLEU); doc.text(texteSurPdf(`Proposition ${i + 1} — ${pr.nom || ""}`), 14, y); y += 4; }
+      autoTable(doc, {
+        head: [[enTete("N°", "center"), enTete("Désignation"), enTete("Qté", "center"), enTete("Prix unitaire", "right"), enTete("Total", "right")]],
+        body: pr.lignes.map((l, k) => [String(k + 1), texteSurPdf(l.designation), String(nb(l.qte)), fmtMontant(l.pu), fmtMontant(totalLigne(l))]),
+        startY: y, styles, headStyles,
+        columnStyles: { 0: { halign: "center", cellWidth: 9 }, 2: { halign: "center", cellWidth: 14 }, 3: { halign: "right", cellWidth: 30 }, 4: { halign: "right", cellWidth: 32 } },
+        margin: { left: 14, right: 14 },
+      });
+      y = doc.lastAutoTable.finalY + 3;
+      const lignesTot = [
+        ["Total articles", c.articles], ...(c.transport ? [["Transport", c.transport]] : []), ...(c.installation ? [["Installation", c.installation]] : []),
+        ...(c.remise ? [["Remise", -c.remise]] : []), ["TOTAL HT", c.ht], [`TVA ${nb(ctx.tva)} %`, c.tva], ["TOTAL TTC", c.ttc],
+      ];
+      y = placePour(doc, y, hauteur, lignesTot.length * 5 + 16);
+      autoTable(doc, {
+        body: lignesTot.map(([k, v]) => [k, `${v < 0 ? "- " : ""}${fmtMontant(Math.abs(v))} FCFA`]),
+        startY: y, styles: { ...styles, fontStyle: "normal" }, theme: "plain",
+        columnStyles: { 0: { halign: "right", fontStyle: "bold" }, 1: { halign: "right", cellWidth: 40, fontStyle: "bold" } },
+        margin: { left: largeur - 14 - 100, right: 14 },
+        didParseCell: (h) => { if (h.row.index >= lignesTot.length - 3) { h.cell.styles.textColor = BLEU; } },
+      });
+      y = doc.lastAutoTable.finalY + 3;
+      paragraphe(`Arrêtée la présente proposition à la somme de : ${montantEnLettres(c.ttc)} toutes taxes comprises.`, 8.5);
+      y += 4;
+    });
+  }
+
+  if (sections.includes("pieces")) {
+    nouvellePartie(numero("Pièces administratives"));
+    autoTable(doc, {
+      head: [[enTete("Pièce"), enTete("Obtenue", "center")]],
+      body: (ao.pieces || []).map((p) => [texteSurPdf(p.nom), p.fait ? "Oui" : "À obtenir"]),
+      startY: y, styles, headStyles, columnStyles: { 1: { halign: "center", cellWidth: 28 } }, margin: { left: 14, right: 14 },
+    });
+    y = doc.lastAutoTable.finalY + 4;
+  }
+
+  // Le sommaire, rempli à la fin (page 1) quand on connaît les pages.
+  if (parties.length > 0) {
+    doc.setPage(1);
+    let ys = titreBloc(doc, ySommaire, "Sommaire") + 1;
+    doc.setFontSize(9); doc.setTextColor(...GRIS_TEXTE);
+    parties.forEach((p) => { doc.text(texteSurPdf(p.titre), 14, ys); doc.text(String(p.page), largeur - 14, ys, { align: "right" }); ys += 5; });
+  }
+  // Pied de chaque page : la référence et « Page X / N ».
+  const total = doc.internal.getNumberOfPages();
+  for (let i = 1; i <= total; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8); doc.setTextColor(150, 150, 150);
+    doc.text(refAO, 14, hauteur - 8);
+    doc.text(`Page ${i} / ${total}`, largeur - 14, hauteur - 8, { align: "right" });
+  }
+  if (retournerDoc) return doc;
+  doc.save(fichierPdf(complet ? "Appel d'offres" : `Appel d'offres - ${PARTIES_DOSSIER_AO[sections[0]]}`, { client: ao.reference || ao.intitule || "", numero: "" }));
+  return doc;
 }

@@ -3751,7 +3751,7 @@ titre("Le nom des documents : UNE règle — Type - Client - Numéro");
   // RETOURNÉ le 17/11/2026 : l'HISTORIQUE DES INTERVENTIONS d'une installation — neuf.
   test("les PDF téléchargés (devis, proforma, relevé, dossier personnel, inventaire, demande de prix, historique des commissions, document technique, historique des interventions, capital en stock, facture) suivent la même règle",
     // RETOURNÉ le 02/12/2026 : le capital en stock et le stock dormant sont le DIXIÈME PDF.
-    (pdf.match(/doc\.save\(fichierPdf\(/g) || []).length === 11 /* RETOURNÉ 09/12/2026 : + la FACTURE d'un devis */ && !/doc\.save\(`/.test(pdf));
+    (pdf.match(/doc\.save\(fichierPdf\(/g) || []).length === 12 /* RETOURNÉ 09/12/2026 : + la FACTURE d'un devis ; RETOURNÉ 17/12/2026 : + le DOSSIER D'APPEL D'OFFRES */ && !/doc\.save\(`/.test(pdf));
   test("le bouton du devis s'appelle « Devis PDF » (pour ne pas le confondre avec le contrat)",
     // RETOURNÉ le 15/10/2026 : un bouton rond, « 📄 Devis PDF » en libellé (au survol) ; RETOURNÉ le 18/11/2026 : « Tous les devis façon carnet », le geste s'écrit en mots (BoutonGeste).
     readFileSync("src/screens/TousLesDevis.jsx", "utf8").includes('<BoutonGeste data-devis-pdf icone="📄" nom="Devis PDF" onClick={() => telechargerPDF(d)} titre="📄 Devis PDF" />'));
@@ -3951,8 +3951,8 @@ titre("Vague 3, étape 2 (application) : chaque geste d'argent revérifie son r�
   test("★★ ⚙ Paramètres → 🗂 Catalogue & devis COMPACT (18/11/2026) : six réglages en cases de même taille (carteReglage, h-full), domaines en tableau qui se déplie (et cartes sur téléphone), banques et note repliables, l'assistant en blocs repliés — explications derrière le « i », droits inchangés",
     (() => { const pa = readFileSync("src/screens/Parametres.jsx", "utf8");
       const cartes = (pa.match(/\{(?:jeSuisPrincipal && )?carteReglage\("/g) || []).length;
-      // RETOURNÉ le 16/12/2026 : dix cartes — la TVA des appels d'offres (📑 AO) s'ajoute.
-      return cartes === 10 && /data-blocs-reglages/.test(pa) && /data-blocs-catalogue/.test(pa)
+      // RETOURNÉ le 16/12/2026 : dix cartes — la TVA des appels d'offres (📑 AO) s'ajoute ; RETOURNÉ le 17/12/2026 : onze — la présentation de BMI et les références.
+      return cartes === 11 && /data-blocs-reglages/.test(pa) && /data-blocs-catalogue/.test(pa)
         && /const carteReglage = \(cle, titre, explication, contenu\) => \(\s*<div className="[^"]*h-full" data-reglage=\{cle\}>/.test(pa)
         && /const \[domaineDeplie, setDomaineDeplie\] = useState\(null\);/.test(pa) && /data-domaines-cartes/.test(pa) && /data-domaine-detail=/.test(pa)
         && /<CarteRepliable titre="☀️ Note affichée sous le dimensionnement" ouvertParDefaut=\{false\}/.test(pa)
@@ -5665,7 +5665,7 @@ titre("Doublons A8 et A9 : prospect devenu client, entête / total / pied des PD
     // RETOURNÉ le 02/12/2026 : le capital en stock est le NEUVIÈME (mêmes briques).
     (pdf.match(/enteteSociete\(doc, logo, largeur(, (d|p)\.bq)?\);/g) || []).length === 10 /* RETOURNÉ 09/12/2026 : + la facture */
     && /enteteSociete\(doc, logo, largeur, p\.bq\);/.test(pdf) && /enteteSociete\(doc, logo, largeur, d\.bq\);/.test(pdf)
-    && (pdf.match(/= bandeauTitre\(doc, largeur, /g) || []).length === 10
+    && (pdf.match(/= bandeauTitre\(doc, largeur, /g) || []).length === 11 /* RETOURNÉ 17/12/2026 : + le dossier d'appel d'offres */
     // Retourné deux fois le 11/09/2026 : le devis a d'abord eu un second
     // rendu, puis UNE seule charpente pour les trois volets — on revient donc
     // à deux passages par brique (le devis, le proforma), sans recopie.
@@ -21126,6 +21126,52 @@ titre("📑 AO — les appels d'offres : la table réservée aux administrateurs
     }
     test("★ la suppression : motif obligatoire, confirmation, jamais un bouton rond (charte)", /Pourquoi supprimer l'appel d'offres/.test(scr) && /if \(!motif \|\| !motif\.trim\(\)\) return;/.test(scr) && !/BoutonRond|boutonAction/.test(scr));
   }
+}
+
+titre("📑 AO — le PDF du dossier : un seul fichier ou un par partie, les totaux en lettres, le sommaire (17/12/2026, « lance le morceau B »)");
+{
+  const sA = join("node_modules", ".cache", `bmi-ao-pdf-${process.pid}.mjs`);
+  await build({ entryPoints: ["src/pdf.js"], bundle: true, format: "esm", platform: "node", outfile: sA, logLevel: "silent", loader: { ".js": "jsx" } });
+  const PA = await import(pathToFileURL(sA).href);
+  unlinkSync(sA);
+  const sD = join("node_modules", ".cache", `bmi-ao-dt-${process.pid}.mjs`);
+  await build({ entryPoints: ["src/lib/documentTechnique.js"], bundle: true, format: "esm", platform: "node", outfile: sD, logLevel: "silent", loader: { ".js": "jsx" } });
+  const DTA = await import(pathToFileURL(sD).href);
+  unlinkSync(sD);
+  const lire = (doc) => { const t = []; for (let p = 1; p <= doc.internal.getNumberOfPages(); p++) for (const l of doc.internal.pages[p].join("\n").split("\n")) { const m = l.match(/\((.*?)\)\s*Tj/); if (m) t.push(m[1]); } return t.join(" | ").replace(/\\\(/g, "(").replace(/\\\)/g, ")"); };
+  const ao = { id: "a1", reference: "DAO 002/2026", intitule: "Centre de santé de Segbe", maitre_ouvrage: "CMS Segbe", lieu: "Lome", statut: "preparation",
+    dates: { visite: "2026-12-18", questions: "2026-12-20", depot: "2026-12-23" }, controle: { redige: "KOSSI", verifie: "AMA", valide: "TIMO" },
+    site: "Un batiment de plain-pied, toiture en tole, local technique a l'arriere.", technique_texte: "Un systeme hybride avec batteries lithium.",
+    pieces: [{ id: "p1", nom: "RCCM", fait: true }, { id: "p2", nom: "NIF", fait: false }],
+    propositions: [
+      { id: "pr1", nom: "Ultra-prioritaires", lignes: [{ id: "l1", designation: "Panneau 550W", qte: 4, pu: 150000 }, { id: "l2", designation: "Batterie 51,2V 200Ah", qte: 1, pu: 900000 }], installation: { mode: "pct", valeur: 10 }, transport: { mode: "montant", valeur: 0 }, remise: { mode: "montant", valeur: 0 } },
+      { id: "pr2", nom: "Prioritaires", lignes: [{ id: "l3", designation: "Convertisseur 6kW", qte: 1, pu: 1200000 }], installation: { mode: "pct", valeur: 10 }, transport: { mode: "montant", valeur: 0 }, remise: { mode: "montant", valeur: 0 } },
+    ] };
+  const devisS = { id: "d1", date: "2026-12-01", boutique: "DEMAKPOE", besoins: { appareils: [{ nom: "Ampoule LED", puissance: 15, qte: 10, heures: 12 }], wh_jour: 1800, puissance_simultanee: 150, soleil: 5, tension: 48, autonomie: 1, type_batterie: "lifepo4" },
+    lignes: [{ categorie: "Panneaux solaires", article: "Panneau 550W", qte: 4, pu: 150000 }] };
+  const tA = DTA.documentTechnique(devisS, { produits: [] });
+  const ctx = { bq: null, formation: false, tva: 18, t: tA, presentation: "BMI TOGO installe des systemes solaires.", references: "Ecole A - 2025\nClinique B - 2026" };
+  const complet = lire(PA.genererDossierAO(ao, ctx, { sections: ["technique", "financier", "pieces"] }, true));
+  const doc3 = PA.genererDossierAO(ao, ctx, { sections: ["technique", "financier", "pieces"] }, true);
+  test("★★ le dossier COMPLET : page de garde, fiche de contrôle, sommaire, présentation du site, offre technique, offre financière, présentation de BMI et références, pièces",
+    /DOSSIER D'APPEL D'OFFRES/.test(complet) && /DAO 002\/2026/.test(complet) && /Fiche de contr/i.test(complet) && /SOMMAIRE/.test(complet) && /KOSSI/.test(complet)
+    && /Pr.sentation du site/.test(complet) && /Offre technique/.test(complet) && /Offre financi.re/.test(complet) && /Pi.ces administratives/.test(complet) && /Ecole A/.test(complet));
+  test("★★ le devis lié ajoute ses APPAREILS, son dimensionnement et le plan d'ENTRETIEN à l'offre technique ; sans devis, rien de tout cela", !!tA && /Ampoule LED/.test(complet) && /Plan d'entretien/.test(complet)
+    && !/Ampoule LED/.test(lire(PA.genererDossierAO(ao, { ...ctx, t: null }, { sections: ["technique"] }, true))));
+  test("★★ l'offre financière : une section PAR proposition, HT / TVA / TTC justes (Ultra-prioritaires : 1 500 000 + 10 % = 1 650 000 HT, TVA 297 000, TTC 1 947 000) et le total en LETTRES",
+    /Proposition 1 .{1,4}Ultra-prioritaires/.test(complet) && /Proposition 2 .{1,4}Prioritaires/.test(complet) && /1 650 000/.test(complet.replace(/[\u202f\u00a0]/g, " ")) && /297 000/.test(complet.replace(/[\u202f\u00a0]/g, " "))
+    && /1 947 000/.test(complet.replace(/[\u202f\u00a0]/g, " ")) && /Un million neuf cent quarante-sept mille francs CFA/.test(complet));
+  test("★ le sommaire dit les pages, et chaque page porte « Page X / N »", /Page 1 \/ \d+/.test(complet) && new RegExp(`Page ${doc3.internal.getNumberOfPages()} / ${doc3.internal.getNumberOfPages()}`).test(complet));
+  const tech = lire(PA.genererDossierAO(ao, ctx, { sections: ["technique"] }, true)), fin = lire(PA.genererDossierAO(ao, ctx, { sections: ["financier"] }, true)), pie = lire(PA.genererDossierAO(ao, ctx, { sections: ["pieces"] }, true));
+  test("★★ MODE SÉPARÉ : le fichier technique n'a AUCUN prix, le financier AUCUNE pièce ni description technique, les pièces ni prix ni offre — chaque partie reste dans son fichier",
+    /OFFRE TECHNIQUE/.test(tech) && !/Proposition 1/.test(tech) && !/TOTAL TTC/.test(tech) && !/Pr.sentation du site.*Offre financi/.test(tech)
+    && /OFFRE FINANCI/.test(fin) && /TOTAL TTC/.test(fin) && !/Ampoule LED/.test(fin) && !/À obtenir/.test(fin)
+    && /PI.CES ADMINISTRATIVES/.test(pie) && /À obtenir/.test(pie) && !/TOTAL TTC/.test(pie) && !/Ampoule LED/.test(pie));
+  test("★ le PDF ne contient rien d'interne : ni notes, ni prix d'achat", !/NOTE INTERNE/i.test(complet) && !/prix d'achat/i.test(complet) && !/pa_?unitaire/i.test(complet));
+  const scrA = readFileSync("src/screens/AppelsOffres.jsx", "utf8");
+  test("★ l'écran : « un seul PDF » ET « trois fichiers », fabriqués d'après le dossier ENREGISTRÉ (il demande d'enregistrer d'abord) ; le geste ne sauvegarde rien",
+    /data-ao-pdf-complet/.test(scrA) && /data-ao-pdf-separe/.test(scrA) && /Enregistrez d'abord vos changements/.test(scrA)
+    && !/save\(/.test((scrA.match(/const exporter = async[\s\S]*?\n  \};/) || [""])[0]));
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);

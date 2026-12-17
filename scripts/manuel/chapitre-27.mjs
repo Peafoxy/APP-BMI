@@ -31,7 +31,7 @@ export const CHAPITRE = {
         "changer le **statut** (en préparation, déposé, gagné, perdu).",
       ]],
       ["regle", "**Les dossiers ne se lisent que chez les administrateurs.** Ce n'est pas l'écran qui les cache : la base ne les envoie pas aux autres appareils."],
-      ["note", "Cette version tient le **dossier** (fiche, dates, contrôle, pièces) et l'**offre financière**. L'offre technique et le PDF à déposer viennent ensuite."],
+      ["note", "Le dossier tient la **fiche**, les **dates**, le **contrôle**, les **pièces**, l'**offre technique**, l'**offre financière** et le **PDF à déposer** (en un seul fichier, ou en trois)."],
       ["p", "L'**offre financière** : une ou plusieurs **propositions** (par exemple « Ultra-prioritaires » et « Prioritaires »), chacune avec ses lignes, son transport, son installation, sa remise, et son total **HT, TVA, TTC écrit aussi en lettres**."],
     ]},
 
@@ -58,6 +58,8 @@ export const CHAPITRE = {
         { titre: "Créer le dossier", texte: "Les **pièces administratives** de départ sont proposées (RCCM, NIF, attestations…) : on les corrige à l'ouverture." },
         { titre: "▸ Ouvrir le dossier, puis 💾 Enregistrer", texte: "Changer le statut, les dates, la fiche de contrôle, cocher les pièces obtenues, ajouter ou retirer une pièce, écrire des notes internes." },
         { titre: "💰 Offre financière", texte: "Dans le dossier ouvert : **➕ Ajouter une proposition**, puis ses lignes. Un article se **cherche dans le stock** d'une boutique (son prix de vente est repris, **modifiable**) ou se tape en **ligne libre**. Si le dossier vient d'un devis solaire, **↧ Reprendre le matériel du devis** remplit les lignes (les articles seulement, au prix du devis, jamais ses frais). Le **transport**, l'**installation** (10 % d'office) et la **remise** se donnent en % ou en montant libre. Les totaux se mettent à jour tout seuls. Une proposition se **duplique** ou se **retire**." },
+        { titre: "🏗 Offre technique", texte: "Deux cases à taper : la **présentation du site** et le **descriptif de la solution proposée**. Si le dossier vient d'un devis solaire, le PDF y ajoute tout seul les **appareils**, le **dimensionnement**, le **matériel retenu** et le **plan d'entretien** de ce devis. À la fin, la **présentation de BMI** et les **références** (tapées une fois dans ⚙ Paramètres)." },
+        { titre: "📄 Le PDF à déposer", texte: "**Enregistrez d'abord** (💾), puis choisissez : **📄 Dossier complet (un seul PDF)** — page de garde, fiche de contrôle, sommaire avec les pages, puis toutes les parties, « Page X / N » en bas de chaque page — ou **📄 Trois fichiers** : offre technique, offre financière, pièces administratives, chacun dans son propre PDF. Le PDF est fait d'après le dossier **enregistré**, jamais d'un dossier à moitié tapé." },
         { titre: "🗑 Supprimer le dossier", texte: "**Motif obligatoire**, puis une confirmation. La suppression est définitive ; le motif reste dans le journal." },
       ]],
     ]},
@@ -87,7 +89,7 @@ export const CHAPITRE = {
       ["table", { entetes: ["Module", "Le lien"], largeurs: [3100, 6200], lignes: [
         ["☀️ Dimensionnement (ch. 11)", "Le devis solaire dont on part : client, date, total."],
         ["📋 Tous les devis (ch. 13)", "Le devis d'origine y reste intact."],
-        ["⚙ Paramètres (ch. 23)", "Le **taux de TVA** de l'offre financière (carte « 📑 TVA des appels d'offres »). Plus tard : la présentation de BMI et les références."],
+        ["⚙ Paramètres (ch. 23)", "Le **taux de TVA** de l'offre financière (carte « 📑 TVA des appels d'offres ») et la **présentation de BMI** avec les **références** (carte « 📑 Présentation de BMI et références »)."],
       ]}],
     ]},
 
@@ -124,6 +126,7 @@ export const CHAPITRE = {
         "En ouvrir un second à partir d'un devis solaire.",
         "Cocher deux pièces, remplir la fiche de contrôle, enregistrer.",
         "Créer une proposition avec deux articles du stock et une ligne libre ; lire le HT, la TVA, le TTC et le total en lettres.",
+        "Écrire la présentation du site, enregistrer, puis fabriquer le dossier complet et les trois fichiers : lire le sommaire et les totaux.",
         "Passer un dossier en « Déposé », puis le supprimer avec un motif.",
       ]],
       ["h3", "Questions de contrôle"],
@@ -145,6 +148,7 @@ export const CHAPITRE = {
       "Coche les pièces obtenues et remplit la fiche de contrôle",
       "Change le statut et enregistre",
       "Compose une proposition et lit ses totaux",
+      "Fabrique le PDF complet et les trois fichiers",
       "Supprime avec un motif",
       "Répond juste aux six questions de la rubrique 11",
     ],

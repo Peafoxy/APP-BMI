@@ -20,9 +20,12 @@ import {
   nouvelAppelOffres, depuisDevis, devisSolairesPossibles, critiqueAppelOffres, nettoyerAppelOffres,
   compteARebours, prochaineEcheance, peutVoirAppelsOffres, appelsOffresVisibles,
   tvaDesBoutiques, nouvelleProposition, nouvelleLigne, calculerProposition, totalLigne, montantEnLettres, lignesDepuisDevis,
-  MODE_POURCENT, MODE_MONTANT, PROPOSITIONS_MAX,
+  MODE_POURCENT, MODE_MONTANT, PROPOSITIONS_MAX, TEXTE_LONG_MAX, presentationBmi, referencesBmi,
 } from "../lib/appelsOffres";
 import { tableAbsente } from "../sync";
+import { LOGO } from "../lib/constants";
+import { documentTechnique } from "../lib/documentTechnique";
+import { genererDossierAO } from "../pdf";
 
 const CLASSE_URGENCE = { urgent: "bg-red-100 text-red-800", passee: "bg-slate-200 text-slate-600", normal: "bg-emerald-100 text-emerald-800" };
 
@@ -174,6 +177,31 @@ export function AppelsOffres({ db, save, profile, dossierOuvertInitial }) {
     if (trouve) setF((x) => depuisDevis(x, trouve.client, trouve.devis));
   };
 
+  // 📄 Le dossier en PDF (étape 2B) : UN seul fichier, ou UN PAR PARTIE.
+  // ⚠ On fabrique à partir de ce qui est ENREGISTRÉ (jamais d'un dossier à
+  // moitié tapé) : l'écran demande d'enregistrer d'abord s'il y a des
+  // changements en cours.
+  const exporter = async (enregistre, mode) => {
+    if (edition && JSON.stringify(nettoyerAppelOffres(edition)) !== JSON.stringify(nettoyerAppelOffres(enregistre))) {
+      uAlert("Enregistrez d'abord vos changements (💾 Enregistrer) : le PDF est fait d'après le dossier enregistré.");
+      return;
+    }
+    try {
+      const devisLie = enregistre.devis ? (clients.find((c) => c.id === enregistre.devis.client_id)?.devis || []).find((d) => d.id === enregistre.devis.devis_id) : null;
+      const t = devisLie ? documentTechnique(devisLie, { produits: devisLie.boutique ? (db.produits || []).filter((p) => p.boutique === devisLie.boutique) : [] }) : null;
+      const bq = (db.boutiques || []).find((b) => b.nom === devisLie?.boutique) || boutiquesVisibles(db, profile, boutiquesVente(db))[0] || null;
+      const ctx = { bq, formation: enregistre.formation, tva, t, presentation: presentationBmi(db.boutiques), references: referencesBmi(db.boutiques) };
+      const parties = mode === "complet" ? [["technique", "financier", "pieces"]] : [["technique"], ["financier"], ["pieces"]];
+      for (const sections of parties) {
+        genererDossierAO(enregistre, ctx, { sections, logo: LOGO });
+        if (parties.length > 1) await new Promise((r) => setTimeout(r, 400)); // le navigateur enchaîne les téléchargements
+      }
+    } catch (e) {
+      console.error("[appels d'offres] PDF", e);
+      uAlert("Le PDF n'a pas pu être fabriqué. Réessayez ; le dossier, lui, n'est pas touché.");
+    }
+  };
+
   const ranger = (ao, message, apres) => {
     if (bloquerSiLecture(db, profile)) return;
     if (absente) { uAlert("La table des appels d'offres n'existe pas encore sur le serveur : l'administrateur principal doit d'abord coller le script « appels-offres-1-table.sql »."); return; }
@@ -291,12 +319,22 @@ export function AppelsOffres({ db, save, profile, dossierOuvertInitial }) {
 
                   <OffreFinanciere ao={edition} set={setEdition} db={db} profile={profile} tva={tva} clients={clients} />
 
+                  <Field label="🏗 Présentation du site (apparaît dans l'offre technique)">
+                    <textarea className={inputCls} rows={4} maxLength={TEXTE_LONG_MAX} value={edition.site || ""} onChange={(e) => setEdition({ ...edition, site: e.target.value })} data-ao-site />
+                  </Field>
+                  <Field label="🛠 Descriptif de la solution proposée (offre technique)">
+                    <textarea className={inputCls} rows={4} maxLength={TEXTE_LONG_MAX} value={edition.technique_texte || ""} onChange={(e) => setEdition({ ...edition, technique_texte: e.target.value })} data-ao-descriptif />
+                  </Field>
+                  {ao.devis && <div className="text-xs text-slate-600">Le devis lié ({ao.devis.client_nom}) ajoute à l'offre technique ses appareils, ses calculs, son matériel et le plan d'entretien.</div>}
+
                   <Field label={`Notes internes (${NOTE_MAX} caractères au plus)`}>
                     <textarea className={inputCls} rows={3} maxLength={NOTE_MAX} value={edition.notes || ""} onChange={(e) => setEdition({ ...edition, notes: e.target.value })} />
                   </Field>
 
                   <div className="flex flex-wrap gap-2">
                     <button className={btnDark} onClick={enregistrer} data-ao-enregistrer>💾 Enregistrer</button>
+                    <button className="px-3 py-2 rounded-lg border border-sky-300 text-sm font-semibold text-sky-800 hover:bg-sky-50" onClick={() => exporter(ao, "complet")} data-ao-pdf-complet>📄 Dossier complet (un seul PDF)</button>
+                    <button className="px-3 py-2 rounded-lg border border-sky-300 text-sm font-semibold text-sky-800 hover:bg-sky-50" onClick={() => exporter(ao, "separe")} data-ao-pdf-separe>📄 Trois fichiers (technique, financier, pièces)</button>
                     <button className="px-3 py-2 rounded-lg border border-red-300 text-sm font-semibold text-red-700 hover:bg-red-50" onClick={() => supprimer(ao)}>🗑 Supprimer le dossier</button>
                   </div>
                 </div>

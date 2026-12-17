@@ -33,6 +33,14 @@ export const libelleStatutAO = (s) => (STATUTS_AO.find(([c]) => c === s) || STAT
 export const REFERENCE_MAX = 60;
 export const TEXTE_MAX = 200;
 export const NOTE_MAX = 1500;
+export const TEXTE_LONG_MAX = 4000; // la présentation du site, le descriptif de la solution
+
+// 🏢 La présentation de BMI et les références (⚙ Paramètres) : lues sur la
+// première boutique qui les porte, écrites sur toutes (un texte de politique).
+export const PRESENTATION_MAX = 3000;
+export const REFERENCES_MAX = 3000;
+export const presentationBmi = (boutiques) => String((boutiques || []).find((b) => b && b.presentation_bmi)?.presentation_bmi || "");
+export const referencesBmi = (boutiques) => String((boutiques || []).find((b) => b && b.references_bmi)?.references_bmi || "");
 
 // Les trois dates qui commandent le travail : la visite du site, la date
 // limite des questions, le dépôt.
@@ -78,6 +86,8 @@ export const nouvelAppelOffres = ({ id, profile, formation, maintenant }) => ({
   pieces: PIECES_DE_DEPART.map((nom, i) => ({ id: `p${i + 1}`, nom, fait: false })),
   devis: null,
   propositions: [],
+  site: "",
+  technique_texte: "",
   notes: "",
   formation: !!formation,
   par: profile?.nom || "",
@@ -142,6 +152,8 @@ export const nettoyerAppelOffres = (ao) => ({
   maitre_ouvrage: net(ao.maitre_ouvrage, TEXTE_MAX),
   lieu: net(ao.lieu, TEXTE_MAX),
   notes: String(ao.notes || "").slice(0, NOTE_MAX),
+  site: String(ao.site || "").slice(0, TEXTE_LONG_MAX),
+  technique_texte: String(ao.technique_texte || "").slice(0, TEXTE_LONG_MAX),
   controle: Object.fromEntries(ETAPES_CONTROLE.map(([k]) => [k, net(ao.controle?.[k], 80)])),
   dates: Object.fromEntries(DATES_CLES.map(([k]) => [k, ao.dates?.[k] || ""])),
   pieces: (ao.pieces || []).map((p) => ({ ...p, nom: net(p.nom, 120), fait: !!p.fait })).filter((p) => p.nom),
