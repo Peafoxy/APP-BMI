@@ -40,7 +40,9 @@ import { texteContact, texteAccesAffiche, peutLireLignePrivee } from "../lib/wha
 import { texteLignePrivee, lecteursEnPlus } from "../lib/lignesPrivees";
 import { motDePasseConnu, libelleRoleEmploye } from "../lib/comptesClients";
 import { peutEnregistrerContact, critiqueContactGoogle, nettoyerNomGoogle, traceContactGoogle, COMPTE_CONTACTS_BMI } from "../lib/contactGoogle";
-import { envoyerModele, repondreWhatsApp, chargerMediaWa, preparerFichier, enregistrerContactGoogle, rendreALAssistant } from "../whatsapp";
+import { envoyerModele, repondreWhatsApp, chargerMediaWa, preparerFichier, enregistrerContactGoogle, rendreALAssistant, messagesAvecLigneAcces } from "../whatsapp";
+import { texteEspace } from "../lib/whatsappModeles";
+import { estSansAcces } from "../lib/identiteClient";
 import { LecteurVocal, BoutonMicro, garderVocal, useCopieVocale } from "../components/NoteVocale";
 import { dureeVocale } from "../lib/oggOpus";
 import { lireCheminVocal, vocalExpire } from "../lib/vocauxStockes";
@@ -626,6 +628,48 @@ export function Whatsapp({ db, save, profile, cleInitiale = null, rechercheIniti
       : `✅ Conversation rendue à l'assistant. Il répondra au prochain message du client${r.pourquoi === "la fenêtre de 24 h est fermée" ? " (la fenêtre de 24 h est fermée : il ne peut rien envoyer avant)" : ""}.\n\nPour reprendre la main, écrivez au client.`);
   };
 
+  // 🔑 ENVOYER SES ACCÈS EN TEXTE LIBRE (17/12/2026, capture de YVON : Meta refuse
+  // un modèle d'accès « commercial » quand le client en a déjà reçu trop). Le
+  // texte libre n'est jamais limité, mais ne part que pendant les 24 h qui
+  // suivent un message du client : AUCUN modèle à faire approuver. Le texte est
+  // celui du modèle `espace`, mot pour mot ; le mot de passe est RECALCULÉ
+  // depuis la fiche et n'est jamais écrit dans la conversation (la ligne du fil
+  // est masquée, comme celle d'un accès par modèle).
+  // Qui : l'administrateur, celui qui a créé le compte, l'auteur d'un de ses devis.
+  const comptesAcces = !ouverte || ouverte.verrouillee ? [] : comptesAvecCeNumero(db, profile, ouverte.tel).filter((u) => u.role === "client"
+    && !estSansAcces(u) && u.actif !== false && !u.bloque
+    && (profile.role === "admin" || u.amene_par_id === profile.id || (u.devis || []).some((d) => d && d.par_id === profile.id)));
+  const envoyerSesAcces = async () => {
+    if (!ouverte || ouverte.verrouillee || verrouEnvoi.current) return;
+    if (bloquerSiLecture(db, profile)) return;
+    // Sur la liste FRAÎCHE : l'écran peut avoir un état périmé.
+    const frais = comptesAvecCeNumero(db, profile, ouverte.tel).filter((u) => comptesAcces.some((c) => c.id === u.id));
+    let compte = frais[0];
+    if (!compte) { uAlert("Aucun compte client ouvert, à vous, ne porte ce numéro."); return; }
+    if (frais.length > 1) {
+      const noms = frais.map((u) => `${u.nom_base || u.nom} (${u.nom})`);
+      const choisi = await uChoix("Les accès de quel compte ?", noms);
+      compte = frais[noms.indexOf(choisi)];
+      if (!compte) return;
+    }
+    const motDePasse = motDePasseConnu(compte);
+    if (!motDePasse || !compte.nom) { uAlert("Son mot de passe a été choisi à la main : l'application ne peut pas le recalculer. Voyez 👥 Utilisateurs."); return; }
+    const message = texteEspace({ nomAffiche: compte.nom_base || compte.nom, identifiant: compte.nom, motDePasse, modele: "espace" });
+    const refus = critiqueReponse({ profile, conv: ouverte, texte: message, enLigne: navigator.onLine !== false, espaceFormation: regardeFormation });
+    if (refus) {
+      uAlert(`${refus}\n\nLes accès en texte libre ne partent que pendant les 24 h qui suivent un message du client. Demandez-lui de vous écrire (même « bonjour »), puis recliquez ; sinon, 🙋 Créer un client → ↻ Renvoyer ses accès les envoie par un modèle.`);
+      return;
+    }
+    if (!(await uConfirm(`🔑 Envoyer à ${compte.nom_base || compte.nom} (${ouverte.tel}) son identifiant et son mot de passe, du numéro BMI ?\n\nIls partent dans un message libre (le mot de passe n'est pas écrit dans la conversation).`))) return;
+    verrouEnvoi.current = true; setEnvoi(true);
+    let r;
+    try { r = await repondreWhatsApp({ tel: ouverte.tel, texte: message }); }
+    finally { verrouEnvoi.current = false; setEnvoi(false); }
+    if (!r.parti) { if (!r.annonce) uAlert(r.motif || "Le message n'est pas parti."); return; }
+    save((etat) => ({ ...etat, messages: messagesAvecLigneAcces(etat.messages, { profile, client: { ...compte, tel: ouverte.tel }, renvoi: true, envoi: { id: r.id, wamid: r.wamid, modele: "espace" } }) }));
+    uAlert("✅ Ses accès sont partis du numéro BMI.");
+  };
+
   const jeSuisPrincipal = estAdminPrincipal(db, profile);
   const supprimerConversation = async (c) => {
     if (bloquerSiLecture(db, profile)) return;
@@ -791,6 +835,13 @@ export function Whatsapp({ db, save, profile, cleInitiale = null, rechercheIniti
                   </span>
                 </span>
               </button>
+              {comptesAcces.length > 0 && (
+                <BoutonEnvoi data-envoyer-acces onClick={() => envoyerSesAcces()} libelleEnvoi="⏳ Envoi des accès…"
+                  title="Envoie son identifiant et son mot de passe en texte libre du numéro BMI (pendant les 24 h qui suivent un message du client)"
+                  className="text-xs font-bold text-white bg-sky-700 hover:bg-sky-800 rounded-full px-3 py-1.5 whitespace-nowrap">
+                  🔑 Envoyer ses accès
+                </BoutonEnvoi>
+              )}
               {assistantPeutReprendre && (
                 <BoutonEnvoi data-rendre-assistant onClick={() => rendreAssistant()} libelleEnvoi="⏳ L'assistant reprend…"
                   title="L'assistant répond au dernier message du client, puis continue seul jusqu'à ce qu'une personne de BMI réécrive"

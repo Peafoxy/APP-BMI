@@ -50,6 +50,7 @@ export const CHAPITRE = {
         "lire les coches **✓ / ✓✓ / ✓✓ bleu / ❌** d'un message parti du numéro BMI.",
       ]],
       ["note", "**Un seul numéro est lu par l'application : le numéro BMI.** Si un second numéro est ajouté chez YCloud avec la même entreprise, ses messages arrivent aussi à l'adresse de l'application, mais elle les ignore (aucune ligne dans 📲 WhatsApp, aucune réponse de l'assistant, aucune alerte aux administrateurs). Elle ne peut le faire que si le message dit pour quel numéro il est : sans cette indication, il est traité comme avant."],
+      ["note", "**🔑 Envoyer ses accès (texte libre).** Dans la conversation d'un client qui a un compte, le bouton **🔑 Envoyer ses accès** envoie son identifiant et son mot de passe du numéro BMI **sans modèle** (le texte est celui du message d'accueil habituel). Il sert quand Meta a refusé le modèle d'accès (« elle limite les messages commerciaux qu'une même personne reçoit »). Il ne part que **pendant les 24 h qui suivent un message du client** : sinon l'écran dit de lui demander d'écrire. Réservé à l'administrateur, à celui qui a créé le compte et à l'auteur d'un de ses devis. **Le mot de passe n'est jamais écrit dans la conversation** : la ligne du fil est masquée."],
       ["regle", "**Tout ce qui part du numéro BMI parle au nom de BMI TOGO.** On relit avant d'envoyer, on reste poli, et on ne donne jamais par WhatsApp ce qui appartient à l'espace client du client (ses codes, sa dette en détail) sans y être invité."],
     ]},
 

@@ -8239,5 +8239,32 @@ titre("86 🔔 PRÉVENIR LE CLIENT QUAND L'ARTICLE ARRIVE (05/12/2026, « 1 oui,
   test("★ 💰 Ventes porte le cadre des attentes, et le choix « Prévenir le client quand l'article arrive » quand le stock manque", /<AttentesArticles db=\{db\}/.test(vJ) && /Prévenir le client quand l'article arrive/.test(vJ));
 }
 
+titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de YVON : Meta limite les messages commerciaux d'accès)");
+{
+  const wa = lire("src/screens/Whatsapp.jsx");
+  const geste = (wa.match(/const envoyerSesAcces = async \(\) => \{[\s\S]*?\n  \};/) || [""])[0];
+  test("★★ le bouton ne s'offre qu'à l'administrateur, au créateur du compte ou à l'auteur d'un de ses devis, jamais sur une conversation grisée ni un compte fermé / bloqué",
+    /comptesAcces\.length > 0 && \(/.test(wa) && /profile\.role === "admin" \|\| u\.amene_par_id === profile\.id \|\| \(u\.devis \|\| \[\]\)\.some\(\(d\) => d && d\.par_id === profile\.id\)/.test(wa)
+    && /ouverte\.verrouillee \? \[\]/.test(wa) && /!estSansAcces\(u\) && u\.actif !== false && !u\.bloque/.test(wa));
+  test("★★ le texte est celui du modèle `espace` (texteEspace), le mot de passe est RECALCULÉ (motDePasseConnu) et le geste revérifie la fenêtre de 24 h, la formation et la connexion AVANT d'envoyer",
+    /texteEspace\(\{ nomAffiche: compte\.nom_base \|\| compte\.nom, identifiant: compte\.nom, motDePasse, modele: "espace" \}\)/.test(geste) && /motDePasseConnu\(compte\)/.test(geste)
+    && /critiqueReponse\(\{ profile, conv: ouverte, texte: message, enLigne: navigator\.onLine !== false, espaceFormation: regardeFormation \}\)/.test(geste)
+    && geste.indexOf("critiqueReponse(") < geste.indexOf("repondreWhatsApp("));
+  test("★★ le mot de passe n'est JAMAIS écrit dans la conversation : la ligne du fil passe par messagesAvecLigneAcces (texte masqué), l'écran n'écrit pas `message` dans un message",
+    /messagesAvecLigneAcces\(etat\.messages/.test(geste) && !/nouveauMessage\(/.test(geste) && !/texte: message[^)]*\}\s*\)\s*;\s*\n\s*save/.test(geste));
+  test("★ aucun modèle de plus : le geste n'appelle pas envoyerModele, il passe par la réponse libre", !/envoyerModele\(/.test(geste) && /repondreWhatsApp\(\{ tel: ouverte\.tel, texte: message \}\)/.test(geste));
+  test("★ fenêtre fermée : le refus DIT quoi faire (demander au client d'écrire, ou ↻ Renvoyer ses accès par un modèle)", /Demandez-lui de vous écrire/.test(geste) && /Renvoyer ses accès/.test(geste));
+  const NC = await import("../src/lib/whatsappConversations.js");
+  const MO = await import("../src/lib/whatsappModeles.js");
+  const ouvertC = { fil: [{ canal: "whatsapp", wa_entrant: true, de_id: "", ts: new Date(Date.now() - 3600e3).toISOString() }] };
+  const fermeeC = { fil: [{ canal: "whatsapp", wa_entrant: true, de_id: "", ts: new Date(Date.now() - 30 * 3600e3).toISOString() }] };
+  const adm = { id: "a", nom: "TIMO", role: "admin" };
+  const txt = MO.texteEspace({ nomAffiche: "YVON", identifiant: "YVON", motDePasse: "499461", modele: "espace" });
+  test("★★ jouée : fenêtre ouverte → le texte libre part ; fermée → refusé avec la phrase de la fenêtre ; le texte contient bien l'identifiant et le mot de passe (et eux seuls changent du modèle)",
+    NC.critiqueReponse({ profile: adm, conv: { ...ouvertC, fenetre: NC.fenetre(ouvertC.fil) }, texte: txt, enLigne: true }) === ""
+    && !!NC.critiqueReponse({ profile: adm, conv: { ...fermeeC, fenetre: NC.fenetre(fermeeC.fil) }, texte: txt, enLigne: true })
+    && /YVON et\n499461/.test(txt) && /gestion\.bmitogo\.com/.test(txt));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 process.exit(ko === 0 ? 0 : 1);
