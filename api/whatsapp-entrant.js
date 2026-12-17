@@ -22,7 +22,7 @@
 // disant ce qu'il n'a pas su lire.
 // ============================================================
 import { createClient } from "@supabase/supabase-js";
-import { cleConversation, CANAL_WA, filDeLaConversation, proprietaireDepuisDevis, proprietaireDe, MARQUE_RENDUE, lireMedia, libelleMedia, construireEntete, lireNomProfil, idEntete, estEnteteWa, nomDeConversation, doublonEntrant, lireEchoTelephone, echoDejaLa, ligneEchoTelephone, texteDuMessageWa } from "../src/lib/whatsappConversations.js";
+import { cleConversation, CANAL_WA, filDeLaConversation, proprietaireDepuisDevis, proprietaireDe, MARQUE_RENDUE, lireMedia, libelleMedia, construireEntete, lireNomProfil, idEntete, estEnteteWa, nomDeConversation, doublonEntrant, numeroBmiConcerne, lireEchoTelephone, echoDejaLa, ligneEchoTelephone, texteDuMessageWa } from "../src/lib/whatsappConversations.js";
 import { estSupprime } from "../src/lib/corbeille.js";
 // 📇 Le nom des contacts Google de BMI, cherché tout seul (16/10/2026, « b »).
 import { rechercheGoogleAFaire, traceContactAuto } from "../src/lib/contactGoogle.js";
@@ -118,7 +118,7 @@ export function lireEntrant(corps) {
   // L'identifiant de Meta : le même pour un message renvoyé par YCloud.
   const wamid = m.wamid || "";
   const ts = m.timestamp || m.createTime || m.sendTime || "";
-  return { from: String(from || ""), texte: String(texte || ""), media, id: String(id || ""), wamid: String(wamid || ""), ts: String(ts || "") };
+  return { from: String(from || ""), to: String(m.to || ""), texte: String(texte || ""), media, id: String(id || ""), wamid: String(wamid || ""), ts: String(ts || "") };
 }
 
 const horodatage = (brut) => {
@@ -143,14 +143,24 @@ export default async function handler(req, res) {
   // suivi : il porte lui aussi `status: "sent"`, et pris pour une coche il
   // attendrait 15 minutes une ligne qui n'existera jamais.
   const echo = lireEchoTelephone(req.body);
+  // 📞 Écrit depuis un AUTRE numéro de l'entreprise (second canal chez YCloud) :
+  // ce n'est pas le fil du numéro BMI, on n'y touche pas.
+  if (echo && !numeroBmiConcerne(echo.from, process.env.WHATSAPP_NUMERO_BMI)) return res.status(200).json({ ignore: true, pourquoi: "écrit depuis un autre numéro de l'entreprise" });
   if (echo) return traiterEchoTelephone(res, echo, debut);
 
   // ✓✓ UNE NOUVELLE DE SUIVI (envoyé, reçu, lu, échec) n'est pas un message
   // du client : elle met à jour la ligne partie du numéro BMI, rien d'autre.
   const suivi = lireStatut(req.body);
+  // 📞 Une nouvelle d'un message parti d'un AUTRE numéro de l'entreprise : sa
+  // ligne n'existe pas chez nous, inutile de la faire attendre 15 minutes.
+  if (suivi && !numeroBmiConcerne(suivi.from, process.env.WHATSAPP_NUMERO_BMI)) return res.status(200).json({ ignore: true, pourquoi: "message parti d'un autre numéro de l'entreprise" });
   if (suivi) return traiterSuivi(req, res, suivi, debut);
 
-  const { from, texte, media, id, wamid, ts } = lireEntrant(req.body);
+  const { from, to, texte, media, id, wamid, ts } = lireEntrant(req.body);
+  // 📞 Reçu sur un AUTRE numéro de l'entreprise (17/12/2026) : ni écrit dans le
+  // fil, ni réponse de l'assistant, ni alerte aux administrateurs. 200, pour
+  // que YCloud ne renvoie pas le paquet en boucle.
+  if (!numeroBmiConcerne(to, process.env.WHATSAPP_NUMERO_BMI)) return res.status(200).json({ ignore: true, pourquoi: "reçu sur un autre numéro de l'entreprise", to: String(to || "") });
   // 👤 Le nom que le client s'est donné dans SON WhatsApp (06/10/2026).
   const profil = lireNomProfil(req.body);
   const cle = cleConversation(from);

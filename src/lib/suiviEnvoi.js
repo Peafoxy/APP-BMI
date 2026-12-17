@@ -56,7 +56,7 @@ export function lireStatut(corps) {
   const wamid = String(m.wamid || "");
   if (!id && !wamid) return null;
   const le = iso(etat === "lu" ? m.readTime : etat === "recu" ? m.deliverTime : "") || iso(m.updateTime) || iso(c.createTime) || maintenantISO();
-  return { id, wamid, etat, le, code: m.errorCode ?? m.error?.code ?? "", motif_brut: String(m.errorMessage || m.error?.message || "") };
+  return { id, wamid, from: String(m.from || ""), etat, le, code: m.errorCode ?? m.error?.code ?? "", motif_brut: String(m.errorMessage || m.error?.message || "") };
 }
 
 // Le nouvel état de la ligne, ou null si rien ne change (même état, ou recul).

@@ -187,6 +187,21 @@ export function critiqueNomContact(profile, nom) {
 // qui peut ne pas exister.
 export const cleConversation = (tel) => numeroComparable(tel);
 
+// 📞 UN MESSAGE REÇU SUR UN AUTRE NUMÉRO DE L'ENTREPRISE N'EST PAS POUR NOUS
+// (17/12/2026, Timo : un second numéro ajouté chez YCloud « avec la même
+// entreprise BMI » — l'assistant répondait aux clients de ce numéro-là et les
+// administrateurs étaient alertés). YCloud envoie à NOTRE adresse les
+// messages de TOUS les numéros du compte ; chaque message dit pour quel numéro
+// il est (`to` : le numéro de l'entreprise). On ne traite que ceux du numéro
+// BMI réglé (WHATSAPP_NUMERO_BMI). Sans numéro réglé, ou sans `to` dans le
+// paquet, on ne peut pas savoir : on laisse passer, comme avant.
+export const numeroBmiConcerne = (numeroDuMessage, numeroBmiRegle) => {
+  const attendu = numeroComparable(numeroBmiRegle);
+  const recu = numeroComparable(numeroDuMessage);
+  if (!attendu || !recu) return true;
+  return attendu === recu;
+};
+
 export const estMessageWa = (m) => !!m && m.canal === CANAL_WA && !estALaCorbeille(m);
 
 // Les messages d'UNE conversation, du plus ancien au plus récent.
@@ -641,6 +656,7 @@ export function lireEchoTelephone(corps) {
   const texte = texteDuMessageWa(m, media, { ecrit, parBmi: true });
   return {
     to: String(m.to || ""),
+    from: String(m.from || ""),
     texte: String(texte || ""),
     media,
     id: String(m.id || ""),

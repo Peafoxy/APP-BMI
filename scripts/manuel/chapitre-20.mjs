@@ -49,6 +49,7 @@ export const CHAPITRE = {
         "comprendre une conversation **confiée** (ligne grisée) et un client qui **attend un conseiller** ;",
         "lire les coches **✓ / ✓✓ / ✓✓ bleu / ❌** d'un message parti du numéro BMI.",
       ]],
+      ["note", "**Un seul numéro est lu par l'application : le numéro BMI.** Si un second numéro est ajouté chez YCloud avec la même entreprise, ses messages arrivent aussi à l'adresse de l'application, mais elle les ignore (aucune ligne dans 📲 WhatsApp, aucune réponse de l'assistant, aucune alerte aux administrateurs). Elle ne peut le faire que si le message dit pour quel numéro il est : sans cette indication, il est traité comme avant."],
       ["regle", "**Tout ce qui part du numéro BMI parle au nom de BMI TOGO.** On relit avant d'envoyer, on reste poli, et on ne donne jamais par WhatsApp ce qui appartient à l'espace client du client (ses codes, sa dette en détail) sans y être invité."],
     ]},
 

@@ -3121,6 +3121,28 @@ titre("㉜ ✓✓ LES COCHES D'UN MESSAGE PARTI DU NUMÉRO BMI (26/09/2026, « o
   const rSuivi = await appelWebhook(nouvelle("delivered"));
   test("★★ appelée pour de vrai, l'adresse d'arrivée TRAITE une nouvelle de suivi (elle va chercher la base), au lieu de la jeter comme un message illisible",
     rSuivi.code === 500 && !(rSuivi.corps && rSuivi.corps.ignore));
+  // 📞 UN SECOND NUMÉRO CHEZ YCLOUD (17/12/2026) : l'adresse d'arrivée ne traite que les messages du numéro BMI.
+  {
+    const avantN = process.env.WHATSAPP_NUMERO_BMI;
+    process.env.WHATSAPP_NUMERO_BMI = "+228 99 96 84 88";
+    const entrant = (to) => ({ type: "whatsapp.inbound_message.received", whatsappInboundMessage: { id: "m1", wamid: "w1", from: "+22890112233", to, type: "text", text: { body: "Bonjour" } } });
+    const autre = await appelWebhook(entrant("+22891000000"));
+    const bmi = await appelWebhook(entrant("+22899968488"));
+    const sansTo = await appelWebhook({ whatsappInboundMessage: { id: "m2", from: "+22890112233", type: "text", text: { body: "Bonjour" } } });
+    const echoAutre = await appelWebhook({ type: "whatsapp.smb.message.echoes", whatsappMessage: { id: "e1", from: "+22891000000", to: "+22890112233", type: "text", text: { body: "salut" } } });
+    const suiviAutre = await appelWebhook({ type: "whatsapp.message.updated", whatsappMessage: { id: "s1", wamid: "ws1", from: "+22891000000", to: "+22890112233", status: "delivered" } });
+    if (avantN === undefined) delete process.env.WHATSAPP_NUMERO_BMI; else process.env.WHATSAPP_NUMERO_BMI = avantN;
+    test("★★ un message reçu sur un AUTRE numéro de l'entreprise est ignoré (200, rien d'écrit, pas d'assistant, pas d'alerte) — l'adresse d'arrivée est appelée pour de vrai",
+      autre.code === 200 && autre.corps?.ignore === true && /autre numéro/.test(autre.corps?.pourquoi || ""));
+    test("★★ …le même message reçu sur le numéro BMI est traité (il va chercher la base : 500 sans elle), tout comme un paquet sans « to » (on ne peut pas savoir : comme avant)",
+      bmi.code === 500 && !bmi.corps?.ignore && sansTo.code === 500 && !sansTo.corps?.ignore);
+    test("★★ un écho et une nouvelle de suivi d'un message parti d'un AUTRE numéro sont ignorés aussi (sinon l'écho s'écrirait dans le fil et le suivi attendrait 15 minutes)",
+      echoAutre.code === 200 && echoAutre.corps?.ignore === true && suiviAutre.code === 200 && suiviAutre.corps?.ignore === true);
+    const NC = await import("../src/lib/whatsappConversations.js");
+    test("★ numeroBmiConcerne : mêmes 8 derniers chiffres, quelle que soit l'écriture ; sans numéro réglé ou sans « to », on laisse passer",
+      NC.numeroBmiConcerne("22899968488", "+228 99 96 84 88") === true && NC.numeroBmiConcerne("+22891000000", "+228 99 96 84 88") === false
+      && NC.numeroBmiConcerne("", "+228 99 96 84 88") === true && NC.numeroBmiConcerne("+22891000000", "") === true);
+  }
   const suiviCorps = WE.slice(WE.indexOf("async function traiterSuivi"));
   test("★★ elle retrouve la ligne par son numéro de suivi, nettoyé (valeurSure), et ne réécrit QUE cette ligne, avec `updated_at` dans la ligne et dans la fiche",
     /valeurSure\(suivi\.id\)/.test(suiviCorps) && /valeurSure\(suivi\.wamid\)/.test(suiviCorps) && /\.update\(\{ data, updated_at: ts \}\)\.eq\("id", trouvee\.id\)/.test(suiviCorps)
