@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import { suitesDevisCorriges } from "./lib/modifDevis";
+import { typesDeChantiersARedresser } from "./lib/validationDevis";
 import { createPortal } from "react-dom";
 import { Login } from "./screens/Connexion";
 import { PageIcones, LibelleOnglet, ColonneIcones } from "./components/PageIcones";
@@ -391,6 +392,22 @@ export default function App() {
     if (!suite) return;
     save({ ...db, dettes: suite.dettes, clients_installes: suite.clients_installes },
       `Devis corrigé accepté par le client : dette et frais du chantier alignés sur le nouveau montant — ${suite.noms.join(", ")}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile, syncInitiale, db?.users, db?.clients_installes]);
+  // ---- 🏗 LE TYPE DES CHANTIERS NÉS D'UN DEVIS D'AVANT LE 19/12/2026 : un
+  // forage ou un portail portait « Solaire résidentiel ». L'administrateur
+  // remet chaque fiche à son vrai type, à son ouverture (le type d'office
+  // seulement, jamais un type choisi à la main). Une fois : la fiche corrigée
+  // ne porte plus le type d'office.
+  useEffect(() => {
+    if (!db || !profile || syncInitiale) return;
+    if (profile.role !== "admin" || !peutEcrire(dbRef.current, profile)) return;
+    const mon = new Set(chantiersDeMonEspace(db, profile).map((c) => c.id));
+    const aFaire = typesDeChantiersARedresser(db).filter((x) => mon.has(x.id));
+    if (!aFaire.length) return;
+    const par = new Map(aFaire.map((x) => [x.id, x.type]));
+    save({ ...db, clients_installes: db.clients_installes.map((c) => (par.has(c.id) ? { ...c, type_installation: par.get(c.id) } : c)) },
+      `Type d'installation remis d'après le devis : ${aFaire.map((x) => `${x.nom} → ${x.type}`).join(", ")}`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile, syncInitiale, db?.users, db?.clients_installes]);
   // ---- 💰 LES COMMISSIONS DEVENUES DUES (Timo, 03/10/2026 : « 2 due,

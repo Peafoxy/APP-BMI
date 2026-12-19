@@ -1172,7 +1172,8 @@ export function ClientsInstalles({ db, save, profile, isAdmin, dossierInitial = 
           </div>
           <Field label="Type d'installation">
             <select className={inputCls} value={f.type_installation} onChange={(e) => setF({ ...f, type_installation: e.target.value })}>
-              {TYPES_INSTALLATION.map((t) => <option key={t}>{t}</option>)}
+              {/* 19/12/2026 : un chantier né d'un forage ou d'un portail porte SON type (« Forage », « Portail coulissant ») : il reste choisissable. */}
+              {(f.type_installation && !TYPES_INSTALLATION.includes(f.type_installation) ? [f.type_installation, ...TYPES_INSTALLATION] : TYPES_INSTALLATION).map((t) => <option key={t}>{t}</option>)}
             </select>
           </Field>
           <Field label="Date d'installation"><input type="date" className={inputCls} value={f.date_installation} onChange={(e) => setF({ ...f, date_installation: e.target.value })} /></Field>

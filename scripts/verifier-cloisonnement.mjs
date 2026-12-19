@@ -21174,5 +21174,34 @@ titre("📑 AO — le PDF du dossier : un seul fichier ou un par partie, les tot
     && !/save\(/.test((scrA.match(/const exporter = async[\s\S]*?\n  \};/) || [""])[0]));
 }
 
+// 🏗 LE TYPE D'UN CHANTIER NÉ D'UN DEVIS (Timo, 19/12/2026 : « devis forage… chantier à rattacher : Solaire résidentiel »)
+{
+  const TD2 = await import(pathToFileURL("src/lib/titreDevis.js").href);
+  const dF = { id: "dF", type_devis: "autre", domaine: "dom1", besoins: { categorie: "Pompes" } };
+  const dG = { id: "dG", type_devis: "garage" };
+  const dS2 = { id: "dS", type_devis: "solaire" };
+  test("★ type d'installation : un forage s'appelle Forage, un portail son type, un solaire reste « Solaire résidentiel »",
+    TD2.typeInstallationDuDevis(dF, { nomMetier: "Forage", parDefaut: "Solaire résidentiel" }) === "Forage"
+    && TD2.typeInstallationDuDevis(dG, { libellePortail: "Portail coulissant", parDefaut: "Solaire résidentiel" }) === "Portail coulissant"
+    && TD2.typeInstallationDuDevis(dS2, { parDefaut: "Solaire résidentiel" }) === "Solaire résidentiel"
+    && TD2.typeInstallationDuDevis(null, { parDefaut: "Solaire résidentiel" }) === "Solaire résidentiel");
+  const dbR = { domaines: [], boutiques: [{ nom: "B", domaines: [{ id: "dom1", nom: "Forage" }] }], users: [{ id: "u1", devis: [dF, dS2] }],
+    clients_installes: [
+      { id: "c1", nom: "ESSO", devis_id: "dF", type_installation: "Solaire résidentiel" },
+      { id: "c2", nom: "SOL", devis_id: "dS", type_installation: "Solaire résidentiel" },
+      { id: "c3", nom: "MAIN", devis_id: "dF", type_installation: "Éclairage" },
+      { id: "c4", nom: "TRAV", devis_id: "dF", travaux: true, type_installation: "Solaire résidentiel" },
+      { id: "c5", nom: "SANS", type_installation: "Solaire résidentiel" } ] };
+  const rr = Val.typesDeChantiersARedresser(dbR);
+  test("★ le rattrapage ne touche que les fiches au type d'office dont le devis n'est pas solaire (jamais un type choisi, des travaux, un solaire, une fiche sans devis)",
+    rr.length === 1 && rr[0].id === "c1" && /Forage|Autre|Pompes/.test(rr[0].type), JSON.stringify(rr));
+  const vv = readFileSync("src/screens/Ventes.jsx", "utf8"), vd = readFileSync("src/lib/validationDevis.js", "utf8");
+  test("★ les DEUX endroits qui créent un chantier d'un devis passent par typeInstallationDuDevis (plus de type d'office écrit en dur)",
+    /type_installation: typeInstallationDuDevis\(/.test(vv) && /type_installation: typeInstallationDuDevis\(/.test(vd)
+    && !/type_installation: TYPES_INSTALLATION\[0\]\s*[,}]/.test(vv));
+  test("★ App.jsx remet les types d'avant, pour l'administrateur seul, et la fiche garde un type inconnu de la liste",
+    /typesDeChantiersARedresser\(db\)/.test(readFileSync("src/App.jsx", "utf8")) && /TYPES_INSTALLATION\.includes\(f\.type_installation\)/.test(readFileSync("src/screens/ClientsInstalles.jsx", "utf8")));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 process.exit(ko === 0 ? 0 : 1);

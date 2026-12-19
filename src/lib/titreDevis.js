@@ -39,3 +39,18 @@ export const titreARanger = (titreTape, titreAuto) => {
   const t = nettoyerTitreDevis(titreTape);
   return t && t !== nettoyerTitreDevis(titreAuto) ? t : "";
 };
+
+// ============================================================
+// 🏗 LE TYPE D'INSTALLATION D'UN CHANTIER NÉ D'UN DEVIS (19/12/2026, capture
+// Timo : un devis de FORAGE donnait un chantier « Solaire résidentiel » dans
+// 📤 Dépenses → « Chantier à rattacher »). Le chantier portait TOUJOURS le
+// premier type de la liste, quel que soit le devis. Un devis solaire garde
+// « Solaire résidentiel » (`parDefaut`, comme avant) ; un portail ou un devis
+// sans calcul prend le MÊME mot que le titre de son devis (« Portail
+// coulissant », « Forage »…) — une seule règle, titreAutoDevis.
+// ============================================================
+export function typeInstallationDuDevis(devis, { libellePortail, nomMetier, parDefaut = "Solaire résidentiel" } = {}) {
+  const t = devis && devis.type_devis;
+  if (t !== "garage" && t !== "autre") return parDefaut;
+  return titreAutoDevis({ typeDevis: t, libellePortail, nomMetier, categorie: devis.besoins && devis.besoins.categorie });
+}

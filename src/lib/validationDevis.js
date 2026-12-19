@@ -16,7 +16,8 @@ import { acomptePose, ACOMPTE_POSE_PCT } from "./poseSeule";
 import { apporteurPourDettePose } from "./apporteurDevis";
 import { champsIdentite } from "./clientEntreprise";
 import { devisACompleter, MOTIF_VALIDATION_A_COMPLETER } from "./devisCfVisite";
-import { assurerBoutiqueTerrain, NOM_BOUTIQUE_TERRAIN, NOM_BOUTIQUE_TERRAIN_FORMATION, estCompteFormation, marqueEspace } from "./calculs";
+import { typeInstallationDuDevis } from "./titreDevis";
+import { domaineParId, assurerBoutiqueTerrain, NOM_BOUTIQUE_TERRAIN, NOM_BOUTIQUE_TERRAIN_FORMATION, estCompteFormation, marqueEspace } from "./calculs";
 
 // Le devis d'un client, tel qu'il est rangé dans SA fiche.
 export const trouverDevis = (db, clientId, devisId) => {
@@ -86,7 +87,7 @@ export function validerDevis(db, { clientId, devisId, boutique, infosContrat = {
       ...marqueEspace(db, acteur, boutique),
       nom: nomClient, prenom: "", tel: client.tel || "",
       user_id: client.id,
-      type_installation: TYPES_INSTALLATION[0],
+      type_installation: typeInstallationDuDevis(d, { nomMetier: domaineParId(db, d.domaine)?.nom, parDefaut: TYPES_INSTALLATION[0] }),
       date_installation: "", date_entretien: "", localisation: "", lat: null, lng: null,
       vente_id: null, devis_id: d.id, pose_seule: true, dette_id: dette.id,
       garantie_mois: 24, equipe: [],
@@ -161,4 +162,24 @@ export function validerDevis(db, { clientId, devisId, boutique, infosContrat = {
     journal: `Devis ${fmt(d.total)} VALIDÉ par ${qui}${mention} — paiement prévu à ${boutique}`,
     commande, infosBoutique,
   };
+}
+
+
+// 🏗 Les chantiers NÉS D'UN DEVIS D'AVANT le correctif du 19/12/2026 portent
+// « Solaire résidentiel » alors que leur devis est un forage ou un portail.
+// Rend, sans rien écrire, la liste { id, type } des fiches à remettre à leur
+// vrai type. ⚠ Seulement une fiche qui porte encore le type d'office (une
+// fiche dont quelqu'un a choisi le type à la main n'est jamais touchée), jamais
+// des travaux à crédit, jamais une fiche sans devis retrouvé.
+export function typesDeChantiersARedresser(db) {
+  const r = [];
+  for (const c of (db && db.clients_installes) || []) {
+    if (!c || c.travaux || !c.devis_id || c.type_installation !== TYPES_INSTALLATION[0]) continue;
+    let devis = null;
+    for (const u of (db.users || [])) { devis = (u.devis || []).find((x) => x && x.id === c.devis_id) || null; if (devis) break; }
+    if (!devis) continue;
+    const type = typeInstallationDuDevis(devis, { nomMetier: domaineParId(db, devis.domaine)?.nom, parDefaut: TYPES_INSTALLATION[0] });
+    if (type && type !== c.type_installation) r.push({ id: c.id, type, nom: c.nom || "" });
+  }
+  return r;
 }

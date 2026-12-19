@@ -41,7 +41,9 @@ import { imprimerRecuDeVente, imprimerProforma, recuWhatsApp, imprimerRecuVersem
 // document à part, jamais le reçu réimprimé (lib/bons.js).
 import { bonReprise, bonsRepriseDeVente, articlesDuBon, bonRetour, retoursDeVente } from "../lib/bons";
 import { critiqueApporteur, TAUX_APPORTEUR_DEFAUT } from "../lib/apporteurDevis";
-import { stockActuel, domainesDefinis, tauxParrain, apporteursPossibles, boutiquesVente, bloquerSiLecture, normNom, demandesDe, boutiquesVisibles, boutiqueParDefaut, estCompteFormation, boutiqueRetenue, boutiquesDuMemeEspace, marqueEspace, memeNumero , compteClientPour, construireRetour, refuserSaufAdmin, refuserSaufRoles, ROLES_RETOUR_GARANTIE, refuserSaufAdminPrincipal, estAdminPrincipal, remiseExigeAdmin, plafondRemise, critiqueRemises, aRemiseSurArticle, remiseLigneExigeAdmin, MSG_REMISE_EXCLUSIVE, reprendreProforma, ventesDeProforma, remiseDeProformaGardee, critiqueModifProforma, proformaModifiee, auteurDeLaProforma, proformaAuDelaDuPlafond, filtreEspaceAffichage, comptesAvecCeNumero, recetteDesVentes, totalVenteDuJour, totalDesProformas, caisseChantierDe, assurerBoutiqueTerrain, libelleCaisse, afficheChiffresFormation, chantiersDeLEspaceRegarde, utilisateursDeLEspace } from "../lib/calculs";
+import { typeInstallationDuDevis } from "../lib/titreDevis";
+import { TYPES_PORTAIL } from "./dimensionnement/Garage";
+import { domaineParId, stockActuel, domainesDefinis, tauxParrain, apporteursPossibles, boutiquesVente, bloquerSiLecture, normNom, demandesDe, boutiquesVisibles, boutiqueParDefaut, estCompteFormation, boutiqueRetenue, boutiquesDuMemeEspace, marqueEspace, memeNumero , compteClientPour, construireRetour, refuserSaufAdmin, refuserSaufRoles, ROLES_RETOUR_GARANTIE, refuserSaufAdminPrincipal, estAdminPrincipal, remiseExigeAdmin, plafondRemise, critiqueRemises, aRemiseSurArticle, remiseLigneExigeAdmin, MSG_REMISE_EXCLUSIVE, reprendreProforma, ventesDeProforma, remiseDeProformaGardee, critiqueModifProforma, proformaModifiee, auteurDeLaProforma, proformaAuDelaDuPlafond, filtreEspaceAffichage, comptesAvecCeNumero, recetteDesVentes, totalVenteDuJour, totalDesProformas, caisseChantierDe, assurerBoutiqueTerrain, libelleCaisse, afficheChiffresFormation, chantiersDeLEspaceRegarde, utilisateursDeLEspace } from "../lib/calculs";
 import { qteManquante } from "../lib/transfertsStock";
 import { useFiltrePeriode } from "../components/FiltrePeriode";
 import { bandesDeVersement, intercalerBandes, resumeBande } from "../lib/bandesVersement";
@@ -1439,7 +1441,8 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
         prenom: f.prenom || compteClient?.prenom || "",
         tel: compteClient?.tel || f.tel || "",
         user_id: od.client_id,                 // le client suivra son chantier depuis son espace
-        type_installation: TYPES_INSTALLATION[0],
+        // 🏗 19/12/2026 : le type vient du DEVIS (un forage n'est pas « Solaire résidentiel »).
+        type_installation: typeInstallationDuDevis(devisPaye, { libellePortail: TYPES_PORTAIL.find((t) => t.id === devisPaye?.besoins?.type_ouvrant)?.label, nomMetier: domaineParId(db, devisPaye?.domaine)?.nom, parDefaut: TYPES_INSTALLATION[0] }),
         date_installation: "",                 // ← à programmer par l'admin ou le resp. commercial
         date_entretien: "",
         localisation: "",
