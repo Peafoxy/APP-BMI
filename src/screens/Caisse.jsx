@@ -12,8 +12,10 @@ import { Field, inputCls, ChampQuiGrandit, btnDark, Badge, Panel, uAlert, uConfi
 // Timo (12/09/2026) : la clôture est impossible tant qu'une dépense en
 // espèces attend la validation du DG ; les avances de frais se remboursent ici.
 import { depensesBloquantCloture, motifBlocageCloture, rejetsDuJour, avancesARembourser, MOYENS_REMBOURSEMENT, MOYEN_REMB_SALAIRE, ROLES_REMB_CAISSE, critiqueRemboursement, rembourserAvance, libelleMoyenRemb } from "../lib/validationDepenses";
-import { bloquerSiLecture, boutiquesVente, boutiquesVisibles, boutiqueParDefaut, estCompteFormation, boutiqueRetenue, refuserSaufRoles, refuserSaufAdminPrincipal, estAdminPrincipal, espaceDuCompte, ROLES_CAISSE, periodes, libelleCaisse, utilisateursDeLEspace } from "../lib/calculs";
+import { filtreEspaceAffichage, boutiqueDuChantier, bloquerSiLecture, boutiquesVente, boutiquesVisibles, boutiqueParDefaut, estCompteFormation, boutiqueRetenue, refuserSaufRoles, refuserSaufAdminPrincipal, estAdminPrincipal, espaceDuCompte, ROLES_CAISSE, periodes, libelleCaisse, utilisateursDeLEspace } from "../lib/calculs";
 import { BoutiqueTabs } from "../components/SelecteurBoutique";
+import { DepotsChantier } from "../components/DepotsChantier";
+import { etatsDesDepots } from "../lib/depotChantier";
 import { HistoriqueArchive } from "../components/HistoriqueArchive";
 import { activiteDuJour, joursAClôturer, estCloturee, alerteSaisieRecette, cloturesDepassees, messageClotureDepassee, phraseDuJour, questionClotureSansVente } from "../lib/cloture";
 import { detailDuTiroir, destinationsPour, DEST_BANQUE, DEST_COMPTABLE, DEST_DG, DEST_TIROIR, SOURCE_ESPECES, ROLES_VERSEMENT, construireVersement, versementsDe, fondsAVerser, totalVerse, resumeCaisses, validationVersement, versementsAValiderParDG, versementsValidesParDG, messagesVersement, messageValidationVersement, libelleDestination, libelleVersementDu, libelleEcart, montantDifferent, messageJustification, critiqueRejet, rejeterVersement, rejetVersement, critiqueSortieTiroir } from "../lib/versements";
@@ -23,7 +25,7 @@ import { remisesDe, remiseEnAttente, etatRemise, montantRemise, sourcesRemisePou
 import { envoiRemiseTiroir, envoiRemiseTiroirRecue } from "../lib/whatsappModeles";
 
 // ============ CAISSE ============
-export function Caisse({ db, save, profile, detailTiroirInitial = false, cible = null }) {
+export function Caisse({ db, save, profile, detailTiroirInitial = false, cible = null, onVoirDevis = null }) {
   const premiere = boutiqueParDefaut(db, profile, { ecran: "caisse" });
   const [bq, setBq] = useState(profile.boutique || premiere);
   // ⚠ Voir boutiqueRetenue (lib/calculs.js) : la valeur mémorisée peut être
@@ -37,6 +39,15 @@ export function Caisse({ db, save, profile, detailTiroirInitial = false, cible =
   // — Fonds à verser / Total versé / Entrées / Sorties, une ligne par
   // boutique, le total en bas. Dans Caisse, pas dans le tableau de bord.
   const [resume, setResume] = useState(false);
+  // 🏗 LES DÉPÔTS CHANTIER (Timo, 19/12/2026 : « je pensais que c'était dans
+  // l'onglet caisse… A, lance avec le gérant aussi ») : sur la pastille
+  // 🏗 DÉPÔT CHANTIER (administrateur) le tableau de TOUS les dépôts de l'espace
+  // regardé ; chez un gérant (qui n'a que la caisse de sa boutique), un bloc
+  // avec les dépôts des devis de SA boutique. Le MÊME composant que la pastille
+  // du tableau de bord : rien n'est écrit deux fois.
+  const dansMonEspaceCaisse = filtreEspaceAffichage(db, profile);
+  const chantiersCaisse = (db.clients_installes || []).filter((c) => dansMonEspaceCaisse({ boutique: boutiqueDuChantier(db, c) }));
+  const tousLesDepots = etatsDesDepots((db.ventes || []).filter(dansMonEspaceCaisse), chantiersCaisse, (db.dettes || []).filter(dansMonEspaceCaisse));
   // 🔔 Une notification cliquée (16/10/2026) : la boutique visée, résumé refermé.
   useCibleBoutique(cible, "caisse", setBq, profile, "caisse", () => setResume(false));
   // Timo (13/09/2026) : « ajouter période… devant RÉSUMÉ, appliquée aussi aux
@@ -397,6 +408,21 @@ export function Caisse({ db, save, profile, detailTiroirInitial = false, cible =
       {/* Timo (09/09/2026) : « sans versement, rien n'apparaît » — l'encadré
           du DG est PERMANENT : vide, il le dit, et montre les derniers validés. */}
       {/* Timo (18/11/2026) : « mettre les 2 cartes côte à côte… compacter » — sur ordinateur les petits blocs vont par deux ; un bloc VIDE se réduit à une ligne ; téléphone : l'un sous l'autre. */}
+      {(() => {
+        const sur = (db.boutiques || []).find((b) => b.nom === boutique);
+        const caisseDepot = profile.role === "admin" && !!sur?.terrain;
+        const lesMiens = profile.role === "gerant" && profile.boutique ? tousLesDepots.filter((d) => d.boutique === profile.boutique) : [];
+        if (caisseDepot) return <div className="mb-3" data-depots-caisse="tous"><DepotsChantier depots={tousLesDepots} db={db} save={save} profile={profile} onVoirDevis={onVoirDevis} /></div>;
+        if (profile.role === "gerant" && profile.boutique) return (
+          <div className="mb-3" data-depots-caisse="boutique">
+            <CarteRepliable titre={<span className="text-sky-800">{`🏗 Dépôts chantier de ma boutique (${lesMiens.length})`}</span>} vide={lesMiens.length === 0} resume="Aucun dépôt" ouvertParDefaut={false}
+              explication="L'argent que les clients ont déposé pour leurs chantiers (devis avec installation) : ce qui a servi au matériel, ce qui reste, et ce que vous pouvez en verser.">
+              <DepotsChantier depots={lesMiens} db={db} save={save} profile={profile} onVoirDevis={onVoirDevis} />
+            </CarteRepliable>
+          </div>
+        );
+        return null;
+      })()}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-stretch lg:[&>*:only-child]:col-span-2" data-blocs-caisse>
       {jeSuisDG && (
         <Panel boutique={boutique} className="h-full lg:has-[details[open]]:col-span-2" data-bloc-dg>

@@ -6325,7 +6325,7 @@ titre("🔒 Le verrou d'inactivité remplace la déconnexion automatique (Timo, 
       const grille = cs.slice(iG, cs.indexOf("data-remises-tiroir"));
       return iG > 0 && iG < iD && iD < iV && iV < iC
         && /grid-cols-1 lg:grid-cols-2/.test(cs) && /only-child\]:col-span-2/.test(cs) && /data-bloc-dg/.test(grille) && /Avances de frais à rembourser/.test(grille)
-        && (cs.match(/<CarteRepliable /g) || []).length === 5 && /export function CarteRepliable/.test(uiC) && /data-titre-info/.test(uiC) && /data-carte-entete/.test(uiC) && /aria-expanded=\{ouvert\}/.test(uiC) && /export function NoteDepliable/.test(uiC) && /<CarteRepliable /.test(cs)
+        && (cs.match(/<CarteRepliable /g) || []).length === 6 /* RETOURNÉ le 19/12/2026 : + le bloc « Dépôts chantier de ma boutique » du gérant */ && /export function CarteRepliable/.test(uiC) && /data-titre-info/.test(uiC) && /data-carte-entete/.test(uiC) && /aria-expanded=\{ouvert\}/.test(uiC) && /export function NoteDepliable/.test(uiC) && /<CarteRepliable /.test(cs)
         && !/<div className="text-xs text-slate-500 mt-2">En espèces : gérant ou administrateur/.test(cs)
         && /data-dotations-tableau/.test(cs) && /data-versements-traites-repli/.test(cs);
     })());
@@ -16789,7 +16789,7 @@ titre("🔍 UN RÉSULTAT DE LA LOUPE MÈNE À SA LIGNE (05/12/2026, « pourquoi 
   const R = lireF("src/components/RechercheGlobale.jsx"), A = lireF("src/App.jsx");
   test("★★ chaque catégorie de la loupe passe une CIBLE (boutique + fiche) à onNaviguer : clients, ventes, proformas, dettes, produits, stock d'ailleurs, devis, prospects", (R.match(/vers=\{/g) || []).length === 6 && /onNaviguer\("stocks", \{ boutique: p\.boutique, ouvrir: p\.id/.test(R) && /onNaviguer\("stocks", \{ boutique: g\.boutique, recherche: a\.nom/.test(R) && /onNaviguer\(tab, vers \? vers\(item\) : undefined\)/.test(R));
   test("★★ 📋 Dettes est cherchée (numéro du reçu, client, téléphone), dans les boutiques de l'espace regardé, corbeille exclue — et définie AVANT les boutiques trouvées (un ordre faux faisait tomber la loupe)", /dettesClassiques\(db\)/.test(R) && /!d\.supprime_le && bonneBoutique\(d\.boutique\)/.test(R) && R.indexOf("const dettesTous") < R.indexOf("const boutiquesTrouvees"));
-  test("★★ l'application ouvre l'écran AVEC la cible (la loupe en fenêtre ET la barre de l'en-tête), la ligne est marquée par allerALaLigne", /ouvrirDepuisRecherche\(t, c\)/.test(A) && (A.match(/ouvrirDepuisRecherche\(/g) || []).length === 3 /* RETOURNÉ le 19/12/2026 : + 📋 Voir le devis d un dépôt */ && /ligne: c\.ouvrir \|\| c\.vente \|\| c\.proforma/.test(A) && /cible=\{cible\} onModifierDevis/.test(A) && /<M\.Prospects[^>]*cible=\{cible\}/.test(A) && /<M\.Clients db=\{db\} save=\{save\} profile=\{profile\} cible=\{cible\}/.test(A));
+  test("★★ l'application ouvre l'écran AVEC la cible (la loupe en fenêtre ET la barre de l'en-tête), la ligne est marquée par allerALaLigne", /ouvrirDepuisRecherche\(t, c\)/.test(A) && (A.match(/ouvrirDepuisRecherche\(/g) || []).length === 4 /* RETOURNÉ le 19/12/2026 : + 📋 Voir le devis d un dépôt (tableau de bord ET 🔒 Caisse) */ && /ligne: c\.ouvrir \|\| c\.vente \|\| c\.proforma/.test(A) && /cible=\{cible\} onModifierDevis/.test(A) && /<M\.Prospects[^>]*cible=\{cible\}/.test(A) && /<M\.Clients db=\{db\} save=\{save\} profile=\{profile\} cible=\{cible\}/.test(A));
   const ecrans = { "src/screens/Ventes.jsx": /useCible\(cible, "ventes"[^]*?setProformaDepliee\(c\.proforma\)[^]*?setVenteDepliee\(c\.vente\)/, "src/screens/Stocks.jsx": /useCible\(cible, "stocks"[^]*?setArticleDeplie\(c\.ouvrir\)/, "src/screens/TousLesDevis.jsx": /useCible\(cible, "tous_devis"[^]*?setOuvert\(c\.ouvrir\)/, "src/screens/Prospects.jsx": /useCible\(cible, "prospects"[^]*?setBesoinDeplie\(c\.ouvrir\)/, "src/screens/Clients.jsx": /useCible\(cible, "clients"[^]*?setQ\(c\.recherche\)/, "src/screens/Dettes.jsx": /useCible\(cible, "dettes"[^]*?setDetteDepliee\(c\.ouvrir\)[^]*?setPage\(Math\.floor\(i \/ 50\) \+ 1\)/ };
   Object.entries(ecrans).forEach(([f, re]) => test(`★★ ${f.split("/").pop()} déplie la fiche visée par la loupe`, re.test(lireF(f))));
   test("★★ les lignes de ventes et de proformas portent data-ligne (sinon la page ne vient pas à elles)", /<tr data-ligne=\{v\.id\} data-ligne-vente/.test(lireF("src/screens/Ventes.jsx")) && /<tr key=\{pf\.id\} data-ligne=\{pf\.id\}/.test(lireF("src/screens/Ventes.jsx")));
@@ -17659,6 +17659,8 @@ titre("💸 L'argent remis HORS chantier, à tout le personnel : chaque somme à
     && (hO.match(/data-ligne-a-part="true"/g) || []).length === 4 && /data-tiroir-a-part/.test(hO)
     && /data-tiroir-entrees="true">0 F</.test(hO)
     && hV !== "" && !/^ERREUR/.test(hV) && !/data-ouvrir-detail-tiroir/.test(hV));
+  test("★★ 🔒 Caisse RENDUE : le gérant a son bloc « Dépôts chantier de ma boutique », le vendeur non (aucune erreur d'écran)",
+    /data-depots-caisse="boutique"/.test(hG) && /Dépôts chantier de ma boutique/.test(hG) && !/data-depots-caisse/.test(hV));
   // 🔽 « commencer par les plus récents au plus ancien » (Timo, 14/12/2026) : les jours du plus récent au plus ancien, « maintenant » en tête.
   const iJ = (j) => hO.indexOf(`data-jour-tiroir="${j}"`);
   test("★★ le détail du tiroir va du plus RÉCENT au plus ancien : les jours en ordre inverse, « Dans le tiroir maintenant » avant le premier jour ; la règle de calcul garde l'ordre du temps",
@@ -21276,6 +21278,10 @@ titre("Les dépôts chantier : la charte des listes, le versement partiel par d�
     const dbOld = { ...db, depenses: [ancien] };
     const hOld = X.rendreDepots(dbOld, admin, D.etatsDesDepots(dbOld.ventes, dbOld.clients_installes, dbOld.dettes), { ouvertInitial: "v1" });
     test("★ un versement DÉJÀ fait depuis la vente (l'ancien 💸) se lit dans « Versements de ce dépôt » et compte dans « Versé à part »", /data-depot-versement/.test(hOld) && /250.000 F/.test(hOld) && V.versementsDuDepot(dbOld, "v1").length === 1);
+    const cai = readFileSync("src/screens/Caisse.jsx", "utf8");
+    test("★ 🔒 Caisse montre les dépôts : tous sur la pastille 🏗 DÉPÔT CHANTIER (administrateur), ceux de SA boutique chez le gérant, rien pour les autres ; le même composant que le tableau de bord ; « Voir le devis » transmis",
+      /<DepotsChantier depots=\{tousLesDepots\}[^>]*onVoirDevis=\{onVoirDevis\}/.test(cai) && /profile\.role === "admin" && !!sur\?\.terrain/.test(cai)
+      && /profile\.role === "gerant" && profile\.boutique \? tousLesDepots\.filter\(\(d\) => d\.boutique === profile\.boutique\)/.test(cai) && /<M\.Caisse [^>]*onVoirDevis=/.test(readFileSync("src/App.jsx", "utf8")));
     test("★ le versement d'un dépôt ne pose ni bande noire ni « versement général » (il porte son origine)", /\.versement\.origine/.test(readFileSync("src/lib/bandesVersement.js", "utf8")) && V.libelleVersementDu(mk(1000)).startsWith("Versement du dépôt chantier BMIA-2026-0003"));
   }
 }

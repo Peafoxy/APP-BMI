@@ -1773,7 +1773,7 @@ export default function App() {
       )}
       {ongletsVisites.caisse && (
         <div className="anim-ecran" style={{ display: tab === "caisse" ? "block" : "none" }}>
-          <M.Caisse db={db} save={save} profile={profile} cible={cible} />
+          <M.Caisse db={db} save={save} profile={profile} cible={cible} onVoirDevis={ongletsAffichesRef.current.includes("tous_devis") ? (id, nom) => ouvrirDepuisRecherche("tous_devis", { ouvrir: id, recherche: nom }) : null} />
         </div>
       )}
       {ongletsVisites.stocks && (isAdmin || isMagasinier || isGerant || isComptable || isAssistant) && (
