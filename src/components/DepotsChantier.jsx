@@ -22,10 +22,11 @@ import { achatsActifs, totalAchat } from "../lib/depotChantier";
 import { caisseDeVente } from "../lib/constants";
 import { imprimerRecuDeVente } from "../lib/impression";
 import { verserDepuisOrigine } from "./verserOrigine";
+import { renvoyerRecuDepot } from "./recuDepotWhatsapp";
 
-export function DepotsChantier({ depots, db, save, profile, telephoneInitial = false }) {
+export function DepotsChantier({ depots, db, save, profile, onVoirDevis = null, telephoneInitial = false, ouvertInitial = null }) {
   const liste = Array.isArray(depots) ? depots : [];
-  const [ouvert, setOuvert] = useState(null);
+  const [ouvert, setOuvert] = useState(ouvertInitial);
   const telephone = useTelephone(telephoneInitial);
   const enCours = liste.filter((d) => !d.receptionne_le);
   const somme = (l, k) => l.reduce((s, x) => s + Number(x[k] || 0), 0);
@@ -58,11 +59,22 @@ export function DepotsChantier({ depots, db, save, profile, telephoneInitial = f
     if (!l.vente) return;
     try { imprimerRecuDeVente(db, l.vente, (db.boutiques || []).find((b) => b.nom === l.vente.boutique) || {}, db.produits || []); } catch (e) { console.error("[depot] reçu :", e); }
   };
+  // 📋 Le devis de ce dépôt : retrouvé par le chantier (`devis_id`), jamais en parcourant toutes les fiches clients.
+  const devisDe = (d) => {
+    const l = lectures(d);
+    const id = l.chantier?.devis_id || l.vente?.origine_devis?.devis_id || l.vente?.devis_id || null;
+    if (!id) return null;
+    const client = (db?.users || []).find((u) => (u.devis || []).some((x) => x.id === id));
+    return { id, nom: client?.nom_complet || client?.nom || d.client || "" };
+  };
   const gestes = (d) => {
     const l = lectures(d);
+    const dv = typeof onVoirDevis === "function" ? devisDe(d) : null;
     return {
       verser: peutVerser && l.versible > 0 ? <BoutonGeste icone="💸" nom="Verser" teinte="bleu" titre={`Verser une partie du reste en dépôt (au plus ${fmt(l.versible)})`} onClick={() => verser(d)} /> : null,
       recu: <BoutonGeste icone="🧾" nom="Reçu de dépôt (réimprimer)" onClick={() => reimprimer(d)} />,
+      whatsapp: l.vente ? <BoutonGeste envoi icone="📲" nom="Renvoyer par WhatsApp (avec le PDF)" teinte="vert" titre="Renvoyer le reçu de dépôt au client, du numéro BMI" onClick={() => renvoyerRecuDepot({ db, vente: l.vente, save, profile })} /> : null,
+      devis: dv ? <BoutonGeste icone="📋" nom="Voir le devis" onClick={() => onVoirDevis(dv.id, dv.nom)} /> : null,
     };
   };
   const phraseVerse = (l) => (l.verse > 0 ? `💸 versé : ${fmt(l.verse)}` : "");
@@ -91,7 +103,7 @@ export function DepotsChantier({ depots, db, save, profile, telephoneInitial = f
             {vers.map((v) => <div key={v.id} className="text-sm" data-depot-versement>{dFR(v.date)} · {fmt(v.montant)} — {etatVersementOrigine(db, v)?.texte}</div>)}
           </div>
         )}
-        <GestesDetail g={gestes(d)} moment="verser" lignes={[["Reçu", ["recu"]]]} />
+        <GestesDetail g={gestes(d)} moment="verser" lignes={[["Reçu", ["recu", "whatsapp"]], ["Devis", ["devis"]]]} />
       </div>
     );
   };

@@ -26,7 +26,7 @@ import {
   boutiqueTerrain, NOM_CAISSE_COMPTABLE, memoriserBoutique, boutiqueMemorisee, libelleCaisse } from "../lib/calculs";
 
 // ============ TABLEAU DE BORD ============
-export function Dashboard({ db, profile, save }) {
+export function Dashboard({ db, profile, save, onVoirDevis = null }) {
   // ⚠ TERRAIN (encaissements de terrain) ET les boutiques de FORMATION
   // (demande Timo — un nouveau commercial doit pouvoir s'entraîner sans
   // jamais fausser les vrais chiffres) sont exclues du tableau de bord.
@@ -451,7 +451,7 @@ export function Dashboard({ db, profile, save }) {
       </div>
       </div>
 
-      {terrainChoisi && <DepotsChantier depots={depotsEnCours} db={db} save={save} profile={profile} />}
+      {terrainChoisi && <DepotsChantier depots={depotsEnCours} db={db} save={save} profile={profile} onVoirDevis={onVoirDevis} />}
 
       {!sansVentes && <div className="grid md:grid-cols-2 gap-3">
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">

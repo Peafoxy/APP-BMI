@@ -2759,7 +2759,7 @@ titre("㉘ 🧾 LE REÇU D'UN VERSEMENT ET D'UNE RÉSERVATION (25/09/2026, « La
       /return \[envoiRecuVenteDetail\(\{ \.\.\.base, lignes: lignesVente\(vente\) \}\), envoiRecuVente\(base\)\]\.filter\(Boolean\);/.test(lire("src/lib/recuDeVente.js"))
       && /const envois = envoisRecuDeVente\(/.test(commun2)
       && /for \(const envoi of envois\)/.test(commun2) && /if \(r\.auto\) \{[\s\S]*?return \{ auto: true/.test(commun2)
-      && /if \(motifAttendu\(r\.motif\)\) break;/.test(commun2) && (commun2.match(/save\(/g) || []).length === 2 /* RETOURNÉ le 19/12/2026 : + l'écriture du reçu de dépôt avec PDF */ && /modele === "recu_depot_chantier"[\s\S]*?fichier \}\)/.test(commun2) && /sansRepli: true, fichier/.test(commun2));
+      && /if \(motifAttendu\(r\.motif\)\) break;/.test(commun2) && (commun2.match(/save\(/g) || []).length === 1 /* RETOURNÉ le 19/12/2026 : le reçu de dépôt avec PDF vit dans components/recuDepotWhatsapp.js, appelé d'ici */ && /modele === "recu_depot_chantier"\) return envoyerRecuDepotPdf\(/.test(commun2) && /sansRepli: true, fichier/.test(lire("src/components/recuDepotWhatsapp.js")) && /avecDelai\(fichierRecuDeVente/.test(lire("src/components/recuDepotWhatsapp.js")));
     const q = ligne2.indexOf("uConfirm("), e = ligne2.indexOf("envoyerRecuDuNumeroBmi(");
     test("★★ 💰 Ventes, le bouton de la LIGNE : il demande AVANT d'envoyer du numéro BMI, et le bouton l'appelle",
       q > 0 && e > q && /onClick=\{\(\) => envoyerRecuLigne\(v\)\}/.test(ven2) && !/onClick=\{\(\) => recuWhatsApp\(/.test(ven2));

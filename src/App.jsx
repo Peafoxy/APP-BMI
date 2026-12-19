@@ -1709,7 +1709,7 @@ export default function App() {
 
       {ongletsVisites.dashboard && (isAdmin || isComptable || isAssistant) && (
         <div className="anim-ecran" style={{ display: tab === "dashboard" ? "block" : "none" }}>
-          <M.Dashboard db={db} profile={profile} save={save} />
+          <M.Dashboard db={db} profile={profile} save={save} onVoirDevis={ongletsAffichesRef.current.includes("tous_devis") ? (id, nom) => ouvrirDepuisRecherche("tous_devis", { ouvrir: id, recherche: nom }) : null} />
         </div>
       )}
       {ongletsVisites.ventes && !isCommercial && (

@@ -9022,7 +9022,7 @@ titre("📒 LE COMPTE DE L'EXPLOITANT : la caisse de BMI chez le DG, à part de 
     && !/db\.users/.test(cmpEx) && !/db\.depenses\.filter/.test(cmpEx));
   const dashEx = readFileSync("src/screens/Dashboard.jsx", "utf8");
   test("★ le tableau de bord donne au composant SES boutiques (nomsCaisses = l'espace regardé + TERRAIN), SA période et `save` (App.jsx le passe) ; la pastille reste réservée au PRINCIPAL et au RÉEL ; la carte du relevé lit les mots et la phrase qu'on lui donne et garde ENTRÉE / SORTIE d'office",
-    /export function Dashboard\(\{ db, profile, save \}\)/.test(dashEx) && /<M\.Dashboard db=\{db\} profile=\{profile\} save=\{save\} \/>/.test(readFileSync("src/App.jsx", "utf8"))
+    /export function Dashboard\(\{ db, profile, save, onVoirDevis = null \}\)/.test(dashEx) /* RETOURNÉ le 19/12/2026 : + 📋 Voir le devis d un dépôt */ && /<M\.Dashboard db=\{db\} profile=\{profile\} save=\{save\} onVoirDevis=/.test(readFileSync("src/App.jsx", "utf8"))
     && /\{dgChoisi && principal && <CompteExploitant db=\{db\} profile=\{profile\} save=\{save\} nomsCaisses=\{nomsCaisses\} periode=\{getPeriod\(\)\} \/>\}/.test(dashEx)
     && /import \{ CompteExploitant \} from "\.\.\/components\/CompteExploitant";/.test(dashEx)
     && (() => { const C = readFileSync("src/components/CarteCaisse.jsx", "utf8"); return /\{mots\.entree\}/.test(C) && /\{mots\.sortie\}/.test(C) && /data-phrase-solde>\{phraseSolde\(r\.soldeFin\)\}/.test(C) && /mots = \{ entree: "ENTRÉE", sortie: "SORTIE" \}/.test(C); })());
@@ -16789,7 +16789,7 @@ titre("🔍 UN RÉSULTAT DE LA LOUPE MÈNE À SA LIGNE (05/12/2026, « pourquoi 
   const R = lireF("src/components/RechercheGlobale.jsx"), A = lireF("src/App.jsx");
   test("★★ chaque catégorie de la loupe passe une CIBLE (boutique + fiche) à onNaviguer : clients, ventes, proformas, dettes, produits, stock d'ailleurs, devis, prospects", (R.match(/vers=\{/g) || []).length === 6 && /onNaviguer\("stocks", \{ boutique: p\.boutique, ouvrir: p\.id/.test(R) && /onNaviguer\("stocks", \{ boutique: g\.boutique, recherche: a\.nom/.test(R) && /onNaviguer\(tab, vers \? vers\(item\) : undefined\)/.test(R));
   test("★★ 📋 Dettes est cherchée (numéro du reçu, client, téléphone), dans les boutiques de l'espace regardé, corbeille exclue — et définie AVANT les boutiques trouvées (un ordre faux faisait tomber la loupe)", /dettesClassiques\(db\)/.test(R) && /!d\.supprime_le && bonneBoutique\(d\.boutique\)/.test(R) && R.indexOf("const dettesTous") < R.indexOf("const boutiquesTrouvees"));
-  test("★★ l'application ouvre l'écran AVEC la cible (la loupe en fenêtre ET la barre de l'en-tête), la ligne est marquée par allerALaLigne", /ouvrirDepuisRecherche\(t, c\)/.test(A) && (A.match(/ouvrirDepuisRecherche\(/g) || []).length === 2 && /ligne: c\.ouvrir \|\| c\.vente \|\| c\.proforma/.test(A) && /cible=\{cible\} onModifierDevis/.test(A) && /<M\.Prospects[^>]*cible=\{cible\}/.test(A) && /<M\.Clients db=\{db\} save=\{save\} profile=\{profile\} cible=\{cible\}/.test(A));
+  test("★★ l'application ouvre l'écran AVEC la cible (la loupe en fenêtre ET la barre de l'en-tête), la ligne est marquée par allerALaLigne", /ouvrirDepuisRecherche\(t, c\)/.test(A) && (A.match(/ouvrirDepuisRecherche\(/g) || []).length === 3 /* RETOURNÉ le 19/12/2026 : + 📋 Voir le devis d un dépôt */ && /ligne: c\.ouvrir \|\| c\.vente \|\| c\.proforma/.test(A) && /cible=\{cible\} onModifierDevis/.test(A) && /<M\.Prospects[^>]*cible=\{cible\}/.test(A) && /<M\.Clients db=\{db\} save=\{save\} profile=\{profile\} cible=\{cible\}/.test(A));
   const ecrans = { "src/screens/Ventes.jsx": /useCible\(cible, "ventes"[^]*?setProformaDepliee\(c\.proforma\)[^]*?setVenteDepliee\(c\.vente\)/, "src/screens/Stocks.jsx": /useCible\(cible, "stocks"[^]*?setArticleDeplie\(c\.ouvrir\)/, "src/screens/TousLesDevis.jsx": /useCible\(cible, "tous_devis"[^]*?setOuvert\(c\.ouvrir\)/, "src/screens/Prospects.jsx": /useCible\(cible, "prospects"[^]*?setBesoinDeplie\(c\.ouvrir\)/, "src/screens/Clients.jsx": /useCible\(cible, "clients"[^]*?setQ\(c\.recherche\)/, "src/screens/Dettes.jsx": /useCible\(cible, "dettes"[^]*?setDetteDepliee\(c\.ouvrir\)[^]*?setPage\(Math\.floor\(i \/ 50\) \+ 1\)/ };
   Object.entries(ecrans).forEach(([f, re]) => test(`★★ ${f.split("/").pop()} déplie la fiche visée par la loupe`, re.test(lireF(f))));
   test("★★ les lignes de ventes et de proformas portent data-ligne (sinon la page ne vient pas à elles)", /<tr data-ligne=\{v\.id\} data-ligne-vente/.test(lireF("src/screens/Ventes.jsx")) && /<tr key=\{pf\.id\} data-ligne=\{pf\.id\}/.test(lireF("src/screens/Ventes.jsx")));
@@ -18040,7 +18040,7 @@ titre("🏗 La caisse CHANTIER, étape 2 : le matériel qui part au chantier (11
     const srcDash = readFileSync("src/screens/Dashboard.jsx", "utf8"), srcRent = readFileSync("src/screens/Rentabilite.jsx", "utf8"), srcInv = readFileSync("src/lib/inventaireVentes.js", "utf8");
     test("★ le tableau de bord, 📈 Rentabilité et l'inventaire lisent CE qui compte comme vente (ventesAuChiffre) ; la pastille 🏗 DÉPÔT CHANTIER montre ses dépôts",
       /const chiffreTous = ventesAuChiffre\(\(db\.ventes \|\| \[\]\)\.filter\(dansMonEspace\), chantiersEspace\);/.test(srcDash) && /const totalVentes = chiffreDb\.reduce/.test(srcDash)
-      && /\{terrainChoisi && <DepotsChantier depots=\{depotsEnCours\} db=\{db\} save=\{save\} profile=\{profile\} \/>\}/.test(srcDash) /* RETOURNÉ le 19/12/2026 : le dépôt se verse, il reçoit db, save, profile */
+      && /\{terrainChoisi && <DepotsChantier depots=\{depotsEnCours\} db=\{db\} save=\{save\} profile=\{profile\} onVoirDevis=\{onVoirDevis\} \/>\}/.test(srcDash) /* RETOURNÉ le 19/12/2026 : le dépôt se verse, il reçoit db, save, profile */
       && /const ventesP = ventesAuChiffre\(\(db\.ventes \|\| \[\]\)\.filter\(dansMonEspace\), chantiersEspace\)/.test(srcRent)
       && /const chiffre = ventesAuChiffre\(db\?\.ventes \|\| \[\], db\?\.clients_installes \|\| \[\]\)/.test(srcInv));
     const srcV = readFileSync("src/screens/Ventes.jsx", "utf8"), srcImp = readFileSync("src/lib/impression.js", "utf8");
@@ -21258,6 +21258,20 @@ titre("Les dépôts chantier : la charte des listes, le versement partiel par d�
       && /!estDepotChantier\(v\) && moyenVersable\(v\.paiement\)/.test(readFileSync("src/screens/Ventes.jsx", "utf8")));
     const vendeur = X.rendreDepots(db2, { id: "u2", role: "vendeur", nom: "KOSSI" }, D.etatsDesDepots(db.ventes, db.clients_installes, db.dettes));
     test("★ un vendeur voit le dépôt mais pas « Verser »", /KLOMEGAN/.test(vendeur) && !/>💸<\/span>\s*<span[^>]*>Verser/.test(vendeur) && !/💸[^<]*<\/span>[^<]*Verser|Verser<\/button>/.test(vendeur.replace(/\s+/g, " ")));
+    const dbW = { ...db2, users: [{ id: "cl1", nom: "KLOMEGAN", devis: [{ id: "dv1" }] }], clients_installes: [{ ...chantier, devis_id: "dv1" }] };
+    const hW = X.rendreDepots(dbW, admin, D.etatsDesDepots(dbW.ventes, dbW.clients_installes, dbW.dettes), { ouvertInitial: "v1", onVoirDevis() {} });
+    test("★ le détail d'un dépôt propose « 📲 Renvoyer par WhatsApp (avec le PDF) » et « 📋 Voir le devis »", /Renvoyer par WhatsApp \(avec le PDF\)/.test(hW) && /Voir le devis/.test(hW));
+    const hSans = X.rendreDepots(dbW, admin, D.etatsDesDepots(dbW.ventes, dbW.clients_installes, dbW.dettes), { ouvertInitial: "v1", onVoirDevis: null });
+    test("★ sans l'onglet 📋 Tous les devis (onVoirDevis absent) : pas de bouton « Voir le devis », le renvoi WhatsApp reste", !/Voir le devis/.test(hSans) && /Renvoyer par WhatsApp/.test(hSans));
+    const chRecu = { ...chantier, devis_id: "dv1", statut: "receptionne", receptionne_le: "2026-12-10" };
+    const dbR = { ...dbW, clients_installes: [chRecu] };
+    const hR = X.rendreDepots(dbR, admin, D.etatsDesDepots(dbR.ventes, dbR.clients_installes, dbR.dettes), { ouvertInitial: "v1", onVoirDevis() {} });
+    test("★ un dépôt RÉCEPTIONNÉ garde le renvoi du reçu (le client peut le redemander) mais n'a plus de 💸 Verser", /Renvoyer par WhatsApp/.test(hR) && !/💸[^<]*<[^>]*>[^<]*Verser/.test(hR.replace(/\s+/g, " ")) && !/data-detail-depot-bouton[^>]*>[^<]*Verser/.test(hR));
+    const rw = readFileSync("src/components/recuDepotWhatsapp.js", "utf8"), sd = readFileSync("src/components/DepotsChantier.jsx", "utf8");
+    test("★ le reçu de dépôt part du numéro BMI par UN module partagé (💰 Ventes et 🏗 Dépôts), toujours avec son PDF, sans repli, après une question, et un employé passe par l'avis à l'administrateur",
+      /sansRepli: true, fichier/.test(rw) && /uConfirm\(`Envoyer le reçu de dépôt/.test(rw) && /peutEcrireDeSonNumero\(profile\)/.test(rw) && /renvoyerRecuDepot\(/.test(sd) && /envoi/.test((sd.match(/<BoutonGeste envoi[^>]*Renvoyer par WhatsApp[^>]*/) || [""])[0]));
+    test("★ App.jsx ne passe « Voir le devis » que si l'onglet 📋 Tous les devis est affiché, et l'ouvre sur CE devis (même mécanique que la loupe)",
+      /onVoirDevis=\{ongletsAffichesRef\.current\.includes\("tous_devis"\) \? \(id, nom\) => ouvrirDepuisRecherche\("tous_devis", \{ ouvrir: id, recherche: nom \}\) : null\}/.test(readFileSync("src/App.jsx", "utf8")));
     test("★ le versement d'un dépôt ne pose ni bande noire ni « versement général » (il porte son origine)", /\.versement\.origine/.test(readFileSync("src/lib/bandesVersement.js", "utf8")) && V.libelleVersementDu(mk(1000)).startsWith("Versement du dépôt chantier BMIA-2026-0003"));
   }
 }
