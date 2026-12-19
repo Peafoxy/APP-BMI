@@ -21272,6 +21272,10 @@ titre("Les dépôts chantier : la charte des listes, le versement partiel par d�
       /sansRepli: true, fichier/.test(rw) && /uConfirm\(`Envoyer le reçu de dépôt/.test(rw) && /peutEcrireDeSonNumero\(profile\)/.test(rw) && /renvoyerRecuDepot\(/.test(sd) && /envoi/.test((sd.match(/<BoutonGeste envoi[^>]*Renvoyer par WhatsApp[^>]*/) || [""])[0]));
     test("★ App.jsx ne passe « Voir le devis » que si l'onglet 📋 Tous les devis est affiché, et l'ouvre sur CE devis (même mécanique que la loupe)",
       /onVoirDevis=\{ongletsAffichesRef\.current\.includes\("tous_devis"\) \? \(id, nom\) => ouvrirDepuisRecherche\("tous_devis", \{ ouvrir: id, recherche: nom \}\) : null\}/.test(readFileSync("src/App.jsx", "utf8")));
+    const ancien = { ...mk(250000), id: "dOld", versement: { ...mk(250000).versement, origine: { type: "vente", vente_id: "v1", numero: "BMIA-2026-0003", client: "KLOMEGAN" } } };
+    const dbOld = { ...db, depenses: [ancien] };
+    const hOld = X.rendreDepots(dbOld, admin, D.etatsDesDepots(dbOld.ventes, dbOld.clients_installes, dbOld.dettes), { ouvertInitial: "v1" });
+    test("★ un versement DÉJÀ fait depuis la vente (l'ancien 💸) se lit dans « Versements de ce dépôt » et compte dans « Versé à part »", /data-depot-versement/.test(hOld) && /250.000 F/.test(hOld) && V.versementsDuDepot(dbOld, "v1").length === 1);
     test("★ le versement d'un dépôt ne pose ni bande noire ni « versement général » (il porte son origine)", /\.versement\.origine/.test(readFileSync("src/lib/bandesVersement.js", "utf8")) && V.libelleVersementDu(mk(1000)).startsWith("Versement du dépôt chantier BMIA-2026-0003"));
   }
 }

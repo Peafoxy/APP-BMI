@@ -80,7 +80,7 @@ export function DepotsChantier({ depots, db, save, profile, onVoirDevis = null, 
   const phraseVerse = (l) => (l.verse > 0 ? `💸 versé : ${fmt(l.verse)}` : "");
   const detail = (d) => {
     const l = lectures(d);
-    const vers = versementsDuDepot(db, d.id);
+    const vers = versementsDuDepot(db, d.id, l.cles);
     return (
       <div className="space-y-3" data-detail-depot>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">

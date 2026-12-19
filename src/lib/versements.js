@@ -133,7 +133,8 @@ export function verseDuDepot(db, { vente_id, cles = [] }) {
   return t;
 }
 // Les versements d'un dépôt, pour les lire sous la ligne (le plus récent d'abord).
-export const versementsDuDepot = (db, vente_id) => (db?.depenses || []).filter((d) => vivant(d) && d.versement.origine.type === ORIGINE_DEPOT && d.versement.origine.vente_id === vente_id)
+export const versementsDuDepot = (db, vente_id, cles = []) => (db?.depenses || []).filter((d) => vivant(d) && (((d.versement.origine.type === ORIGINE_DEPOT || d.versement.origine.type === ORIGINE_VENTE) && d.versement.origine.vente_id === vente_id)
+  || (d.versement.origine.type === ORIGINE_REGLEMENT && cles.includes(d.versement.origine.reglement))))
   .sort((a, b) => `${b.date} ${b.versement?.heure || ""}`.localeCompare(`${a.date} ${a.versement?.heure || ""}`));
 export const versementDeVente = (db, venteId) => (db?.depenses || []).find((d) => vivant(d) && d.versement.origine.type === ORIGINE_VENTE && d.versement.origine.vente_id === venteId) || null;
 export const versementDeReglement = (db, cle) => (db?.depenses || []).find((d) => vivant(d) && d.versement.origine.type === ORIGINE_REGLEMENT && d.versement.origine.reglement === cle) || null;
