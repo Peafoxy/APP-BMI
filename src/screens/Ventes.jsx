@@ -52,7 +52,7 @@ import { SelecteurArticle } from "../components/SelecteurArticle";
 import { ChampSuggestions } from "../components/ChampSuggestions";
 import { clientsConnus, propositionsClients, propositionsNumeros } from "../lib/clientsConnus";
 import { motifBlocageVente } from "../lib/cloture";
-import { envoyerModele, signalerEnvoiImpossible, messagesAvecLigneEnvoi, envoyerRecuSansQuestion, envoyerRecuPdf, envoyerPdfsDansLOrdre, PHRASE_PDF_LENT, PHRASE_PDF_LENT_RIEN } from "../whatsapp";
+import { envoyerModele, signalerEnvoiImpossible, messagesAvecLigneEnvoi, envoyerRecuSansQuestion, envoyerRecuPdf, avecDelai, DELAI_PDF_RECU_MS, envoyerPdfsDansLOrdre, PHRASE_PDF_LENT, PHRASE_PDF_LENT_RIEN } from "../whatsapp";
 import { peutEcrireDeSonNumero } from "../lib/numeroPersonnel";
 import { motifAttendu, envoiRecuReservation, envoiBon, envoiProforma, finDeValidite, proformaPdfDepuis, proformaModifieePdfDepuis, dateProformaPourMessage, noteProformaModifieeNonPartie, lignePdfNonParti, envoiRemiseApresVente, situationRemiseApresVente } from "../lib/whatsappModeles";
 import { lierFacture, champsTravauxDocument, propositionsStock, produitSaisi } from "../lib/travaux";
@@ -877,6 +877,26 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
     // que celui imprimé (le reçu de SA dette pour une vente à crédit), son
     // numéro sur le message. Un dépôt chantier n'en a pas (`recuPdfDepuis`).
     // Ne part pas : les deux reçus en texte, comme avant.
+    // 🏗 19/12/2026 : le modèle du DÉPÔT CHANTIER porte un en-tête document chez
+    // YCloud (même nom) : il part TOUJOURS avec le PDF du reçu de dépôt. Sans
+    // PDF il ne peut pas partir (Meta le refuserait) : le motif se dit.
+    if (envois[0] && envois[0].modele === "recu_depot_chantier") {
+      if (bq.formation || String(vente.tel || "").replace(/\D/g, "").length < 8) return { auto: false, motif: "", rien: true };
+      let fichier = null; let lent = false;
+      try {
+        const r0 = await avecDelai(fichierRecuDeVente(etat, vente, bq, etat.produits || db.produits), DELAI_PDF_RECU_MS);
+        if (r0.hors_delai) lent = true; else fichier = r0.valeur;
+      } catch (e) { console.error("PDF du reçu de dépôt :", e); }
+      if (!fichier || !fichier.donnees) return { auto: false, motif: lent ? "le PDF du reçu de dépôt n'a pas pu être préparé à temps." : "le PDF du reçu de dépôt n'a pas pu être fabriqué.", pdfLent: lent, envoi: envois[0] };
+      const rd = await envoyerModele({ tel: vente.tel, modele: envois[0].modele, variables: envois[0].variables, espaceFormation: !!bq.formation, sansRepli: true, fichier });
+      if (rd.auto) {
+        try {
+          save((e) => ({ ...e, messages: messagesAvecLigneEnvoi(e.messages, { profile, tel: vente.tel, nom: vente.client, modele: envois[0].modele, variables: envois[0].variables, ref: { vente_id: vente.id }, envoi: rd }) }));
+        } catch (e) { console.error("[whatsapp] ligne du reçu de dépôt :", e); }
+        return { auto: true, detail: true, pdf: true, depot: true };
+      }
+      return { auto: false, motif: rd.motif || "", envoi: envois[0], reseau: !!rd.reseau };
+    }
     const rp = await envoyerRecuPdf({
       envoi: envois[0], numero: numeroDuRecuDeVente(etat, vente),
       fabriquer: () => fichierRecuDeVente(etat, vente, bq, etat.produits || db.produits),

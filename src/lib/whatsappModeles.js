@@ -167,7 +167,8 @@ export const MODELES = {
   // mêmes que le reçu de vente ({{5}} = le montant du devis). Pas de liste
   // d'articles (« B non »). ⚠ « C b » : tant que Meta ne l'a pas approuvé,
   // RIEN ne part (aucun repli sur le reçu de vente, qui dit « achat »).
-  recu_depot_chantier: { categorie: "utility", variables: ["client", "date", "boutique", "recu", "montant", "paiement", "telephone"] },
+  // 19/12/2026 : Timo a ajouté un EN-TÊTE DOCUMENT à ce modèle chez YCloud (même nom) : il part avec le PDF du reçu de dépôt.
+  recu_depot_chantier: { categorie: "utility", variables: ["client", "date", "boutique", "recu", "montant", "paiement", "telephone"], entete: "document" },
   // 👨‍💼 25/09/2026, Timo : « si un client demande d'être mis en relation, il
   // envoie un message WhatsApp automatiquement à moi l'administrateur ».
   // UTILITY : une alerte de service, rien de commercial. Il ne part pas vers

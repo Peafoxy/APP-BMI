@@ -2759,7 +2759,7 @@ titre("㉘ 🧾 LE REÇU D'UN VERSEMENT ET D'UNE RÉSERVATION (25/09/2026, « La
       /return \[envoiRecuVenteDetail\(\{ \.\.\.base, lignes: lignesVente\(vente\) \}\), envoiRecuVente\(base\)\]\.filter\(Boolean\);/.test(lire("src/lib/recuDeVente.js"))
       && /const envois = envoisRecuDeVente\(/.test(commun2)
       && /for \(const envoi of envois\)/.test(commun2) && /if \(r\.auto\) \{[\s\S]*?return \{ auto: true/.test(commun2)
-      && /if \(motifAttendu\(r\.motif\)\) break;/.test(commun2) && (commun2.match(/save\(/g) || []).length === 1);
+      && /if \(motifAttendu\(r\.motif\)\) break;/.test(commun2) && (commun2.match(/save\(/g) || []).length === 2 /* RETOURNÉ le 19/12/2026 : + l'écriture du reçu de dépôt avec PDF */ && /modele === "recu_depot_chantier"[\s\S]*?fichier \}\)/.test(commun2) && /sansRepli: true, fichier/.test(commun2));
     const q = ligne2.indexOf("uConfirm("), e = ligne2.indexOf("envoyerRecuDuNumeroBmi(");
     test("★★ 💰 Ventes, le bouton de la LIGNE : il demande AVANT d'envoyer du numéro BMI, et le bouton l'appelle",
       q > 0 && e > q && /onClick=\{\(\) => envoyerRecuLigne\(v\)\}/.test(ven2) && !/onClick=\{\(\) => recuWhatsApp\(/.test(ven2));
@@ -3165,7 +3165,7 @@ titre("㉜ ✓✓ LES COCHES D'UN MESSAGE PARTI DU NUMÉRO BMI (26/09/2026, « o
   test(`★★ CHAQUE appel des écrans passe son envoi (${appels.length} appels) — un appel oublié, c'est un message sans coches`,
     // RETOURNÉ le 19/10/2026 : l'essai du PDF (reçu, proforma) range SON envoi, `rp`,
     // et le texte du relais (`relais: envoi`, 67).
-    appels.length >= 13 && appels.every((a) => /envoi: (r|rp|accesEnvoyes)(, relais: envoi)? \}/.test(a)));
+    appels.length >= 13 && appels.every((a) => /envoi: (r|rd|rp|accesEnvoyes)(, relais: envoi)? \}/.test(a)));
   const WS = lire("src/screens/Whatsapp.jsx");
   test("★ 📲 WhatsApp : la réponse libre et « ✍️ Écrire » gardent leur numéro, les coches se dessinent sur les lignes suivies, l'échec se lit en toutes lettres",
     (WS.match(/\.\.\.champsEnvoi\(r\),/g) || []).length === 2 && /m\.wa_envoi_id && <CochesEnvoi statut=\{m\.wa_statut\}/.test(WS) && /data-echec-envoi/.test(WS));
@@ -4874,7 +4874,7 @@ titre("55 📎 LE DEVIS AVEC SON PDF — `devis_pdf`, la case « Joindre le PDF 
   const sansComm = (t) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   test("★ `devis_pdf` : UTILITY (RETOURNÉ le 17/10/2026 — soumis en marketing, Meta l'a rangé en utility), les TROIS trous de devis_disponible dans le même ordre, et un EN-TÊTE DOCUMENT (RETOURNÉ le 19/10/2026 : le reçu et la proforma en portent un aussi ; le 13/11/2026 : + la proforma MODIFIÉE ; et eux seuls)",
     M.MODELES.devis_pdf?.categorie === "utility" && M.MODELES.devis_pdf.variables.join(",") === M.MODELES.devis_disponible.variables.join(",")
-    && M.modeleAvecDocument("devis_pdf") === true && M.NOMS_MODELES.filter((n) => M.modeleAvecDocument(n)).join(",") === "devis_pdf,recu_pdf,proforma_pdf,proforma_modifiee_pdf,rappel_proforma_expiration" /* RETOURNÉ le 15/11/2026 : + le rappel d'expiration, avec le PDF de la proforma */
+    && M.modeleAvecDocument("devis_pdf") === true && M.NOMS_MODELES.filter((n) => M.modeleAvecDocument(n)).join(",") === "devis_pdf,recu_pdf,proforma_pdf,proforma_modifiee_pdf,recu_depot_chantier,rappel_proforma_expiration" /* RETOURNÉ le 19/12/2026 : + le reçu de dépôt chantier, en-tête document ajouté chez YCloud, */ /* RETOURNÉ le 15/11/2026 : + le rappel d'expiration, avec le PDF de la proforma */
     && M.MODELES_EN_SERVICE.includes("devis_pdf"));
   test("★ le texte du modèle (celui à créer chez YCloud) : trois trous dans l'ordre, la pièce jointe et l'espace client dits",
     (M.TEXTE_DEVIS_PDF.match(/\{\{\d\}\}/g) || []).join("") === "{{1}}{{2}}{{3}}" && /pièce jointe/.test(M.TEXTE_DEVIS_PDF) && /gestion\.bmitogo\.com/.test(M.TEXTE_DEVIS_PDF));
