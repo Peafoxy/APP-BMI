@@ -21203,5 +21203,13 @@ titre("📑 AO — le PDF du dossier : un seul fichier ou un par partie, les tot
     /typesDeChantiersARedresser\(db\)/.test(readFileSync("src/App.jsx", "utf8")) && /TYPES_INSTALLATION\.includes\(f\.type_installation\)/.test(readFileSync("src/screens/ClientsInstalles.jsx", "utf8")));
 }
 
+// 🚚 « Mes demandes au magasin » : un transfert de stock REÇU ne se lit jamais « Refusée » (Timo, 19/12/2026)
+{
+  const rv = readFileSync("src/screens/Ravitaillement.jsx", "utf8");
+  const et = (rv.match(/const etat = \(d\) => [\s\S]*?\n  const geste/) || [""])[0];
+  test("★ l'état d'une demande dit « Reçu » pour un transfert validé et « Annulé » pour un envoi retiré ; « Refusée » seulement pour un vrai refus",
+    /STATUT_VALIDE \? .*Reçu/.test(et) && /"annule" \? .*Annulé/.test(et) && /Refusée/.test(et) && et.indexOf("Reçu") < et.indexOf("Refusée"));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 process.exit(ko === 0 ? 0 : 1);

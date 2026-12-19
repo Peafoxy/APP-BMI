@@ -85,6 +85,8 @@ export function DemandeRavitaillement({ db, save, profile, boutique, marquerVues
   // gestes écrits en mots. Les règles n'ont pas bougé.
   const etat = (d) => (d.statut === "en_attente" ? <span className="text-xs font-bold text-amber-600">⏳ En attente</span>
     : d.statut === "servie" ? <span className="text-xs font-bold text-green-700">✅ Servie {d.numero_bon ? `(${d.numero_bon})` : ""}</span>
+    : d.statut === STATUT_VALIDE ? <span className="text-xs font-bold text-green-700">✅ Reçu {d.numero_bon ? `(${d.numero_bon})` : ""}</span>
+    : d.statut === "annule" ? <span className="text-xs font-bold text-slate-500">↩ Annulé par l'envoyeur</span>
     : <span className="text-xs font-bold text-red-600">❌ Refusée{d.motif ? ` — ${d.motif}` : ""}</span>);
   const geste = (d) => (d.statut === "en_attente" ? <BoutonGeste icone="✖" nom="Annuler" teinte="rouge" onClick={() => annulerDemande(d)} /> : null);
   return (
