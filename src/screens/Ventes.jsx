@@ -1741,7 +1741,7 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
   // partie avec lui — plus de bouton, une mention grise à la place.
   const versementGeneralDe = (v) => versementGeneralQuiEmporte(db, { caisse: caisseDeVente(v), source: v.paiement, quand: v });
   const venteVersable = (v) => ROLES_VERSEMENT.includes(profile.role) && !estVenteACredit(v)
-    && moyenVersable(v.paiement) && montantAVerser(v) > 0 && !versementDeVente(db, v.id);
+    && !estDepotChantier(v) && moyenVersable(v.paiement) && montantAVerser(v) > 0 && !versementDeVente(db, v.id);
   const peutVerserVente = (v) => venteVersable(v) && !versementGeneralDe(v);
   // 🩶 10/10/2026 (Timo, « A a, B b ») : la ligne d'une vente versée à part ET
   // validée se grise — fond gris, textes gris ; les boutons restent.

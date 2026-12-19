@@ -87,6 +87,7 @@ export function critiqueVersement({ montant, destination, banque, bordereau, att
 export const libelleVersementDu = (dep) => {
   const o = dep?.versement?.origine;
   if (o?.type === ORIGINE_VENTE) return `Versement de la vente ${o.numero || ""}${o.client ? ` (${o.client})` : ""} du ${dFR(dep?.date)}`.replace(/\s+/g, " ");
+  if (o?.type === ORIGINE_DEPOT) return `Versement du dépôt chantier ${o.numero || ""}${o.client ? ` (${o.client})` : ""} du ${dFR(dep?.date)}`.replace(/\s+/g, " ");
   if (o?.type === ORIGINE_REGLEMENT) return `Versement du règlement de ${o.client || "la dette"}${o.numero ? ` (${o.numero})` : ""} du ${dFR(dep?.date)}`;
   return `Versement du ${dFR(dep?.date)}`;
 };
@@ -109,6 +110,10 @@ export const libelleVersementDu = (dep) => {
 //   rend la main).
 export const ORIGINE_VENTE = "vente";
 export const ORIGINE_REGLEMENT = "reglement";
+// 🏗 Un DÉPÔT CHANTIER se verse en plusieurs fois, au montant libre (Timo,
+// 19/12/2026, « A reste, B libre ») : plafond = le reste en dépôt moins ce qui
+// a déjà été versé (par ce bouton, par la vente, ou par un règlement de SA dette).
+export const ORIGINE_DEPOT = "depot";
 // La clé d'un règlement : son id, sinon sa place dans la liste (une liste de
 // paiements ne rétrécit jamais, la place ne bouge donc pas).
 export const cleReglement = (dette, p, i) => (p?.id ? String(p.id) : `${dette?.id}#${i}`);
@@ -116,6 +121,20 @@ export const cleReglement = (dette, p, i) => (p?.id ? String(p.id) : `${dette?.i
 // Un virement est DÉJÀ à la banque ; un crédit n'a rien encaissé.
 export const moyenVersable = (moyen) => (moyen || SOURCE_ESPECES) === SOURCE_ESPECES || estMoyenMobile(moyen);
 const vivant = (d) => estVersement(d) && !estRejete(d) && d.versement?.origine;
+// Ce qui a déjà été versé d'UN dépôt chantier : ses versements « dépôt », celui
+// de sa vente entière, et ceux des règlements de SA dette (`cles`).
+export function verseDuDepot(db, { vente_id, cles = [] }) {
+  let t = 0;
+  for (const d of db?.depenses || []) {
+    if (!vivant(d)) continue;
+    const o = d.versement.origine;
+    if (((o.type === ORIGINE_DEPOT || o.type === ORIGINE_VENTE) && o.vente_id === vente_id) || (o.type === ORIGINE_REGLEMENT && cles.includes(o.reglement))) t += Number(d.montant || 0);
+  }
+  return t;
+}
+// Les versements d'un dépôt, pour les lire sous la ligne (le plus récent d'abord).
+export const versementsDuDepot = (db, vente_id) => (db?.depenses || []).filter((d) => vivant(d) && d.versement.origine.type === ORIGINE_DEPOT && d.versement.origine.vente_id === vente_id)
+  .sort((a, b) => `${b.date} ${b.versement?.heure || ""}`.localeCompare(`${a.date} ${a.versement?.heure || ""}`));
 export const versementDeVente = (db, venteId) => (db?.depenses || []).find((d) => vivant(d) && d.versement.origine.type === ORIGINE_VENTE && d.versement.origine.vente_id === venteId) || null;
 export const versementDeReglement = (db, cle) => (db?.depenses || []).find((d) => vivant(d) && d.versement.origine.type === ORIGINE_REGLEMENT && d.versement.origine.reglement === cle) || null;
 // 🩶 Les ventes dont la LIGNE se grise dans 💰 Ventes (Timo, 10/10/2026, « A a,
@@ -167,10 +186,14 @@ export const mentionVersementGeneral = (d) => (d
 // `caisse` + `quand` : revérifie DANS le geste qu'aucun versement général n'a
 // déjà emporté cet argent.
 export function critiqueVersementOrigine(db, { origine, montant, source, caisse, quand }) {
-  if (!origine || ![ORIGINE_VENTE, ORIGINE_REGLEMENT].includes(origine.type)) return "Ce versement ne dit pas de quelle vente ou de quel règlement vient l'argent.";
+  if (!origine || ![ORIGINE_VENTE, ORIGINE_REGLEMENT, ORIGINE_DEPOT].includes(origine.type)) return "Ce versement ne dit pas de quelle vente ou de quel règlement vient l'argent.";
   if (!(Number(montant) > 0)) return "Il n'y a rien à verser : le montant encaissé est nul.";
   if (!moyenVersable(source)) return `Un paiement « ${source} » ne se verse pas : ${/virement/i.test(String(source)) ? "l'argent est déjà à la banque" : "rien n'a été encaissé"}.`;
-  const deja = origine.type === ORIGINE_VENTE ? versementDeVente(db, origine.vente_id) : versementDeReglement(db, origine.reglement);
+  if (origine.type === ORIGINE_DEPOT) {
+    const reste = Math.round(Number(origine.plafond || 0)) - Math.round(verseDuDepot(db, origine));
+    if (Math.round(Number(montant)) > reste) return `Il ne reste que ${fmt(Math.max(0, reste))} à verser sur ce dépôt : le reste en dépôt, moins ce qui a déjà été versé.`;
+  }
+  const deja = origine.type === ORIGINE_DEPOT ? null : origine.type === ORIGINE_VENTE ? versementDeVente(db, origine.vente_id) : versementDeReglement(db, origine.reglement);
   if (deja) return `${origine.type === ORIGINE_VENTE ? "Cette vente" : "Ce règlement"} est déjà versé${origine.type === ORIGINE_VENTE ? "e" : ""} : ${libelleDestination(deja.versement)}, le ${dFR(deja.date)} par ${deja.par}.`;
   const general = caisse && quand ? versementGeneralQuiEmporte(db, { caisse, source, quand }) : null;
   if (general) return `Cet argent est déjà parti ${mentionVersementGeneral(general)} : il ne se verse pas une seconde fois.`;
@@ -184,7 +207,7 @@ export function construireVersementOrigine(profile, db, { origine, boutique, mon
   const r = construireVersement(profile, { boutique, montant, destination, banque, bordereau, source });
   if (r.refus) return r;
   const o = { ...origine };
-  const lib = o.type === ORIGINE_VENTE ? `vente ${o.numero || ""}${o.client ? ` (${o.client})` : ""}` : `règlement de ${o.client || "la dette"}${o.numero ? ` (${o.numero})` : ""}`;
+  const lib = o.type === ORIGINE_DEPOT ? `dépôt chantier ${o.numero || ""}${o.client ? ` (${o.client})` : ""}` : o.type === ORIGINE_VENTE ? `vente ${o.numero || ""}${o.client ? ` (${o.client})` : ""}` : `règlement de ${o.client || "la dette"}${o.numero ? ` (${o.numero})` : ""}`;
   const marque = (d) => (d ? { ...d, versement: d.versement ? { ...d.versement, origine: o } : d.versement } : d);
   const sortie = marque({ ...r.sortie, description: `Versement de la ${lib.replace(/\s+/g, " ").trim()} → ${libelleDestination(r.versement)}` });
   const entree = r.entree ? { ...r.entree, description: `${r.entree.description} — ${lib.trim()}` } : null;

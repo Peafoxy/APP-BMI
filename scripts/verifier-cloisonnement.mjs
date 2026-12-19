@@ -18040,7 +18040,7 @@ titre("🏗 La caisse CHANTIER, étape 2 : le matériel qui part au chantier (11
     const srcDash = readFileSync("src/screens/Dashboard.jsx", "utf8"), srcRent = readFileSync("src/screens/Rentabilite.jsx", "utf8"), srcInv = readFileSync("src/lib/inventaireVentes.js", "utf8");
     test("★ le tableau de bord, 📈 Rentabilité et l'inventaire lisent CE qui compte comme vente (ventesAuChiffre) ; la pastille 🏗 DÉPÔT CHANTIER montre ses dépôts",
       /const chiffreTous = ventesAuChiffre\(\(db\.ventes \|\| \[\]\)\.filter\(dansMonEspace\), chantiersEspace\);/.test(srcDash) && /const totalVentes = chiffreDb\.reduce/.test(srcDash)
-      && /\{terrainChoisi && <DepotsChantier depots=\{depotsEnCours\} \/>\}/.test(srcDash)
+      && /\{terrainChoisi && <DepotsChantier depots=\{depotsEnCours\} db=\{db\} save=\{save\} profile=\{profile\} \/>\}/.test(srcDash) /* RETOURNÉ le 19/12/2026 : le dépôt se verse, il reçoit db, save, profile */
       && /const ventesP = ventesAuChiffre\(\(db\.ventes \|\| \[\]\)\.filter\(dansMonEspace\), chantiersEspace\)/.test(srcRent)
       && /const chiffre = ventesAuChiffre\(db\?\.ventes \|\| \[\], db\?\.clients_installes \|\| \[\]\)/.test(srcInv));
     const srcV = readFileSync("src/screens/Ventes.jsx", "utf8"), srcImp = readFileSync("src/lib/impression.js", "utf8");
@@ -21209,6 +21209,57 @@ titre("📑 AO — le PDF du dossier : un seul fichier ou un par partie, les tot
   const et = (rv.match(/const etat = \(d\) => [\s\S]*?\n  const geste/) || [""])[0];
   test("★ l'état d'une demande dit « Reçu » pour un transfert validé et « Annulé » pour un envoi retiré ; « Refusée » seulement pour un vrai refus",
     /STATUT_VALIDE \? .*Reçu/.test(et) && /"annule" \? .*Annulé/.test(et) && /Refusée/.test(et) && et.indexOf("Reçu") < et.indexOf("Refusée"));
+}
+
+// 🏗 LES DÉPÔTS CHANTIER FAÇON CARNET + 💸 VERSER PAR DÉPÔT (Timo, 19/12/2026, « A reste, B libre »)
+titre("Les dépôts chantier : la charte des listes, le versement partiel par dépôt, le détail");
+{
+  const sortieDe = join("node_modules", ".cache", `bmi-depots-${process.pid}.mjs`);
+  let X = null, err = "";
+  try {
+    await build({ entryPoints: ["scripts/_rendu-depots.jsx"], bundle: true, format: "esm",
+      platform: "node", outfile: sortieDe, logLevel: "silent", jsx: "automatic", loader: { ".js": "jsx" },
+      define: { "import.meta.env": '{"VITE_SUPABASE_URL":"https://exemple.supabase.co","VITE_SUPABASE_ANON_KEY":"x","MODE":"test"}' },
+      external: ["react", "react-dom", "react-dom/server"] });
+    X = await import(pathToFileURL(sortieDe).href);
+  } catch (e) { err = String(e && e.message || e).split("\n")[0]; }
+  try { unlinkSync(sortieDe); } catch {}
+  test("l'écran des dépôts chantier se construit" + (err ? ` — ${err}` : ""), !!X);
+  if (X) {
+    const { V, D } = X;
+    const vente = { id: "v1", numero: "BMIA-2026-0003", client: "KLOMEGAN", date: "2026-10-12", boutique: "BMI APESSITO", caisse: "TERRAIN", paiement: "Espèces", depot_chantier: true,
+      articles: [{ article: "Panneau", qte: 10, pu: 100000, au_chantier: true }], frais_installation: 100000 };
+    const chantier = { id: "c1", vente_id: "v1", nom: "KLOMEGAN", achats_chantier: [{ id: "a1", numero: "ACH-1", date: "2026-11-07", boutique: "BMI APESSITO", lignes: [{ article: "Panneau", qte: 4, pu: 100000 }] }] };
+    const etat = D.etatsDesDepots([vente], [chantier], [])[0];
+    const db = { ventes: [vente], clients_installes: [chantier], dettes: [], depenses: [], boutiques: [{ nom: "BMI APESSITO" }], produits: [] };
+    const admin = { id: "u1", role: "admin", nom: "TIMO" };
+    test("★ le dépôt : déposé 1 100 000, utilisé pour le matériel 400 000, reste en dépôt 700 000", etat.paye === 1100000 && etat.puise === 400000 && etat.enDepot === 700000);
+    const mk = (montant, extra = {}) => ({ id: "d" + montant, date: "2026-12-01", montant, boutique: "TERRAIN", categorie: "Versement de fonds", versement: { id: "w" + montant, destination: "Chez le DG", montant, source: "Espèces", origine: { type: "depot", vente_id: "v1", numero: "BMIA-2026-0003", client: "KLOMEGAN", plafond: 700000 } }, ...extra });
+    const o = { type: V.ORIGINE_DEPOT, vente_id: "v1", numero: "BMIA-2026-0003", client: "KLOMEGAN", plafond: 700000, cles: [] };
+    test("★ « A reste » + « B libre » : on verse un montant libre jusqu'au reste en dépôt, jamais au-delà",
+      V.critiqueVersementOrigine(db, { origine: o, montant: 300000, source: "Espèces" }) === ""
+      && /Il ne reste que 700\s?000/.test(V.critiqueVersementOrigine(db, { origine: o, montant: 800000, source: "Espèces" }).replace(/[\u202f\u00a0]/g, " "))
+      && V.critiqueVersementOrigine(db, { origine: o, montant: 0, source: "Espèces" }) !== "");
+    const db2 = { ...db, depenses: [mk(300000)] };
+    test("★ plusieurs versements d'un même dépôt : le deuxième est plafonné à ce qui reste (700 000 − 300 000)",
+      V.verseDuDepot(db2, o) === 300000 && V.critiqueVersementOrigine(db2, { origine: o, montant: 400000, source: "Espèces" }) === ""
+      && V.critiqueVersementOrigine(db2, { origine: o, montant: 400001, source: "Espèces" }) !== "");
+    test("★ un versement REJETÉ rend sa part (il n'est plus vivant)", V.verseDuDepot({ ...db, depenses: [mk(300000, { montant: 0, versement: { ...mk(300000).versement, rejet: { motif: "x" } } })] }, o) === 0);
+    const rend = (d, extra) => X.rendreDepots(d, admin, D.etatsDesDepots(d.ventes, d.clients_installes, d.dettes), extra);
+    const h = rend(db2);
+    test("★ la ligne : client figé, « Reste en dépôt », « 💸 versé : 300 000 F », le geste 💸 Verser en toutes lettres, « ▸ Détail », plus de tableau à 7 colonnes brutes",
+      /data-ligne-depot|data-ligne="v1"/.test(h) && /KLOMEGAN/.test(h) && /💸 versé : 300.000 F/.test(h) && /Verser/.test(h) && /Détail/.test(h) && !/Puisé \(ventes\)/.test(h) && !/Vente à la réception<\/th>/.test(h));
+    test("★ le téléphone : une carte par dépôt, pas de tableau", /data-cartes-depots/.test(rend(db2, { telephoneInitial: true })) && !/<table/.test(rend(db2, { telephoneInitial: true }).split("data-cartes-depots")[1] || ""));
+    const src = readFileSync("src/components/DepotsChantier.jsx", "utf8");
+    test("★ le détail dit : déposé, UTILISÉ POUR LE MATÉRIEL (avec la liste des achats), versé à part, reste en dépôt, les versements du dépôt",
+      /Utilisé pour le matériel/.test(src) && /Versé à part/.test(src) && /Reste en dépôt/.test(src) && /Achats qui ont puisé dans ce dépôt/.test(src) && /Versements de ce dépôt/.test(src));
+    test("★ le 💸 : gérant et administrateur seulement, revérifié DANS le geste (verserDepuisOrigine) ; une vente de dépôt n'a plus son 💸 dans 💰 Ventes",
+      /ROLES_VERSEMENT\.includes\(profile\.role\)/.test(src) && /refuserSaufRoles\(profile, ROLES_VERSEMENT/.test(readFileSync("src/components/verserOrigine.js", "utf8"))
+      && /!estDepotChantier\(v\) && moyenVersable\(v\.paiement\)/.test(readFileSync("src/screens/Ventes.jsx", "utf8")));
+    const vendeur = X.rendreDepots(db2, { id: "u2", role: "vendeur", nom: "KOSSI" }, D.etatsDesDepots(db.ventes, db.clients_installes, db.dettes));
+    test("★ un vendeur voit le dépôt mais pas « Verser »", /KLOMEGAN/.test(vendeur) && !/>💸<\/span>\s*<span[^>]*>Verser/.test(vendeur) && !/💸[^<]*<\/span>[^<]*Verser|Verser<\/button>/.test(vendeur.replace(/\s+/g, " ")));
+    test("★ le versement d'un dépôt ne pose ni bande noire ni « versement général » (il porte son origine)", /\.versement\.origine/.test(readFileSync("src/lib/bandesVersement.js", "utf8")) && V.libelleVersementDu(mk(1000)).startsWith("Versement du dépôt chantier BMIA-2026-0003"));
+  }
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);

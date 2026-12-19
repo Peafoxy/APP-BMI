@@ -14,7 +14,7 @@ import { uAlert, uConfirm, uPrompt, uChoix } from "./ui";
 import { bloquerSiLecture, refuserSaufRoles, libelleCaisse } from "../lib/calculs";
 import { mobileParMoyen } from "../lib/constants";
 import { banquesReglees } from "../lib/banques";
-import { ROLES_VERSEMENT, DEST_BANQUE, DEST_COMPTABLE, DEST_DG, destinationsPour, critiqueVersementOrigine, construireVersementOrigine, messagesVersement, libelleDestination, ORIGINE_VENTE, SOURCE_ESPECES } from "../lib/versements";
+import { ROLES_VERSEMENT, DEST_BANQUE, DEST_COMPTABLE, DEST_DG, destinationsPour, critiqueVersementOrigine, construireVersementOrigine, messagesVersement, libelleDestination, ORIGINE_VENTE, ORIGINE_DEPOT, SOURCE_ESPECES } from "../lib/versements";
 
 const AUTRE_BANQUE = "✏️ Autre banque…";
 
@@ -58,7 +58,9 @@ export async function verserDepuisOrigine({ db, save, profile, origine, boutique
   if (bloquerSiLecture(db, profile)) return false;
   const refus = critiqueVersementOrigine(db, { origine, montant, source, caisse: boutique, quand });
   if (refus) { uAlert(refus); return false; }
-  const quoi = origine.type === ORIGINE_VENTE
+  const quoi = origine.type === ORIGINE_DEPOT
+    ? `le dépôt chantier ${origine.numero || ""}${origine.client ? ` (${origine.client})` : ""}`
+    : origine.type === ORIGINE_VENTE
     ? `la vente ${origine.numero || ""}${origine.client ? ` (${origine.client})` : ""}`
     : `le règlement de ${origine.client || "la dette"}${origine.numero ? ` (${origine.numero})` : ""}`;
   const choix = await choisirDestination(db, { titre: `💸 Verser ${fmt(Number(montant))} — ${quoi.replace(/\s+/g, " ")}.\n\nÀ qui l'argent est-il remis ?`, boutique });

@@ -451,7 +451,7 @@ export function Dashboard({ db, profile, save }) {
       </div>
       </div>
 
-      {terrainChoisi && <DepotsChantier depots={depotsEnCours} />}
+      {terrainChoisi && <DepotsChantier depots={depotsEnCours} db={db} save={save} profile={profile} />}
 
       {!sansVentes && <div className="grid md:grid-cols-2 gap-3">
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
