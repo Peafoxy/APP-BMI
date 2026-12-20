@@ -4482,6 +4482,31 @@ titre("📋 Le statut des dettes : Tout (en cours + partielles), En cours, Parti
     /const \[filtreStatut, setFiltreStatut\] = useState\("Tout"\);/.test(fDs)
     && /data-filtre-statut-dette[\s\S]{0,200}FILTRES_STATUT_DETTE\.map/.test(fDs) && /\{periode\.selecteur\}/.test(fDs) /* RETOURNÉ le 18/11/2026 : « Dettes façon carnet », des pastilles avec leur nombre à la place de la liste */
     && /const statut = statutDette;/.test(fDs) && !/"Payée" : d\.paye > 0/.test(fDs));
+  // 👤 20/12/2026 : le total des dettes d'un même client + le message du total.
+  {
+    const DC = await import(pathToFileURL("src/lib/dettesClient.js").href);
+    const WM = await import(pathToFileURL("src/lib/whatsappModeles.js").href);
+    const L = [
+      { id: "a1", client: "MR ERIC", tel: "+228 90 11 22 33", montant: 100000, paye: 40000, date: "2026-10-01", boutique: "B" },
+      { id: "a2", client: "ERIC M.", tel: "90112233", montant: 50000, paye: 0, date: "2026-11-01", boutique: "B" },
+      { id: "a3", client: "MR ERIC", tel: "90 11 22 33", montant: 20000, paye: 20000, date: "2026-11-05", boutique: "B" },
+      { id: "b1", client: "AMA", tel: "", montant: 30000, paye: 0, date: "2026-11-02", boutique: "B" },
+      { id: "b2", client: "ama", tel: "", montant: 10000, paye: 5000, date: "2026-11-03", boutique: "B" },
+      { id: "c1", client: "KOFFI", tel: "99001122", montant: 70000, paye: 0, date: "2026-11-04", boutique: "B" } ];
+    const gr = DC.groupesParClient(L);
+    const eric = gr.find((g) => g.cle === "t:90112233"), ama = gr.find((g) => g.cle === "n:ama");
+    test("★ un client se reconnaît à ses 8 derniers chiffres (« +228 90 11 22 33 » = « 90112233 »), le total est le RESTE À PAYER (60 000 + 50 000), une dette soldée n'y est pas",
+      !!eric && eric.nb === 2 && eric.total === 110000 && eric.dettes.map((d) => d.id).join(",") === "a1,a2");
+    test("★ sans numéro : regroupé par nom (sans accents ni majuscules) et le groupe le dit ; le plus gros total d'abord",
+      !!ama && ama.nb === 2 && ama.total === 35000 && ama.sansNumero === true && gr.map((g) => g.total).join(",") === "110000,70000,35000");
+    test("★ dettesEnCoursDuClient : les dettes en cours du même client, de la plus ancienne à la plus récente ; rien pour une dette sans client ni numéro",
+      DC.dettesEnCoursDuClient(L, L[0]).map((d) => d.id).join(",") === "a1,a2" && DC.dettesEnCoursDuClient(L, { client: "", tel: "" }).length === 0);
+    const e = WM.envoiRappelDettesTotal({ client: "MR ERIC", compte: null, nb: 2, total: 110000, fmt: Cs.fmt });
+    test("★ le modèle `rappel_dettes_total` : trois trous dans l'ordre (client, nombre, total), utility, en service ; rien à envoyer sans dette ni total ; le texte de repli est celui du modèle",
+      e && e.modele === "rappel_dettes_total" && e.variables[0] === "MR ERIC" && e.variables[1] === "2" && /110/.test(e.variables[2]) && WM.MODELES.rappel_dettes_total.categorie === "utility"
+      && WM.MODELES_EN_SERVICE.includes("rappel_dettes_total") && WM.envoiRappelDettesTotal({ client: "X", nb: 0, total: 0, fmt: Cs.fmt }) === null
+      && /2 dette\(s\) en cours, pour un total de .*110.*restant à régler/.test(WM.texteRappelDettesTotal(e).replace(/[\u202f\u00a0]/g, " ")));
+  }
   const sortieSt = join("node_modules", ".cache", `bmi-rendu-dettes-st-${process.pid}.mjs`);
   let RdS = null;
   try {
@@ -4498,6 +4523,30 @@ titre("📋 Le statut des dettes : Tout (en cours + partielles), En cours, Parti
   // 📋 Dettes FAÇON CARNET (18/11/2026, « Construit, lance ») : joué avec le vrai écran.
   const rD = (extra, ouvert = null) => { const e1 = console.error; console.error = () => {}; try { return String(RdS?.rendreDettes(dbS, gs, ouvert, extra) || ""); } catch (e) { return "ERREUR " + String(e).slice(0, 120); } finally { console.error = e1; } };
   const nbD = (h, re) => (h.match(re) || []).length;
+  // 👤 20/12/2026 : le total d'un client, dans le détail d'une dette et dans la vue « Par client ».
+  {
+    const vue = (db, ouvert, extra) => { const e1 = console.error; console.error = () => {}; try { return String(RdS?.rendreDettes(db, gs, ouvert, extra) || "").replace(/<!-- -->/g, "").replace(/[\u202f\u00a0]/g, " "); } catch (e) { return "ERREUR " + String(e).slice(0, 120); } finally { console.error = e1; } };
+    const dbP = { ...dbS, dettes: [
+      { id: "p1", boutique: BQs, client: "MR ERIC", tel: "90112233", montant: 100000, paye: 40000, date: "2026-10-01" },
+      { id: "p2", boutique: BQs, client: "MR ERIC", tel: "90112233", montant: 50000, paye: 0, date: "2026-11-01" },
+      { id: "p3", boutique: BQs, client: "SEUL", tel: "99001122", montant: 70000, paye: 0, date: "2026-11-04" } ] };
+    const hP1 = vue(dbP, "p1"), hP3 = vue(dbP, "p3");
+    test("★★ 📋 Dettes : le détail d'une dette d'un client qui en a DEUX montre « 2 dettes en cours — total restant à payer 110 000 F » et le bouton « Envoyer le total » ; un client qui n'en a qu'une n'a rien de tel",
+      /data-total-client/.test(hP1) && /2 dettes en cours — total restant à payer/.test(hP1) && /data-total-client-montant="true">110 000 F</.test(hP1) && /Envoyer le total \(110 000 F\)/.test(hP1) && !/data-total-client/.test(hP3));
+    const hPC = vue(dbP, null, { parClientInitial: true, clientOuvertInitial: "t:90112233", telephoneInitial: false });
+    test("★★ 📋 Dettes, « 👤 Par client » : une ligne par client (ERIC : 2 dettes, 110 000 F ; SEUL : 1 dette, 70 000 F), le détail liste ses dettes, le bouton « Envoyer le total », et la liste ordinaire est remplacée",
+      /data-vue-par-client/.test(hPC) && /MR ERIC/.test(hPC) && /110 000 F/.test(hPC) && /70 000 F/.test(hPC) && /data-detail-client-dettes/.test(hPC) && /Envoyer le total/.test(hPC) && !/data-detail-dette-bouton/.test(hPC)
+      && /data-par-client/.test(vue(dbP, null, {})));
+    const hPT = vue(dbP, null, { parClientInitial: true, telephoneInitial: true });
+    test("★ « 👤 Par client » sur téléphone : une carte par client", /data-clients-cartes/.test(hPT) && /data-client-carte/.test(hPT));
+    const fD2 = readFileSync("src/screens/Dettes.jsx", "utf8");
+    test("★ l'envoi du total : une question AVANT (le message part tout seul du numéro BMI), les dettes RELUES au clic, jamais en formation (l'espace de la dette), refus dit sans numéro, la trace sur chaque dette du client, le bouton grisé pendant l'envoi",
+      (() => { const f = (fD2.match(/const envoyerTotalClient = async \(cle\) => \{[\s\S]*?\n  \};/) || [""])[0];
+        return f.indexOf("uConfirm(") > 0 && f.indexOf("uConfirm(") < f.indexOf("envoyerModele(") && /groupesParClient\(liste\)\.find/.test(f) && /espaceDeLaDette\(db, d, profile\)/.test(f) && /g\.sansNumero/.test(f)
+          && /ids\.has\(x\.id\) \? \{ \.\.\.x, envoi_whatsapp: trace \}/.test(f); })()
+      && (fD2.match(/<BoutonGeste envoi icone=\{<IconeWhatsApp taille=\{16\} \/>\} nom=(\{`Envoyer le total|"Envoyer le total")/g) || []).length === 2);
+  }
+
   const dD0 = rD({}), dD1 = rD({}, "d-enc"), dD2 = rD({ telephoneInitial: true }), dD3 = rD({ telephoneInitial: true }, "d-enc");
   const idEnC = dbS.dettes[0].id;
   const dD1b = rD({}, idEnC), dD3b = rD({ telephoneInitial: true }, idEnC);
@@ -7327,7 +7376,7 @@ titre("↩ Reprise de l'article par BMI (Timo, 10/09/2026 : « Reprise pour l'ad
       && JSON.stringify(Core.lignesDette({ motif: "Réparation, pièces et main-d'œuvre" })) === JSON.stringify([{ qte: null, article: "Réparation, pièces et main-d'œuvre" }])
       && Core.lignesDette({ motif: "" }).length === 0 && Core.lignesDette({}).length === 0);
     test("★ écran Dettes : la ligne se déplie au clic (detteDepliee, une seule, un clic sur une autre la déplie directement), surbrillance commune (classeLigneDepliable, retard en rouge pâle), ListeArticles sur lignesDette, montants à droite, boutons ronds (🖨, 💵 Paiement, Relancer = logo WhatsApp, 🗑 admin) dans une cellule qui ne déplie pas ; mêmes gestes, mêmes gardes",
-      /const \[detteDepliee, setDetteDepliee\] = useState\(detteDeplieeInitiale\);/.test(dj) && /detteDeplieeInitiale = null, cible = null, telephoneInitial = false, blocsOuverts = false \}\) \{/.test(dj) /* RETOURNÉ 18/11/2026 : « Dettes façon carnet » (cartes sur téléphone, blocs repliés) */ /* RETOURNÉ 16/10/2026 : la cible d'une notification cliquée */ /* RETOURNÉ 10/10/2026 : repliée d'office, la valeur de départ n'existe que pour le banc */ && /onBasculer=\{\(d\) => setDetteDepliee\(\(x\) => \(x === d\.id \? null : d\.id\)\)\}/.test(dj) /* RETOURNÉ le 18/11/2026 : le clic passe par ListeCarnet */
+      /const \[detteDepliee, setDetteDepliee\] = useState\(detteDeplieeInitiale\);/.test(dj) && /detteDeplieeInitiale = null, cible = null, telephoneInitial = false, blocsOuverts = false, parClientInitial = false, clientOuvertInitial = null \}\) \{/.test(dj) /* RETOURNÉ 18/11/2026 : « Dettes façon carnet » (cartes sur téléphone, blocs repliés) */ /* RETOURNÉ 16/10/2026 : la cible d'une notification cliquée */ /* RETOURNÉ 10/10/2026 : repliée d'office, la valeur de départ n'existe que pour le banc */ && /onBasculer=\{\(d\) => setDetteDepliee\(\(x\) => \(x === d\.id \? null : d\.id\)\)\}/.test(dj) /* RETOURNÉ le 18/11/2026 : le clic passe par ListeCarnet */
       && /fond=\{\(d\) => \(detteEnRetard\(d, today\(\)\) \? "bg-red-50" : ""\)\}/.test(dj) && /classeLigneDepliable\(deplie, i, f\)/.test(readFileSync("src/components/ListeCarnet.jsx", "utf8")) /* RETOURNÉ le 18/11/2026 : la charte des listes (ListeCarnet) porte la ligne */
       // 13/09/2026 : la première colonne reste figée, ordinateur aussi ; Dépenses pareil (Date, fond de la ligne gardé) ; plus aucun lg:static dans l'application.
       // RETOURNÉ le 25/09/2026 (« dans Dettes aussi figer le nom du client ») : dans Dettes la colonne figée est le CLIENT, la date vient après.
@@ -7342,7 +7391,7 @@ titre("↩ Reprise de l'article par BMI (Timo, 10/09/2026 : « Reprise pour l'ad
       && /* RETOURNÉ le 21/11/2026 : dans Dépenses la colonne figée (la CATÉGORIE) est écrite par la charte */ /\{ titre: "Catégorie", figee: true, cellule: \(x\) => \(<div data-depense-categorie>/.test(readFileSync("src/screens/Depenses.jsx", "utf8")) && /<ListeCarnet\b/.test(readFileSync("src/screens/Depenses.jsx", "utf8"))
       && execSync("grep -rl 'lg:static' src || true").toString().trim() === "" && (execSync("grep -rl 'sticky left-0' src --include=*.jsx || true").toString().trim() === "src/components/ui.jsx")
       && /<ListeArticles lignes=\{lignes\} deplie=\{deplie\} \/>/.test(dj) && /const lignes = lignesDette\(d\);/.test(dj)
-      && (dj.match(/align: "right", classe: "tabular-nums whitespace-nowrap/g) || []).length === 3 && /\{ titre: "À faire", align: "right", actions: true/.test(dj) && /gestes=\{\(d, deplie\) => gestesDeLaLigne\(d, deplie\)\}/.test(dj)
+      && (dj.match(/align: "right", classe: "tabular-nums whitespace-nowrap/g) || []).length === 4 /* RETOURNÉ le 20/12/2026 : + la colonne « Total restant à payer » de la vue « 👤 Par client » */ && /\{ titre: "À faire", align: "right", actions: true/.test(dj) && /gestes=\{\(d, deplie\) => gestesDeLaLigne\(d, deplie\)\}/.test(dj)
       && /<BoutonGeste icone="🖨" nom="Reçu"/.test(dj) && /paiement: st !== "Payée" \? <BoutonGeste icone="💵" nom="Enregistrer un paiement" teinte="vert" onClick=\{\(\) => encaisser\(d\)\}/.test(dj) && /relancer: st !== "Payée" \? <BoutonGeste icone=\{<IconeWhatsApp taille=\{16\} \/>\} nom="Relancer par WhatsApp" teinte="vert" envoi onClick=\{\(\) => relancer\(d\)\}/.test(dj) /* RETOURNÉ le 18/11/2026 : gestes écrits en mots (BoutonGeste) */
       && /supprimer: profile\.role === "admin" \? <BoutonGeste icone="🗑" nom="Supprimer" teinte="rouge" onClick=\{\(\) => supprimerDette\(d\)\}/.test(dj) && !/underline mr-2">🖨 Reçu/.test(dj));
   }

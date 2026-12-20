@@ -89,6 +89,9 @@ export const MODELES = {
   // transaction EN COURS — au contraire d'un devis, qui est une OFFRE et
   // que Meta range dans marketing (leçon du refus `INCORRECT_CATEGORY`).
   rappel_dette: { categorie: "utility", variables: ["client", "date", "reste", "total"] },
+  // 👤 20/12/2026 (Timo : « un total de dette pour un même client, avec la possibilité d'envoyer un message WhatsApp ») :
+  // le POINT du compte d'un client — combien de dettes en cours, le total qui reste à payer.
+  rappel_dettes_total: { categorie: "utility", variables: ["client", "nombre", "total"] },
   // « Bonjour {{1}}, c'est {{2}} de BMI Togo. Nous revenons vers vous
   //   concernant {{3}}. Répondez simplement à ce message et nous
   //   poursuivrons notre échange ici. Merci et à bientôt. BMI Togo »
@@ -398,7 +401,7 @@ export const MODELES_EN_SERVICE = [
   // sur l'ouverture WhatsApp, refus dit en français) pour éviter un second
   // déploiement le jour de l'accord — **approuvé par Meta le 22/09/2026**,
   // avec `prise_de_contact` et le modèle `espace`.
-  "rappel_echeance", "rappel_dette",
+  "rappel_echeance", "rappel_dette", "rappel_dettes_total",
   // ⚠ `espace` était volontairement NON branché (décision du 21/09 : les
   // identifiants partent à la main). BRANCHÉ le 22/09/2026 au soir, sur sa
   // capture : « le message ne passe pas par le numéro BMI ».
@@ -920,6 +923,18 @@ export function envoiRappelDette({ dette, compte, echeance, fmt, dFR }) {
   };
 }
 
+// 👤 20/12/2026 : le TOTAL des dettes en cours d'un client (le texte proposé à
+// Timo ; à créer chez YCloud sous le nom `rappel_dettes_total`, utility, fr).
+export const TEXTE_RAPPEL_DETTES_TOTAL =
+  "Bonjour {{1}}, voici le point de votre compte chez BMI TOGO : {{2}} dette(s) en cours, pour un total de {{3}} restant à régler. "
+  + "Vous pouvez passer en boutique ou répondre directement à ce message. Merci de votre confiance. BMI TOGO";
+export function envoiRappelDettesTotal({ client, compte, nb, total, fmt }) {
+  if (!(Number(nb) >= 1) || !(Number(total) > 0)) return null;
+  const nom = nomPourClient(compte) || texteVariable(client);
+  return { modele: "rappel_dettes_total", variables: [nom, String(Math.round(Number(nb))), texteVariable(fmt(Number(total)))] };
+}
+export const texteRappelDettesTotal = (envoi) => (envoi ? envoi.variables.reduce((x, v, i) => x.replace(`{{${i + 1}}}`, v), TEXTE_RAPPEL_DETTES_TOTAL) : "");
+
 // ⚠ LE TEXTE DE REPLI EST CELUI DU MODÈLE, MOT POUR MOT : quand l'envoi
 // automatique ne passe pas, le client doit recevoir EXACTEMENT la même
 // chose par l'ouverture WhatsApp. Deux textes qui divergent, c'est un
@@ -1073,6 +1088,7 @@ const LIGNES_ENVOI = {
   relance_devis_expiration: ([client, domaine, montant, date, fin]) => `Relance automatique du devis ${domaine} de ${montant} (établi le ${date}) à ${client} : offre valable jusqu'au ${fin}.`,
   devis_valide_paiement: ([client, montant, contrat, boutique]) => `Devis validé de ${montant} (contrat ${contrat}) : merci envoyé à ${client}, paiement en boutique ${boutique}.`,
   rappel_echeance: ([client, date, montant, reste, boutique]) => `Rappel d'échéance du ${date} à ${client} : ${montant} attendu, reste à régler ${reste} (boutique ${boutique}).`,
+  rappel_dettes_total: ([client, nombre, total]) => `Total des dettes rappelé à ${client} : ${nombre} dette(s) en cours, ${total} restant à régler.`,
   rappel_dette: ([client, date, reste, total]) => `Rappel de dette à ${client} : reste ${reste} à régler sur ${total} (achat du ${date}).`,
   rappel_solde_pose: ([client, date, reste, total]) => `Rappel automatique du solde de pose à ${client} : reste ${reste} à régler sur ${total} (réception le ${date}).`,
   mot_fidelite: ([client]) => `Mot de fidélité envoyé à ${client}.`,

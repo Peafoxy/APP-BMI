@@ -11,6 +11,7 @@ import { PAIEMENTS } from "../lib/constants";
 import { critiqueAnnulation, critiqueMotif, construireAnnulation, critiqueRemboursementTardif, construireRemboursementTardif, phraseAnnulation, critiqueFicheDette, modifierFicheDette } from "../lib/annulationReservation";
 import { Field, inputCls, btnDark, Badge, Panel, uAlert, uConfirm, uPrompt, usePagination, Pagination, AucuneBoutique, demanderMoyenPaiement, ListeArticles, ARTICLES_VISIBLES, boutonAction, classeLigneDepliable, IconeWhatsApp, enTeteFige, celluleFigee, fondLigneDepliable, CochesEnvoi, FormulaireRepliable, BoutonGeste, LigneGestes, CarteRepliable, NoteDepliable, CelluleActions } from "../components/ui";
 import { dernierEnvoiPour } from "../lib/suiviEnvoi";
+import { dettesEnCoursDuClient, groupesParClient, totalDuClient, reste as resteDette } from "../lib/dettesClient";
 import { imprimerRecu, imprimerRecuVersement, fichierRecuVersement } from "../lib/impression";
 import { avecInfoTravaux } from "../lib/travaux";
 import { bloquerSiLecture, boutiquesVente, estReservation, resteAPayer, stockActuel, boutiquesVisibles, boutiqueParDefaut, estCompteFormation, espaceDeLaDette, boutiqueRetenue, compteClientPour, refuserSaufAdmin, estAdminPrincipal, boutiqueDuDocument, estNomCaisseChantier, libelleCaisse } from "../lib/calculs";
@@ -18,7 +19,7 @@ import { BoutiqueTabs } from "../components/SelecteurBoutique";
 import { ChampSuggestions } from "../components/ChampSuggestions";
 import { clientsConnus, propositionsClients, propositionsNumeros } from "../lib/clientsConnus";
 import { detteEnRetard, joursDeDette, RETARD_DETTE_JOURS } from "../lib/rappels";
-import { envoiRappelDette, texteRappel, traceEnvoi, libelleTrace, envoiRecuReglement, envoiRecuReservation, envoiReservationAnnulee } from "../lib/whatsappModeles";
+import { envoiRappelDettesTotal, texteRappelDettesTotal, envoiRappelDette, texteRappel, traceEnvoi, libelleTrace, envoiRecuReglement, envoiRecuReservation, envoiReservationAnnulee } from "../lib/whatsappModeles";
 import { soldeApresAcompte, prochaineEcheance, PLAN_ACCEPTE } from "../lib/reglement";
 import { envoyerModele, messagesAvecLigneEnvoi, envoyerRecuSansQuestion } from "../whatsapp";
 import { ROLES_VERSEMENT, cleReglement, versementDeReglement, etatVersementOrigine, moyenVersable, versementGeneralQuiEmporte, mentionVersementGeneral, ORIGINE_REGLEMENT, construireVersementOrigine, messagesVersement, libelleDestination, DEST_COMPTABLE, clesReglementsVersesValides, fondsAVerser, critiqueSortieTiroir } from "../lib/versements";
@@ -28,7 +29,7 @@ import { verserDepuisOrigine, choisirDestination } from "../components/verserOri
 import { critiqueSuppressionDette, mettreALaCorbeille, DUREE_CORBEILLE_JOURS } from "../lib/corbeille";
 
 // ============ DETTES ============
-export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible = null, telephoneInitial = false, blocsOuverts = false }) {
+export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible = null, telephoneInitial = false, blocsOuverts = false, parClientInitial = false, clientOuvertInitial = null }) {
   const premiere = boutiqueParDefaut(db, profile, { ecran: "dettes" });
   const [bq, setBq] = useState(profile.boutique || premiere);
   // ⚠ Voir boutiqueRetenue (lib/calculs.js) : la valeur mémorisée peut être
@@ -63,6 +64,9 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
   // 📱 Sur téléphone, une CARTE par dette (la charte des listes : components/ListeCarnet.jsx).
   const telephone = useTelephone(telephoneInitial);
   const [retardSeul, setRetardSeul] = useState(false);
+  // 👤 20/12/2026 : la vue « Par client » (le total de toutes les dettes d'un client) et le client déplié.
+  const [parClient, setParClient] = useState(parClientInitial);
+  const [clientOuvert, setClientOuvert] = useState(clientOuvertInitial);
   // 🔍 Un résultat de la loupe (05/12/2026) : la dette trouvée est dépliée, sur la bonne page, avec le bon statut.
   const [detteVisee, setDetteVisee] = useState(null);
   useCible(cible, "dettes", (c) => {
@@ -427,6 +431,43 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
     uAlert(`✅ Message envoyé du numéro BMI à ${d.client}.`);
   };
 
+  // 👤 20/12/2026 (Timo, « un total de dette pour un même client, avec la
+  // possibilité d'envoyer un message WhatsApp du total ») : UN message avec le
+  // nombre de dettes en cours et le TOTAL qui reste à payer — jamais le montant
+  // d'origine. Même sécurité que la relance d'une dette : une question AVANT
+  // (le message part tout seul du numéro BMI), le bouton se grise, jamais le
+  // même message deux fois de suite, jamais en formation. ⚠ Les dettes sont
+  // RELUES sur la liste de la boutique au moment du clic (pas celles d'un écran périmé).
+  const envoyerTotalClient = async (cle) => {
+    const g = groupesParClient(liste).find((x) => x.cle === cle);
+    if (!g) { uAlert("Ce client n'a plus aucune dette en cours : il n'y a rien à lui rappeler."); return; }
+    if (g.sansNumero) { uAlert(`Aucun numéro de téléphone n'est noté pour ${g.client} : le message ne peut pas partir. Complétez sa fiche (✏️ Modifier la fiche) d'abord.`); return; }
+    const d = g.dettes[g.dettes.length - 1];
+    const compte = compteClientPour(db, d);
+    const envoi = envoiRappelDettesTotal({ client: g.client, compte, nb: g.nb, total: g.total, fmt });
+    if (!envoi) { uAlert("Ce client n'a plus rien à régler."); return; }
+    if (!await uConfirm(`Envoyer à ${g.client} (${g.tel}) le total de ses dettes ?\n\n${g.nb} dette${g.nb > 1 ? "s" : ""} en cours — total restant à payer : ${fmt(g.total)}.\n\nLe message part du numéro WhatsApp BMI.`)) return;
+    const r = await envoyerModele({
+      ligne: { nom: g.client, ref: { dette_id: d.id }, ecran: "dettes", boutique: d.boutique, cible: d.id },
+      tel: g.tel,
+      modele: envoi.modele,
+      variables: envoi.variables,
+      espaceFormation: espaceDeLaDette(db, d, profile),
+      texteRepli: texteRappelDettesTotal(envoi),
+      demanderConfirmation: uConfirm,
+      prevenir: uAlert,
+    });
+    if (!r.auto) return;
+    const trace = traceEnvoi({ modele: envoi.modele, par: profile.nom, par_id: profile.id, quand: today(), heure: heureCourte(), id: r.id });
+    const ids = new Set(g.dettes.map((x) => x.id));
+    save((etat) => ({
+      ...etat,
+      dettes: etat.dettes.map((x) => (ids.has(x.id) ? { ...x, envoi_whatsapp: trace } : x)),
+      messages: r.auto ? messagesAvecLigneEnvoi(etat.messages, { profile, tel: g.tel, nom: compte?.nom_base || compte?.nom || g.client, modele: envoi.modele, variables: envoi.variables, ref: { dette_id: d.id }, envoi: r }) : etat.messages,
+    }), `Total des dettes de ${g.client} (${g.nb} dette(s), ${fmt(g.total)}) envoyé du numéro BMI — ${d.boutique}`);
+    uAlert(`✅ Message envoyé du numéro BMI à ${g.client} : ${g.nb} dette${g.nb > 1 ? "s" : ""}, ${fmt(g.total)} restant à payer.`);
+  };
+
   // 🗑 Supprimer une dette (12/10/2026, Timo : « a+b lance ») : « b » une
   // dette qui a déjà reçu de l'argent ne se supprime pas ; « a » sinon elle
   // part à la corbeille 30 jours (lib/corbeille.js), motif obligatoire.
@@ -727,6 +768,8 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
         <div className="px-4 py-3 font-bold text-slate-800 border-b border-slate-200 bg-slate-50 flex items-center justify-between flex-wrap gap-2">
           <span>Dettes — {boutique} <span className="text-sm font-normal text-slate-500">· Reste total{periode.actif ? ` (${periode.libelle})` : ""} : {fmt(listeAffichee.reduce((s, d) => s + Math.max(0, d.montant - d.paye), 0))}</span></span>
           <span className="flex flex-wrap items-center gap-2">
+            <button data-par-client onClick={() => { setParClient((v) => !v); setClientOuvert(null); }} title="Regrouper les dettes en cours par client : le total de chacun"
+              className={`px-3 py-1.5 rounded-full text-sm font-bold border ${parClient ? "bg-sky-800 text-white border-sky-800" : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50"}`}>👤 Par client</button>
             {periode.selecteur}
           </span>
         </div>
@@ -753,7 +796,33 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
             CLIC sur la ligne), montants à droite, statut en pastille avec
             l'ancienneté dessous, boutons ronds. Mêmes gestes, mêmes droits :
             seule la présentation change. */}
-        <ListeCarnet items={listePage} telephone={telephone} ouvert={detteDepliee} onBasculer={(d) => setDetteDepliee((x) => (x === d.id ? null : d.id))}
+        {parClient && (() => {
+          const groupes = groupesParClient(liste);
+          const gestesGroupe = (g) => ({ total: <BoutonGeste envoi icone={<IconeWhatsApp taille={16} />} nom="Envoyer le total" teinte="vert" titre="Envoyer au client le total de ses dettes, du numéro BMI" onClick={() => envoyerTotalClient(g.cle)} /> });
+          return (
+            <div data-vue-par-client>
+              <div className="px-4 py-2 text-xs text-slate-500 border-b border-slate-100">Toutes les dettes EN COURS de {boutique}, regroupées par client (la période et le statut choisis plus haut ne jouent pas ici). Total = ce qui reste à payer.</div>
+              <ListeCarnet items={groupes} cle={(g) => g.cle} telephone={telephone} ouvert={clientOuvert} onBasculer={(g) => setClientOuvert((x) => (x === g.cle ? null : g.cle))}
+                marques={{ cartes: "data-clients-cartes", carte: "data-client-carte", etat: "data-ligne-client", detail: "data-detail-client" }}
+                enTeteClasse="sticky top-0 z-10 bg-slate-100" enTeteFond="bg-slate-100" aucun="Aucun client ne doit d'argent."
+                colonnes={[
+                  { titre: "Client", figee: true, cellule: (g) => (<><div className="font-semibold text-slate-800">{g.client}</div>{g.tel ? <div className="text-xs text-slate-500">{g.tel}</div> : <div className="text-xs text-amber-700">⚠ sans numéro</div>}</>) },
+                  { titre: "Dettes en cours", align: "right", classe: "tabular-nums", cellule: (g) => g.nb },
+                  { titre: "Plus ancienne", classe: "whitespace-nowrap", cellule: (g) => { const j = joursDeDette(g.plusAncienne, today()); return <span className={detteEnRetard(g.plusAncienne, today()) ? "text-red-600 font-bold" : "text-slate-600"}>{dFR(g.plusAncienne.date)} · {j} j{detteEnRetard(g.plusAncienne, today()) ? " ⚠" : ""}</span>; } },
+                  { titre: "Total restant à payer", align: "right", classe: "tabular-nums whitespace-nowrap font-bold text-orange-600", cellule: (g) => fmt(g.total) },
+                  { titre: "À faire", align: "right", actions: true, largeur: "justify-end" },
+                ]}
+                carte={(g) => (<div className="flex items-start justify-between gap-2"><div><div className="font-semibold text-slate-800">{g.client}</div><div className="text-xs text-slate-500">{g.tel || "⚠ sans numéro"} · {g.nb} dette{g.nb > 1 ? "s" : ""} en cours</div></div><div className="text-sm font-bold tabular-nums text-orange-600 whitespace-nowrap">{fmt(g.total)}</div></div>)}
+                gestes={(g, deplie) => <GestesLigne g={gestesGroupe(g)} moment="total" deplie={deplie} aDroite marque="data-detail-client-bouton" onDetail={() => setClientOuvert((x) => (x === g.cle ? null : g.cle))} />}
+                detail={(g) => (
+                  <div className="space-y-0.5 text-sm text-slate-700" data-detail-client-dettes>
+                    {g.dettes.map((x) => <div key={x.id}>{dFR(x.date)}{x.numero ? ` · ${x.numero}` : ""} — reste <b>{fmt(resteDette(x))}</b> sur {fmt(x.montant)}</div>)}
+                  </div>
+                )} />
+            </div>
+          );
+        })()}
+        {!parClient && <ListeCarnet items={listePage} telephone={telephone} ouvert={detteDepliee} onBasculer={(d) => setDetteDepliee((x) => (x === d.id ? null : d.id))}
           marques={{ cartes: "data-dettes-cartes", carte: "data-dette-carte", detail: "data-detail-dette" }}
           enTeteClasse="sticky top-0 z-10 bg-slate-100" enTeteFond="bg-slate-100"
           aucun={`${filtreStatut === "Tout" ? "Aucune dette à régler" : `Aucune dette « ${filtreStatut} »`}${periode.actif ? " sur cette période" : ""}`}
@@ -791,12 +860,27 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
             return (<>
               {telephone && lignes.length > 0 && <ListeArticles lignes={lignes} deplie />}
               {reglements.length > 0 && <div data-reglements-dette>{blocReglements(d, reglements)}</div>}
+              {(() => {
+                // 👤 Ce client a PLUSIEURS dettes en cours : leur total, et le message du total.
+                const soeurs = dettesEnCoursDuClient(liste, d);
+                if (soeurs.length < 2) return null;
+                const cle = groupesParClient(soeurs)[0]?.cle;
+                return (
+                  <div data-total-client className="rounded-lg border border-sky-200 bg-sky-50 p-3 my-2">
+                    <div className="font-bold text-sky-900">👤 {d.client} a {soeurs.length} dettes en cours — total restant à payer : <span data-total-client-montant>{fmt(totalDuClient(soeurs))}</span></div>
+                    <div className="mt-1 space-y-0.5 text-sm text-slate-700">
+                      {soeurs.map((x) => <div key={x.id}>{dFR(x.date)}{x.numero ? ` · ${x.numero}` : ""} — reste {fmt(resteDette(x))}{x.id === d.id ? " (celle-ci)" : ""}</div>)}
+                    </div>
+                    <div className="mt-2"><BoutonGeste envoi icone={<IconeWhatsApp taille={16} />} nom={`Envoyer le total (${fmt(totalDuClient(soeurs))})`} teinte="vert" titre="Envoyer au client le total de toutes ses dettes en cours, du numéro BMI" onClick={() => envoyerTotalClient(cle)} /></div>
+                  </div>
+                );
+              })()}
               {traceDe(d)}
               {gestesDuDetail(d)}
             </>);
           }}
-        />
-        <Pagination page={page} setPage={setPage} totalPages={totalPages} />
+        />}
+        {!parClient && <Pagination page={page} setPage={setPage} totalPages={totalPages} />}
       </div>
     </div>
   );
