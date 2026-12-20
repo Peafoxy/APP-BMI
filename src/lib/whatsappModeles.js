@@ -923,11 +923,17 @@ export function envoiRappelDette({ dette, compte, echeance, fmt, dFR }) {
   };
 }
 
-// 👤 20/12/2026 : le TOTAL des dettes en cours d'un client (le texte proposé à
-// Timo ; à créer chez YCloud sous le nom `rappel_dettes_total`, utility, fr).
+// 👤 20/12/2026 : le TOTAL des dettes en cours d'un client — LE TEXTE QUE TIMO
+// A CRÉÉ chez YCloud (nom `rappel_dettes_total`), recopié MOT POUR MOT, fautes de
+// frappe comprises (« regler », « trasfert mobil ») : c'est ce que le client reçoit.
+// Son bouton « site web » (lien statique) n'est pas dans le texte.
 export const TEXTE_RAPPEL_DETTES_TOTAL =
-  "Bonjour {{1}}, voici le point de votre compte chez BMI TOGO : {{2}} dette(s) en cours, pour un total de {{3}} restant à régler. "
-  + "Vous pouvez passer en boutique ou répondre directement à ce message. Merci de votre confiance. BMI TOGO";
+  "Bonjour {{1}}\nVoici le point de votre compte chez BMI TOGO :\n"
+  + "{{2}} dette(s) en cours, pour un total de {{3}} restant à régler.\n"
+  + "Vous pouvez passer en boutique pour regler ou payer par un trasfert mobil ou bancaire\n\n"
+  + "Merci de votre confiance. BMI TOGO\n"
+  + "Pour toute question :\ne-mail : contact@bmitogo.com\ntél : +228 99 96 84 88 / +228 91 13 05 11\n\n"
+  + "Merci de votre confiance.\nBMI TOGO — Les bâtiments modernes et intelligents";
 export function envoiRappelDettesTotal({ client, compte, nb, total, fmt }) {
   if (!(Number(nb) >= 1) || !(Number(total) > 0)) return null;
   const nom = nomPourClient(compte) || texteVariable(client);
