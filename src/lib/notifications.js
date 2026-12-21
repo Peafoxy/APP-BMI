@@ -477,6 +477,39 @@ export function infosDepuisDiff(avant, apres) {
     });
   }
 
+  // 13. 🏦 La DÉCISION sur une demande de crédit (Timo, 21/12/2026, « ajoute
+  //    aussi l'avis à l'employé quand son crédit est décidé ») : approuvée ou
+  //    refusée → l'employé, « pour information ». Seul le PASSAGE de « en
+  //    attente » à « approuvé » / « refusé » prévient (un remboursement, une
+  //    retouche ne sont pas une décision). Il lit le détail dans 💵 Salaire.
+  if (apres.users !== avant.users) {
+    const avantU = parId(avant.users);
+    (apres.users || []).forEach((u) => {
+      const avantC = new Map(((avantU.get(u.id) || {}).credits || []).map((c) => [c.id, c]));
+      (u.credits || []).forEach((c) => {
+        const c0 = avantC.get(c.id);
+        if (!c0 || c0.statut !== "en_attente" || (c.statut !== "approuve" && c.statut !== "refuse")) return;
+        const formation = estCompteFormation(apres, u);
+        if (c.statut === "approuve") {
+          const premier = (c.echeances || [])[0];
+          pousser({
+            destinataires: [u.id],
+            titre: "✅ Votre crédit BMI est accordé",
+            texte: `${fmt(c.montant_accorde || c.montant_demande)} accordés${c.decide_par ? ` par ${c.decide_par}` : ""}${c.mode === "salaire" && c.mensualites ? `, retenus sur votre salaire en ${c.mensualites} mois${premier ? ` à partir de ${premier.mois}` : ""}` : ", remboursement libre"}. Détail dans 💵 Salaire → 🏦 Crédit BMI.`,
+            ecran: "salaire", tag: `credit:${c.id}:approuve`, formation, cible: { ligne: c.id },
+          });
+        } else {
+          pousser({
+            destinataires: [u.id],
+            titre: "❌ Votre demande de crédit BMI est refusée",
+            texte: `Votre demande de ${fmt(c.montant_demande)} n'a pas été accordée${c.decide_par ? ` (${c.decide_par})` : ""}.${c.commentaire ? ` Motif : ${c.commentaire}.` : ""} Pour en parler, voyez l'administration. Détail dans 💵 Salaire → 🏦 Crédit BMI.`,
+            ecran: "salaire", tag: `credit:${c.id}:refuse`, formation, cible: { ligne: c.id },
+          });
+        }
+      });
+    });
+  }
+
   return envois;
 }
 

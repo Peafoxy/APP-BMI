@@ -836,7 +836,7 @@ export function Salaire({ db, save, profile }) {
               <thead><tr className="text-xs text-slate-500 uppercase">{["Date", "Demandé", "Accordé", "Remboursement", "Reste dû", "Statut", ""].map((h) => <th key={h} className="text-left px-3 py-2">{h}</th>)}</tr></thead>
               <tbody>
                 {[...mesCredits].reverse().map((c) => (
-                  <tr key={c.id} className="border-t border-slate-100 align-top">
+                  <tr key={c.id} data-ligne={c.id} className="border-t border-slate-100 align-top">
                     <td className="px-3 py-2 whitespace-nowrap">{dFR(c.date_demande)}</td>
                     <td className="px-3 py-2 tabular-nums">{fmt(c.montant_demande)}<div className="text-xs font-normal text-slate-500">{c.motif}</div></td>
                     <td className="px-3 py-2 tabular-nums font-bold text-blue-700">{c.montant_accorde ? fmt(c.montant_accorde) : "—"}</td>

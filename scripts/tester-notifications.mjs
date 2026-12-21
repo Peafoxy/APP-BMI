@@ -561,12 +561,32 @@ titre("Une demande de crédit BMI prévient les administrateurs (21/12/2026)");
     /VEND D1/.test(l[0].titre) && /150.000 F/.test(l[0].texte.replace(/[\u202f\u00a0]/g, " ")) && /frais de scolarité/.test(l[0].texte) && /retenue sur salaire en 5 mois/.test(l[0].texte) && /Crédits BMI/.test(l[0].texte));
   const apresApprouve = avec(apresDemande, { users: apresDemande.users.map((u) => (u.id === "vendD1" ? { ...u, credits: [{ ...demande, statut: "approuve", montant_accorde: 150000 }] } : u)) });
   test("★ une demande déjà connue (approuvée, refusée, remboursée) ne prévient plus personne ; une demande qui reste en attente non plus",
-    seul(envoisDe(apresDemande, apresApprouve, { id: "timo" }), "credit:").length === 0 && seul(envoisDe(apresDemande, apresDemande, { id: "timo" }), "credit:").length === 0);
+    seul(envoisDe(apresDemande, apresApprouve, { id: "timo" }), "credit:").filter((e) => e.tag === "credit:cr1").length === 0 /* RETOURNÉ le 21/12/2026 : l'approbation prévient maintenant l'EMPLOYÉ (tag credit:…:approuve), jamais les administrateurs */ && seul(envoisDe(apresDemande, apresDemande, { id: "timo" }), "credit:").length === 0);
   const apresF = avec(avant, { users: users.map((u) => (u.id === "vendF" ? { ...u, credits: [{ ...demande, id: "crF" }] } : u)) });
   const lF = seul(envoisDe(avant, apresF, { id: "vendF" }), "credit:");
   test("★ le MUR : la demande d'un compte de FORMATION ne prévient que l'administrateur de formation ET le principal (qui voit les deux espaces), marquée 🎓", lF.length === 1 && memes(lF[0].destinataires, ["timo", "adminF"]) && /^🎓/.test(lF[0].titre));
   test("★ un crédit d'avant l'application (déjà approuvé) saisi par l'administrateur ne déclenche aucune alerte",
     seul(envoisDe(avant, avec(avant, { users: users.map((u) => (u.id === "vendD1" ? { ...u, credits: [{ ...demande, id: "crA", statut: "approuve", anterieur: true }] } : u)) }), { id: "timo" }), "credit:").length === 0);
+}
+
+titre("La décision sur une demande de crédit prévient l'employé (21/12/2026)");
+{
+  const demande = { id: "cr2", date_demande: "2026-12-21", montant_demande: 150000, motif: "scolarité", mode: "salaire", mensualites: 5, statut: "en_attente", remboursements: [], echeances: [] };
+  const attente = avec(base(), { users: users.map((u) => (u.id === "vendD1" ? { ...u, credits: [demande] } : u)) });
+  const decide = (c) => avec(attente, { users: attente.users.map((u) => (u.id === "vendD1" ? { ...u, credits: [c] } : u)) });
+  const ok1 = seul(envoisDe(attente, decide({ ...demande, statut: "approuve", montant_accorde: 120000, echeances: [{ mois: "2027-01", montant: 24000, paye: false }], decide_par: "TIMO" }), { id: "timo" }), "credit:");
+  test("★★ un crédit APPROUVÉ prévient l'employé et lui seul : le montant ACCORDÉ (pas celui demandé), qui l'a accordé, la retenue, et où lire le détail ; il mène à sa ligne",
+    ok1.length === 1 && memes(ok1[0].destinataires, ["vendD1"]) && /accordé/.test(ok1[0].titre) && /120.000 F/.test(ok1[0].texte.replace(/[\u202f\u00a0]/g, " ")) && /TIMO/.test(ok1[0].texte) && /en 5 mois/.test(ok1[0].texte)
+    && ok1[0].ecran === "salaire" && ok1[0].cible && ok1[0].cible.ligne === "cr2" && /approuve$/.test(ok1[0].tag));
+  const ko1 = seul(envoisDe(attente, decide({ ...demande, statut: "refuse", commentaire: "budget épuisé", decide_par: "TIMO" }), { id: "timo" }), "credit:");
+  test("★★ un crédit REFUSÉ prévient l'employé avec le motif donné par l'administrateur", ko1.length === 1 && memes(ko1[0].destinataires, ["vendD1"]) && /refus/.test(ko1[0].titre) && /budget épuisé/.test(ko1[0].texte) && /refuse$/.test(ko1[0].tag));
+  const approuve = decide({ ...demande, statut: "approuve", montant_accorde: 120000 });
+  test("★ seul le PASSAGE d'« en attente » à une décision prévient : un remboursement, une retouche d'un crédit déjà approuvé, ou une demande qui reste en attente ne disent rien",
+    seul(envoisDe(approuve, avec(approuve, { users: approuve.users.map((u) => (u.id === "vendD1" ? { ...u, credits: [{ ...u.credits[0], remboursements: [{ montant: 24000 }] }] } : u)) }), { id: "timo" }), "credit:").length === 0
+    && seul(envoisDe(attente, attente, { id: "timo" }), "credit:").length === 0);
+  test("★ l'administrateur n'est jamais prévenu de sa propre décision (et l'employé qui annulerait lui-même sa demande n'a rien à lire) ; un compte de formation garde le sceau 🎓",
+    envoisDe(attente, decide({ ...demande, statut: "approuve", montant_accorde: 1 }), { id: "vendD1" }).filter((e) => e.tag.startsWith("credit:")).length === 0
+    && (() => { const f = avec(base(), { users: users.map((u) => (u.id === "vendF" ? { ...u, credits: [{ ...demande, id: "crF2" }] } : u)) }); const g = avec(f, { users: f.users.map((u) => (u.id === "vendF" ? { ...u, credits: [{ ...u.credits[0], statut: "refuse" }] } : u)) }); const l = seul(envoisDe(f, g, { id: "timo" }), "credit:"); return l.length === 1 && /^🎓/.test(l[0].titre) && memes(l[0].destinataires, ["vendF"]); })());
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
