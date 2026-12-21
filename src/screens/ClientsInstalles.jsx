@@ -24,6 +24,7 @@ import { Field, inputCls, Panel, PanneauQuiSeMontre, uAlert, uConfirm, uPrompt, 
 import { numeroPv, champsLienPv } from "../lib/contrat";
 import { ChampSuggestions } from "../components/ChampSuggestions";
 import { estPrimeChantier, primesDuChantier, totalPrimesChantier } from "../lib/primeChantier";
+import { envoyerAvisSortieARemettre, envoyerAvisPaiementAValider } from "../lib/avisCaisse";
 import { choisirBoutiqueDebitG, caisseDuChantier, primeParLeDepot, messagesNotifSortieCaisse, boutiquesVenteDuChantier, bloquerSiLecture, refuserSaufAdmin, refuserSaufRoles, refuserSaufProprietaire, ROLES_PROGRAMMATION, statutChantier, debloquerCommissionsReception, construirePaiementPrime, envoyerAvisPrimePayee, envoyerAvisTache, primeDejaPayee, retenueOutilPourPrime, resteAPayer, memeNumero, marqueEspace, chantiersDeLEspaceRegarde, boutiqueDuChantier, techniciensDeLEspace, utilisateursDeLEspace, espaceDuChantier, estCompteFormation } from "../lib/calculs";
 import { ficheParId } from "../lib/banques";
 import { InterventionsDuChantier, StatistiquesPannes } from "../components/Interventions";
@@ -887,15 +888,19 @@ export function ClientsInstalles({ db, save, profile, isAdmin, dossierInitial = 
     if (!(Number(e.montant) > 0)) { uAlert("Cette part est de 0 F : rien à payer. Refaites la répartition avec le bon pourcentage."); return; }
     const bq = await choisirBoutiqueDebitG(db, {}, `Part d'installation de ${fmt(e.montant)} à ${e.nom}`, profile, { payeIci: caisseDuChantier(db, c), avecDepotChantier: true });
     if (bq === null) return;
-    save({
+    const apresDemande = {
       ...db,
       clients_installes: db.clients_installes.map((x) => (x.id === c.id
         ? { ...x, equipe: (x.equipe || []).map((y) => (y.user_id === e.user_id ? { ...y, demande_prime: true, prime_boutique: bq, prime_demandee_par: profile.nom, prime_demandee_le: today() } : y)) }
         : x)),
-    }, `Demande de paiement de prime d'installation — ${e.nom} · ${fmt(e.montant)} · ${bq}`);
-    uAlert(primeParLeDepot(bq)
+    };
+    save(apresDemande, `Demande de paiement de prime d'installation — ${e.nom} · ${fmt(e.montant)} · ${bq}`);
+    // 🏦 21/12/2026 : le gérant de la boutique (ou le comptable) est prévenu par WhatsApp — pas pour le dépôt chantier (l'administrateur seul le valide).
+    const ligneDemandee = apresDemande.clients_installes.find((x) => x.id === c.id)?.equipe.find((y) => y.user_id === e.user_id);
+    const avisDemande = primeParLeDepot(bq) ? "" : await envoyerAvisPaiementAValider({ db: apresDemande, save, profile, chantier: c, ligne: ligneDemandee });
+    uAlert((primeParLeDepot(bq)
       ? `✅ Demande enregistrée : la part sortira de la caisse ${libelleCaisse(bq)}. L'administrateur la valide ici, avec « ✓ Valider et payer ».`
-      : `✅ Demande envoyée. Le vendeur ou le gérant de ${bq} peut désormais la valider depuis son onglet « 💰 Primes remises ».`);
+      : `✅ Demande envoyée. Le vendeur ou le gérant de ${bq} peut désormais la valider depuis son onglet « 💰 Primes remises ».`) + (avisDemande ? `\n\n${avisDemande}` : ""));
   };
 
   const validerPaiementPrime = async (c, e) => {
@@ -917,9 +922,12 @@ export function ClientsInstalles({ db, save, profile, isAdmin, dossierInitial = 
     // et la confirmation, une synchronisation a pu ramener le paiement fait
     // par quelqu'un d'autre (l'admin et le vendeur peuvent payer tous les deux).
     if (primeDejaPayee(db, c, e)) { uAlert(`⚠ La part de ${e.nom} vient d'être payée par quelqu'un d'autre.\n\nRien n'a été enregistré — la caisse n'a pas été débitée deux fois.`); return; }
-    save(construirePaiementPrime(db, profile, c, e, moyen, ret), `Part d'installation payée : ${fmt(net)} à ${e.nom} (chantier ${c.nom})${ret.montant > 0 ? ` — retenue outil perdu ${fmt(ret.montant)}` : ""}`);
+    const apres = construirePaiementPrime(db, profile, c, e, moyen, ret);
+    save(apres, `Part d'installation payée : ${fmt(net)} à ${e.nom} (chantier ${c.nom})${ret.montant > 0 ? ` — retenue outil perdu ${fmt(ret.montant)}` : ""}`);
     // 📲 L'avis de paiement part du numéro BMI, tout seul (07/10/2026).
-    const avis = await envoyerAvisPrimePayee({ db, save, profile, c, e, moyen, retenue: ret.montant });
+    // 🏦 21/12/2026 : si c'est l'administrateur qui a payé, le gérant (ou le comptable) de la caisse est prévenu : il n'a qu'à remettre l'argent.
+    const depPrime = apres.depenses !== db.depenses ? apres.depenses[0] : null;
+    const avis = [await envoyerAvisPrimePayee({ db, save, profile, c, e, moyen, retenue: ret.montant }), depPrime ? await envoyerAvisSortieARemettre({ db: apres, save, profile, depense: depPrime }) : ""].filter(Boolean).join("\n\n");
     uAlert((ret.montant > 0
       ? `✅ ${fmt(net)} payés à ${e.nom} (${fmt(ret.montant)} retenus pour outil perdu). Sortie de caisse : ${libelleCaisse(e.prime_boutique)}.`
       : `✅ ${fmt(e.montant)} payés à ${e.nom}. Sortie de caisse : ${libelleCaisse(e.prime_boutique)}.`) + (avis ? `\n\n${avis}` : ""));

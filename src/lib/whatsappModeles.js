@@ -259,6 +259,13 @@ export const MODELES = {
   // vente de MR ERIC », « pour 3 ventes », « d'équipe sur vos recrues ») ; le trou
   // 6 = « Détail dans votre espace… » pour qui a un compte, un merci sinon.
   commission_payee: { categorie: "utility", variables: ["beneficiaire", "montant", "pour", "date", "moyen", "suite"] },
+  // 🏦 21/12/2026 (Timo : « quand un technicien ou un commercial doit être payé par la caisse d'une boutique… le gérant
+  // ou le comptable devrait recevoir un message WhatsApp ») : DEUX avis. « À valider et à payer » (une prime demandée,
+  // le gérant la valide et la paie dans l'application puis remet l'argent) ; « sortie validée, à remettre »
+  // (l'administrateur a déjà tout fait dans l'application, il ne reste qu'à remettre l'argent). Le bénéficiaire est
+  // nommé DEUX fois (un trou ne se répète pas : ils se suivent dans l'ordre du texte).
+  paiement_a_valider: { categorie: "utility", variables: ["destinataire", "caisse", "type", "montant", "beneficiaire", "motif", "demandeur", "remise"] },
+  sortie_a_remettre: { categorie: "utility", variables: ["destinataire", "caisse", "type", "montant", "beneficiaire", "motif", "remise", "validateur"] },
   // 📈 03/10/2026, Timo : « un avancement d'un employé » → « 3 avec
   // montants » → « on garde le texte que tu as proposé ». UTILITY : une
   // décision sur sa rémunération. Envoyé de 👥 Utilisateurs, après question,
@@ -451,6 +458,7 @@ export const MODELES_EN_SERVICE = [
   // 13/11/2026 : la commission PAYÉE (👑 Mon équipe → ✓ Payer). En service
   // AVANT l'accord de Meta : d'ici là rien ne part (aucun repli), et l'écran le dit.
   "commission_payee",
+  "paiement_a_valider", "sortie_a_remettre",
   // 03/10/2026 : l'avis d'avancement (👥 Utilisateurs → Salaire).
   "avancement_employe",
   // 07/10/2026 : la part des frais d'installation payée. En service AVANT
@@ -576,7 +584,7 @@ export function texteAccesAffiche(m, lecteur, acces) {
 // ⚠ Décision « a : non » : les lignes écrites AVANT restent telles quelles.
 // 💸 03/10/2026 : l'avis de salaire aussi — un salaire ne se lit pas par les
 // collègues qui voient la conversation (celui qui a payé et le principal).
-export const MODELES_PRIVES = ["reservation_annulee", "recu_vente", "recu_vente_detail", "recu_depot_chantier", "bon_reprise", "bon_retour", "virement_salaire", "virement_salaire_credit", "rappel_confirmation_salaire", "commission_due", "commission_payee", "avancement_employe", "prime_installation_payee", "depense_rejetee4", "depense_validee", "tache_assignee", "tache_validee", "attestation_disponible", "fonds_remis", "remise_apres_vente", "nouveau_contact"];
+export const MODELES_PRIVES = ["paiement_a_valider", "sortie_a_remettre", "reservation_annulee", "recu_vente", "recu_vente_detail", "recu_depot_chantier", "bon_reprise", "bon_retour", "virement_salaire", "virement_salaire_credit", "rappel_confirmation_salaire", "commission_due", "commission_payee", "avancement_employe", "prime_installation_payee", "depense_rejetee4", "depense_validee", "tache_assignee", "tache_validee", "attestation_disponible", "fonds_remis", "remise_apres_vente", "nouveau_contact"];
 const LIGNES_MASQUEES = {
   depense_rejetee4: "🔒 Avis de dépense rejetée envoyé — détail réservé à celui qui l'a envoyé et à l'administrateur principal.",
   depense_validee: "🔒 Avis de dépense validée envoyé — détail réservé à celui qui l'a envoyé et à l'administrateur principal.",
@@ -598,6 +606,8 @@ const LIGNES_MASQUEES = {
   virement_salaire_credit: "🔒 Avis de paiement de salaire envoyé — détail réservé à celui qui a payé et à l'administrateur principal.",
   rappel_confirmation_salaire: "🔒 Relance de confirmation de salaire envoyée — détail réservé à celui qui l'a envoyée et à l'administrateur principal.",
   commission_due: "🔒 Avis de commission due envoyé — détail réservé à l'administrateur principal.",
+  paiement_a_valider: "🔒 Avis « paiement à valider et à payer » envoyé — détail réservé à celui qui l'a envoyé et à l'administrateur principal.",
+  sortie_a_remettre: "🔒 Avis « sortie validée, à remettre » envoyé — détail réservé à celui qui l'a envoyé et à l'administrateur principal.",
   commission_payee: "🔒 Avis de commission payée envoyé — détail réservé à celui qui a payé et à l'administrateur principal.",
   avancement_employe: "🔒 Avis d'avancement envoyé — détail réservé à celui qui l'a envoyé et à l'administrateur principal.",
 };
@@ -1119,6 +1129,8 @@ const LIGNES_ENVOI = {
   avancement_employe: ([employe, ancien, nouveau, mois]) => `Avis d'avancement envoyé à ${employe} : salaire ${ancien} → ${nouveau} à compter de ${mois}.`,
   prime_installation_payee: ([employe, client, date, montant, moyen, retenue]) => `Avis de paiement envoyé à ${employe} : part d'installation du chantier ${client}, ${montant} (${moyen}) le ${date}. ${retenue}`,
   commission_due: ([beneficiaire, montant, client]) => `Avis de commission due envoyé à ${beneficiaire} : ${montant} (client ${client}).`,
+  paiement_a_valider: ([destinataire, caisse, type, montant, beneficiaire, motif, demandeur]) => `Paiement à valider rappelé à ${destinataire} : ${type} de ${montant} pour ${beneficiaire} (${motif}), caisse de ${caisse}, demandé par ${demandeur}.`,
+  sortie_a_remettre: ([destinataire, caisse, type, montant, beneficiaire, motif, , validateur]) => `Sortie à remettre annoncée à ${destinataire} : ${type} de ${montant} pour ${beneficiaire} (${motif}), caisse de ${caisse}, validée par ${validateur}.`,
   commission_payee: ([beneficiaire, montant, pour, date, moyen]) => `Avis de commission payée envoyé à ${beneficiaire} : ${montant} ${pour}, payée le ${date} (${moyen}).`,
   virement_salaire_credit: ([employe, mois, date, salaire, retenue, montant, moyen, reference, reste]) => `Avis de salaire du mois de ${mois} envoyé à ${employe} : salaire ${salaire}, retenue crédit BMI ${retenue}, versé ${montant} ${moyen}, payé le ${date} (référence ${reference}) ; reste à rembourser ${reste}.`,
   rappel_confirmation_salaire: ([employe, mois, montant, date, moyen]) => `Relance de confirmation envoyée à ${employe} : salaire de ${mois}, ${montant} FCFA payé le ${date} (${moyen}), pas encore confirmé reçu.`,
@@ -2453,6 +2465,25 @@ export function envoiCommissionDue({ nom, tel, montant, client, espace, boutique
 // nouveau message ? » → non (le commercial avait un message dans l'application,
 // l'apporteur externe et le parrain RIEN) → « A a, B texte ok, lance ». Le texte
 // proposé ce jour-là, accepté tel quel, mot pour mot chez Meta.
+// 🏦 21/12/2026 : les deux avis au gérant (ou au comptable) — les textes proposés
+// à Timo, « remettre l'argent à {{utilisateur}} » de lui. À créer chez YCloud :
+// `paiement_a_valider` et `sortie_a_remettre` (utility, fr).
+export const TEXTE_PAIEMENT_A_VALIDER =
+  "Bonjour {{1}}, une demande de paiement attend votre validation sur la caisse de {{2}} : {{3}} de {{4}} pour {{5}}, motif : {{6}}. "
+  + "Demandée par {{7}}. Merci de la valider et de la payer dans l'application, puis de remettre l'argent à {{8}}. BMI TOGO";
+export const TEXTE_SORTIE_A_REMETTRE =
+  "Bonjour {{1}}, une sortie a été validée et payée dans l'application sur la caisse de {{2}} : {{3}} de {{4}} pour {{5}}, motif : {{6}}. "
+  + "Il ne reste qu'à remettre l'argent à {{7}}. Validée par {{8}}. BMI TOGO";
+// Le destinataire (gérant ou comptable) reçoit le message ; le bénéficiaire est nommé deux fois.
+export function envoiPaiementAValider({ destinataire, caisse, type, montant, beneficiaire, motif, demandeur, fmt }) {
+  if (!(Number(montant) > 0) || !texteVariable(beneficiaire)) return null;
+  return { modele: "paiement_a_valider", variables: [texteVariable(destinataire) || "Bonjour", texteVariable(caisse), texteVariable(type), texteVariable(fmt(Number(montant))), texteVariable(beneficiaire), texteVariable(motif) || "non précisé", texteVariable(demandeur) || "l'administrateur", texteVariable(beneficiaire)] };
+}
+export function envoiSortieARemettre({ destinataire, caisse, type, montant, beneficiaire, motif, validateur, fmt }) {
+  if (!(Number(montant) > 0) || !texteVariable(beneficiaire)) return null;
+  return { modele: "sortie_a_remettre", variables: [texteVariable(destinataire) || "Bonjour", texteVariable(caisse), texteVariable(type), texteVariable(fmt(Number(montant))), texteVariable(beneficiaire), texteVariable(motif) || "non précisé", texteVariable(beneficiaire), texteVariable(validateur) || "l'administrateur"] };
+}
+
 export const TEXTE_COMMISSION_PAYEE = [
   "Bonjour {{1}},",
   "",

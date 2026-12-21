@@ -17445,7 +17445,7 @@ titre("💸 L'argent remis HORS chantier, à tout le personnel : chaque somme à
   const corpsAP = calP.slice(calP.indexOf("export async function envoyerAvisPrimePayee"), calP.indexOf("// Toutes les demandes de prime en attente"));
   const ciP = readFileSync("src/screens/ClientsInstalles.jsx", "utf8");
   const prP = readFileSync("src/screens/PrimesRemises.jsx", "utf8");
-  const apresSave = (t) => { const i = t.indexOf("save(construirePaiementPrime("); const j = t.indexOf("await envoyerAvisPrimePayee({ db, save, profile, c, e, moyen, retenue: ret.montant })"); return i > -1 && j > i; };
+  const apresSave = (t) => { const i = t.indexOf("const apres = construirePaiementPrime(") /* RETOURNÉ le 21/12/2026 : l'état après le paiement sert aussi à l'avis « à remettre » */; const j = t.indexOf("await envoyerAvisPrimePayee({ db, save, profile, c, e, moyen, retenue: ret.montant })"); return i > -1 && j > i; };
   test("★ 📲 la part d'installation payée envoie son avis du numéro BMI TOUT SEUL (sans question ni repli), APRÈS l'enregistrement, dans 🏠 Clients installés ET 💰 Primes remises ; le mur = le compte de la personne OU la caisse qui paie",
     /const formation = estCompteFormation\(db, fiche\) \|\| estBoutiqueFormation\(db, e\.prime_boutique\);/.test(corpsAP)
     && /envoyerRecuSansQuestion\(\{/.test(corpsAP) && /espaceFormation: formation/.test(corpsAP)
@@ -21332,6 +21332,71 @@ titre("Les dépôts chantier : la charte des listes, le versement partiel par d�
       /<DepotsChantier depots=\{tousLesDepots\}[^>]*onVoirDevis=\{onVoirDevis\}/.test(cai) && /profile\.role === "admin" && !!sur\?\.terrain/.test(cai)
       && /profile\.role === "gerant" && profile\.boutique \? tousLesDepots\.filter\(\(d\) => d\.boutique === profile\.boutique\)/.test(cai) && /<M\.Caisse [^>]*onVoirDevis=/.test(readFileSync("src/App.jsx", "utf8")));
     test("★ le versement d'un dépôt ne pose ni bande noire ni « versement général » (il porte son origine)", /\.versement\.origine/.test(readFileSync("src/lib/bandesVersement.js", "utf8")) && V.libelleVersementDu(mk(1000)).startsWith("Versement du dépôt chantier BMIA-2026-0003"));
+  }
+}
+
+// 🏦 LES DEUX AVIS AU GÉRANT / AU COMPTABLE QUAND UNE CAISSE PAIE UN TECHNICIEN OU UN COMMERCIAL (Timo, 21/12/2026)
+titre("Les avis « à valider et à payer » et « sortie validée, à remettre » (gérant ou comptable)");
+{
+  const sortieAv = join("node_modules", ".cache", `bmi-avis-caisse-${process.pid}.mjs`);
+  let AV = null;
+  try {
+    await build({ entryPoints: ["src/lib/avisCaisse.js"], bundle: true, format: "esm", platform: "node", outfile: sortieAv, logLevel: "silent", loader: { ".js": "jsx" },
+      define: { "import.meta.env": '{"MODE":"test"}' } });
+    AV = await import(pathToFileURL(sortieAv).href);
+  } catch (e) { console.log("   (bundle impossible : " + (e?.message || e) + ")"); }
+  try { unlinkSync(sortieAv); } catch {}
+  test("la règle des avis de caisse se construit", !!AV);
+  if (AV) {
+    const WM = await import(pathToFileURL("src/lib/whatsappModeles.js").href);
+    const users = [
+      { id: "g1", nom: "GERANT A", role: "gerant", boutique: "APESSITO", actif: true, tel: "90000001" },
+      { id: "g2", nom: "GERANT A2", role: "gerant", boutique: "APESSITO", actif: true, tel: "90000002" },
+      { id: "gOff", nom: "GERANT OFF", role: "gerant", boutique: "APESSITO", actif: false },
+      { id: "gD", nom: "GERANT D", role: "gerant", boutique: "DEMAKPOE", actif: true },
+      { id: "v1", nom: "VEND A", role: "vendeur", boutique: "APESSITO", actif: true },
+      { id: "cpt", nom: "COMPTA", role: "comptable", actif: true, tel: "90000009" },
+      { id: "tech", nom: "FRED", nom_complet: "FRED KOMLA", role: "technicien", actif: true },
+      { id: "techF", nom: "TECHF", role: "technicien", formation: true, actif: true },
+    ];
+    const db = { users, boutiques: [{ nom: "APESSITO" }, { nom: "DEMAKPOE" }, { nom: "FORMATION", formation: true }], ventes: [], dettes: [], depenses: [], clients_installes: [] };
+    test("★ destinataires : les GÉRANTS actifs de la boutique de la caisse (jamais un vendeur, un gérant d'une autre boutique, un compte inactif) ; « Chez le comptable » → le comptable",
+      AV.destinatairesDeLaCaisse(db, "APESSITO").map((u) => u.id).sort().join(",") === "g1,g2" && AV.destinatairesDeLaCaisse(db, "Chez le comptable").map((u) => u.id).join(",") === "cpt"
+      && AV.destinatairesDeLaCaisse(db, "BANQUE").length === 0);
+    const prime = { id: "dp1", boutique: "APESSITO", categorie: "Prime d'installation", auto: "installation", user_id: "tech", montant: 8636, description: "Installation KLOMEGAN — FRED · 9 %", par: "TIMO", date: "2026-12-21" };
+    const sp = AV.sortieDeLaDepense(db, prime);
+    test("★ une prime d'installation payée : le type, le montant, le bénéficiaire (son nom complet), le motif (le chantier), qui a validé, la caisse",
+      sp && sp.type === "Prime d'installation" && sp.montant === 8636 && sp.beneficiaire === "FRED KOMLA" && /KLOMEGAN/.test(sp.motif) && sp.validateur === "TIMO" && sp.caisse === "APESSITO" && sp.formation === false);
+    const dbC = { ...db, ventes: [{ id: "v9", client: "MR ERIC", commission_dep: "dc1", boutique: "APESSITO" }], depenses: [] };
+    const comm = { id: "dc1", boutique: "APESSITO", categorie: "Commissions", auto: "commission", user_id: "tech", montant: 13410, par: "TIMO", date: "2026-12-21", paiement: "Espèces" };
+    const sc = AV.sortieDeLaDepense(dbC, comm);
+    test("★ une commission payée : le type « Commission » et le POURQUOI (« pour la vente de MR ERIC »), même sans numéro de téléphone sur la fiche du bénéficiaire",
+      sc && sc.type === "Commission" && sc.montant === 13410 && /MR ERIC/.test(sc.motif) && sc.beneficiaire === "FRED KOMLA");
+    test("★ le salaire, l'avance, le crédit et toute autre dépense ne déclenchent aucun avis (quatre paiements seulement)",
+      AV.sortieDeLaDepense(db, { ...prime, auto: "salaire" }) === null && AV.sortieDeLaDepense(db, { ...prime, auto: "credit" }) === null && AV.sortieDeLaDepense(db, { ...prime, auto: undefined }) === null);
+    test("★ le mur : une caisse de formation ou un bénéficiaire de formation → l'avis ne part jamais",
+      AV.sortieDeLaDepense(db, { ...prime, boutique: "FORMATION" }).formation === true && AV.sortieDeLaDepense(db, { ...prime, user_id: "techF" }).formation === true);
+    const a = AV.avisSortieARemettre(db, prime, users[0]);
+    test("★ « sortie à remettre » : 8 trous dans l'ordre du texte (destinataire, caisse, type, montant, bénéficiaire, motif, bénéficiaire encore, validateur) ; le bénéficiaire est nommé deux fois ; le texte dit « remettre l'argent à FRED KOMLA »",
+      a.envoi.modele === "sortie_a_remettre" && a.envoi.variables.length === 8 && a.envoi.variables[0] === "GERANT A" && a.envoi.variables[1] === "APESSITO" && a.envoi.variables[4] === a.envoi.variables[6] && a.envoi.variables[7] === "TIMO"
+      && /remettre l'argent à FRED KOMLA\. Validée par TIMO/.test(a.envoi.variables.reduce((x, v, i) => x.replace(`{{${i + 1}}}`, v), WM.TEXTE_SORTIE_A_REMETTRE)));
+    const equipe = { user_id: "tech", nom: "FRED", montant: 8636, demande_prime: true, prime_boutique: "APESSITO", prime_demandee_par: "TIMO" };
+    const ch = { id: "c1", nom: "KLOMEGAN", prenom: "", equipe: [equipe] };
+    const b = AV.avisPaiementAValider(db, ch, equipe, users[0]);
+    test("★ « paiement à valider » : la prime demandée (caisse, type, montant, bénéficiaire, motif = le chantier, demandeur), « puis de remettre l'argent à FRED »",
+      b.envoi.modele === "paiement_a_valider" && b.envoi.variables.length === 8 && b.envoi.variables[1] === "APESSITO" && /chantier KLOMEGAN/.test(b.envoi.variables[5]) && b.envoi.variables[6] === "TIMO"
+      && /puis de remettre l'argent à FRED\. BMI TOGO/.test(b.envoi.variables.reduce((x, v, i) => x.replace(`{{${i + 1}}}`, v), WM.TEXTE_PAIEMENT_A_VALIDER)));
+    test("★ une demande déjà payée n'annonce plus rien à valider (sauf pour relire la ligne du fil)", AV.avisPaiementAValider(db, ch, { ...equipe, demande_prime: false }, users[0]) === null && !!AV.avisPaiementAValider(db, ch, { ...equipe, demande_prime: false }, users[0], { relu: true }));
+    test("★ sans bénéficiaire ni montant, aucun avis", WM.envoiSortieARemettre({ destinataire: "X", caisse: "B", type: "Commission", montant: 0, beneficiaire: "Y", motif: "", validateur: "T", fmt: (n) => `${n} F` }) === null);
+    const sansComm = (t) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    const lib = sansComm(readFileSync("src/lib/avisCaisse.js", "utf8")), me = sansComm(readFileSync("src/screens/MonEquipe.jsx", "utf8")), ci = sansComm(readFileSync("src/screens/ClientsInstalles.jsx", "utf8")), pr = sansComm(readFileSync("src/screens/PrimesRemises.jsx", "utf8"));
+    test("★ « à remettre » : seulement quand l'ADMINISTRATEUR a payé, jamais en formation, jamais à celui qui fait le geste ; l'envoi se fait APRÈS l'enregistrement, sans question ni repli",
+      /profile\.role !== "admin" \|\| formation\) return ""/.test(lib) && /filter\(\(u\) => u\.id !== profile\.id\)/.test(lib) && /espaceFormation: false/.test(lib) && /envoyerRecuSansQuestion/.test(lib)
+      && (me.match(/envoyerAvisSortieARemettre\(\{ db: next, save, profile, depense: dep, formation: regardeFormation \}\)/g) || []).length === 3
+      && /envoyerAvisSortieARemettre\(\{ db: apres, save, profile, depense: depPrime \}\)/.test(ci) && /envoyerAvisSortieARemettre\(\{ db: apres, save, profile, depense: depPrime \}\)/.test(pr));
+    test("★ « à valider » : envoyé quand l'administrateur DEMANDE la prime, pas pour le dépôt chantier (lui seul le valide) ; la ligne du fil est PRIVÉE et recomposée",
+      /primeParLeDepot\(bq\) \? "" : await envoyerAvisPaiementAValider\(/.test(ci) && WM.MODELES_PRIVES.includes("paiement_a_valider") && WM.MODELES_PRIVES.includes("sortie_a_remettre")
+      && /m\.wa_modele === "sortie_a_remettre"/.test(readFileSync("src/lib/lignesPrivees.js", "utf8")) && /m\.wa_modele === "paiement_a_valider"/.test(readFileSync("src/lib/lignesPrivees.js", "utf8")));
   }
 }
 

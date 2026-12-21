@@ -17,6 +17,7 @@ import { versEcran } from "../lib/cibleNotification";
 import { activitesDeLEquipe, avancementObjectif, objectifCommun, lireObjectif, critiqueObjectif, ROLES_AVEC_OBJECTIF } from "../lib/activiteProspection";
 import { rendezVousVisibles } from "../lib/rendezVous";
 import { envoyerAvisCommissionPayee } from "../lib/commissionsDues";
+import { envoyerAvisSortieARemettre } from "../lib/avisCaisse";
 import { paiementsDeCommission, filtrerPaiements, voitTousLesPaiements, clesDuChef, cleUtilisateur, cleDApporteur } from "../lib/historiqueCommissions";
 import { HistoriquePaiements, telechargerHistorique, periodeHistorique } from "../components/HistoriquePaiements";
 
@@ -394,7 +395,7 @@ export function MonEquipe({ db, save, profile, cible = null, periodeInitiale = "
     };
     save(next, `Commission d'équipe payée à ${c.u.nom} : ${fmt(c.due)}`);
     // 📲 L'avis WhatsApp du numéro BMI (13/11/2026, « A a, B texte ok »), APRÈS l'enregistrement.
-    const avis = await envoyerAvisCommissionPayee({ db: next, save, profile, depense: dep, formation: regardeFormation });
+    const avis = [await envoyerAvisCommissionPayee({ db: next, save, profile, depense: dep, formation: regardeFormation }), await envoyerAvisSortieARemettre({ db: next, save, profile, depense: dep, formation: regardeFormation })].filter(Boolean).join("\n\n");
     uAlert(`✅ ${fmt(c.due)} payés à ${c.u.nom}. Sortie : ${src.libelle}.${avis ? `\n\n${avis}` : ""}`);
   };
 
@@ -504,7 +505,7 @@ export function MonEquipe({ db, save, profile, cible = null, periodeInitiale = "
     save(next, `Commission de ${fmt(a.due)} payée à l'apporteur externe ${a.nom}`);
     // 📲 L'avis WhatsApp du numéro BMI (13/11/2026, « A a ») : l'apporteur
     // externe et le parrain n'avaient AUCUN message de leur paiement.
-    const avis = await envoyerAvisCommissionPayee({ db: next, save, profile, depense: dep, formation: regardeFormation });
+    const avis = [await envoyerAvisCommissionPayee({ db: next, save, profile, depense: dep, formation: regardeFormation }), await envoyerAvisSortieARemettre({ db: next, save, profile, depense: dep, formation: regardeFormation })].filter(Boolean).join("\n\n");
     uAlert(`✅ ${fmt(a.due)} payés à ${a.nom}. Dépense enregistrée — sortie : ${src.libelle}.${avis ? `\n\n${avis}` : ""}`);
   };
 
@@ -600,7 +601,7 @@ export function MonEquipe({ db, save, profile, cible = null, periodeInitiale = "
     };
     save(next, `Commission payée à ${st.u.nom} : ${fmt(st.commissionDue)} (validée par ${profile.nom})`);
     // 📲 L'avis WhatsApp du numéro BMI (13/11/2026, « A a, B texte ok »), APRÈS l'enregistrement.
-    const avis = await envoyerAvisCommissionPayee({ db: next, save, profile, depense: dep, formation: regardeFormation });
+    const avis = [await envoyerAvisCommissionPayee({ db: next, save, profile, depense: dep, formation: regardeFormation }), await envoyerAvisSortieARemettre({ db: next, save, profile, depense: dep, formation: regardeFormation })].filter(Boolean).join("\n\n");
     uAlert(`✅ ${fmt(st.commissionDue)} payés à ${st.u.nom}. Dépense « Commissions » enregistrée — sortie : ${src.libelle}.${avis ? `\n\n${avis}` : ""}`);
   };
 

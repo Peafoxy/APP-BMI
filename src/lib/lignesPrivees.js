@@ -24,6 +24,7 @@ import { envoisRecuDeVente } from "./recuDeVente";
 import { bonsRepriseDeVente, bonRetour, retoursDeVente } from "./bons";
 import { libelleMoisFR } from "./calculs";
 import { envoiDeCommission, envoiDeCommissionPayee } from "./commissionsDues";
+import { avisSortieARemettre, avisPaiementAValider } from "./avisCaisse";
 
 // Les deux reçus d'une vente : la fabrique vit dans lib/recuDeVente.js depuis
 // le 19/10/2026 (le serveur la relit pour relayer un `recu_pdf` refusé).
@@ -95,6 +96,19 @@ export function texteLignePrivee(m, db) {
   if (m.wa_modele === "commission_due") {
     const e = envoiDeCommission(db || {}, m.commission_ref)?.envoi;
     return e ? ligneEnvoiModele(e.modele, e.variables) : "";
+  }
+  // 🏦 Les deux avis au gérant ou au comptable (21/12/2026) : recomposés depuis la
+  // dépense (sortie à remettre) ou depuis la ligne de l'équipe (paiement à valider).
+  if (m.wa_modele === "sortie_a_remettre") {
+    const dep = (db?.depenses || []).find((x) => x.id === m.depense_id);
+    const a = dep ? avisSortieARemettre(db || {}, dep, { nom: m.wa_nom }) : null;
+    return a && a.envoi ? ligneEnvoiModele(a.envoi.modele, a.envoi.variables) : "";
+  }
+  if (m.wa_modele === "paiement_a_valider") {
+    const c = (db?.clients_installes || []).find((x) => x.id === m.chantier_id);
+    const e = c ? (c.equipe || []).find((y) => y.user_id === m.prime_user_id) : null;
+    const a = e ? avisPaiementAValider(db || {}, c, e, { nom: m.wa_nom }, { relu: true }) : null;
+    return a && a.envoi ? ligneEnvoiModele(a.envoi.modele, a.envoi.variables) : "";
   }
   // 💰 L'avis de commission PAYÉE (13/11/2026) : recomposé depuis la dépense du
   // paiement et ce qu'elle a payé — la même fabrique que l'envoi.

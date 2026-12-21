@@ -140,6 +140,7 @@ Si vous voyez une ligne fausse, c'est un défaut : on la corrige.
 | `lib/notifications.js` | Ce qui part en notification à chaque enregistrement |
 | `lib/notifClient.js` | 🔒 Ce qu'un compte CLIENT a le droit de notifier (il a écrit, il a validé un devis) : titre refait par le serveur, personnel seulement — lu par api/notifier.js |
 | `lib/dettesClient.js` | 👤 Le total des dettes en cours d'un même client (regroupées par téléphone), pour la vue « Par client » de 📋 Dettes et le message du total |
+| `lib/avisCaisse.js` | 🏦 Les deux avis WhatsApp au gérant (ou au comptable) quand une caisse paie un technicien ou un commercial : « à valider et à payer » (prime demandée) et « sortie validée, à remettre » |
 | `lib/rappels.js` | Les rappels « pour information » qui dépendent du temps (tournée du matin) |
 | `lib/conversations.js` | L'ordre de la liste des conversations de 💬 Messages |
 | `lib/contactGoogle.js` | 📇 Enregistrer un client WhatsApp dans les contacts Google de BMI (bmitogo.info) : numéro international, refus, corps envoyé à Google, trace sur la fiche ; quand chercher tout seul le nom d'un client qui écrit |

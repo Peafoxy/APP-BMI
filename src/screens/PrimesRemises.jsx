@@ -7,6 +7,7 @@ import { useState } from "react";
 import { fmt, dFR } from "../lib/core";
 import { Panel, uAlert, uConfirm, uPrompt, demanderMoyenPaiement, CarteRepliable } from "../components/ui";
 import { ficheParId } from "../lib/banques";
+import { envoyerAvisSortieARemettre } from "../lib/avisCaisse";
 import { bloquerSiLecture, primesEnAttente, construirePaiementPrime, envoyerAvisPrimePayee, primeDejaPayee, retenueOutilPourPrime } from "../lib/calculs";
 
 export function PrimesRemises({ db, save, profile }) {
@@ -45,9 +46,12 @@ export function PrimesRemises({ db, save, profile }) {
       : `\n\nSortie de caisse ${boutique} : ${fmt(e.montant)}`}`)) return;
     // Relecture après les questions : une synchronisation a pu arriver entre-temps.
     if (primeDejaPayee(db, c, e)) { uAlert(`⚠ La part de ${e.nom} vient d'être payée par quelqu'un d'autre.\n\nRien n'a été enregistré — la caisse n'a pas été débitée deux fois.`); return; }
-    save(construirePaiementPrime(db, profile, c, e, moyen, ret), `Prime d'installation validée et payée — ${e.nom} · ${fmt(net)} · ${boutique}${ret.montant > 0 ? ` — retenue outil perdu ${fmt(ret.montant)}` : ""}`);
+    const apres = construirePaiementPrime(db, profile, c, e, moyen, ret);
+    save(apres, `Prime d'installation validée et payée — ${e.nom} · ${fmt(net)} · ${boutique}${ret.montant > 0 ? ` — retenue outil perdu ${fmt(ret.montant)}` : ""}`);
     // 📲 L'avis de paiement part du numéro BMI, tout seul (07/10/2026).
-    const avis = await envoyerAvisPrimePayee({ db, save, profile, c, e, moyen, retenue: ret.montant });
+    // 🏦 21/12/2026 : payée par l'administrateur, le gérant (ou le comptable) de la caisse n'a plus qu'à remettre l'argent.
+    const depPrime = apres.depenses !== db.depenses ? apres.depenses[0] : null;
+    const avis = [await envoyerAvisPrimePayee({ db, save, profile, c, e, moyen, retenue: ret.montant }), depPrime ? await envoyerAvisSortieARemettre({ db: apres, save, profile, depense: depPrime }) : ""].filter(Boolean).join("\n\n");
     uAlert((ret.montant > 0 ? `✅ ${fmt(net)} payés à ${e.nom} (${fmt(ret.montant)} retenus pour outil perdu).` : `✅ ${fmt(e.montant)} payés à ${e.nom}.`) + (avis ? `\n\n${avis}` : ""));
   };
 
