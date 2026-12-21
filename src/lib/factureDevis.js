@@ -30,7 +30,13 @@ export function critiqueFacture(profile, d) {
 export function etatFacture(db, d) {
   const total = Math.max(0, Math.round(Number(d?.total || 0)));
   const numeroDevis = String(d?.id || "").slice(0, 8).toUpperCase();
-  const vente = (db?.ventes || []).find((v) => v.origine_devis?.devis_id === d.id) || null;
+  // Deux liens possibles vers la vente : la vente qui cite le devis, ou le devis qui
+  // cite sa vente (`vente_id`, posé à l'encaissement) — la facture lit les deux,
+  // sinon un devis « Payé » dont le premier lien manque affichait « Déjà versé 0 ».
+  const vente = (db?.ventes || []).find((v) => v.origine_devis?.devis_id === d.id)
+    || (d?.vente_id ? (db?.ventes || []).find((v) => v.id === d.vente_id) : null)
+    || (db?.clients_installes || []).map((c) => (c.devis_id === d.id && c.vente_id ? (db?.ventes || []).find((v) => v.id === c.vente_id) : null)).find(Boolean)
+    || null;
   let numero = numeroDevis;
   let verse = 0;
   let reglements = [];

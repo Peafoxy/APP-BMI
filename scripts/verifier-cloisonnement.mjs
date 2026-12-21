@@ -21031,6 +21031,12 @@ titre("🧾 LA FACTURE D'UN DEVIS EXÉCUTÉ (09/12/2026, « FACTURE, visible dè
   const e2 = FD.etatFacture({ ventes: [venteCpt], dettes: [], clients_installes: [] }, dv);
   test("★ …payé comptant : le numéro de la vente, versé = le total, reste 0 ; sans aucun paiement : le numéro du devis, rien de versé, tout à payer",
     e2.numero === "BMID-2026-0050" && e2.reste === 0 && FD.etatFacture({ ventes: [], dettes: [], clients_installes: [] }, dv).verse === 0 && FD.etatFacture({ ventes: [], dettes: [] }, dv).numero === "ABCDEF12");
+  test("★ un devis « Payé » dont la vente ne cite pas le devis (lien seulement dans devis.vente_id) : la facture retrouve quand même la vente — versé et reste justes",
+    (() => {
+      const vSansLien = { ...venteCpt, id: "v9", origine_devis: undefined };
+      const e = FD.etatFacture({ ventes: [vSansLien], dettes: [], clients_installes: [] }, { ...dv, statut: "paye", vente_id: "v9" });
+      return e.numero === "BMID-2026-0050" && e.verse === 1000000 && e.reste === 0;
+    })());
   test("★ une pose seule : la dette du chantier du devis donne le versé et le numéro", (() => {
     const e = FD.etatFacture({ ventes: [], dettes: [{ ...dette, id: "dp", vente_id: null, numero: "BMID-DET-2026-0009", paye: 700000, paiements: [{ date: "2026-12-03", montant: 700000, moyen: "Flooz" }] }], clients_installes: [{ id: "c1", pose_seule: true, devis_id: "abcdef1234", dette_id: "dp" }] }, dv);
     return e.numero === "BMID-DET-2026-0009" && e.verse === 700000 && e.reste === 300000; })());
