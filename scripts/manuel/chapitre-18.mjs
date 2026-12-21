@@ -177,7 +177,7 @@ export const CHAPITRE = {
         ["📄 Exporter", "💵 Salaires", "Le détail du mois (CSV)."],
         ["Approuver / Refuser / + Remboursement", "🏦 Crédits BMI", "La vie d'un crédit BMI."],
         ["💾 Enregistrer / 📥 Générer le fichier DRC (Excel) / 💸 Enregistrer le paiement CNSS du mois", "🏦 CNSS", "La déclaration et le paiement du mois."],
-        ["Envoyer ma demande / Annuler", "🏦 Crédit BMI (employé)", "Demande ou retire une demande de crédit."],
+        ["Envoyer ma demande / Annuler", "🏦 Crédit BMI (employé)", "Demande ou retire une demande de crédit. **Une demande envoyée prévient tous les administrateurs par une notification** (qui, combien, le motif, le mode de remboursement) ; un clic ouvre 👥 Utilisateurs sur la ligne de la demande, dans 🏦 Crédits BMI, où elle se décide."],
       ]}],
     ]},
 

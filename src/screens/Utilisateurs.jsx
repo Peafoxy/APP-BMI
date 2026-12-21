@@ -2101,7 +2101,7 @@ export function Users({ db, save, profile, connexionsInitiales, roleInitial, rec
             <thead><tr className="text-xs text-slate-500 uppercase">{["Employé", "Demande", "Montant", "Remboursement", "Remboursé", "Reste dû", "Statut", ""].map((h) => <th key={h} className="text-left px-3 py-2">{h}</th>)}</tr></thead>
             <tbody>
               {tousCredits.map(({ u, c }) => (
-                <tr key={c.id} className="border-t border-slate-100 hover:bg-sky-50 align-top">
+                <tr key={c.id} data-ligne={c.id} data-credit-ligne className="border-t border-slate-100 hover:bg-sky-50 align-top">
                   <td className="px-3 py-2 font-semibold">{u.nom}<div className="text-xs font-normal text-slate-500">{dFR(c.date_demande)}</div></td>
                   <td className="px-3 py-2 max-w-[220px]">
                     <div className="tabular-nums">{fmt(c.montant_demande)} demandés</div>

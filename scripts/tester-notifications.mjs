@@ -549,5 +549,25 @@ titre("🔒 Un compte CLIENT ne notifie que ce qu'il a le droit de notifier (16/
     && /from "\.\.\/src\/lib\/notifClient\.js"/.test(srv) && !/^import /m.test(src("src/lib/notifClient.js")));
 }
 
+titre("Une demande de crédit BMI prévient les administrateurs (21/12/2026)");
+{
+  const demande = { id: "cr1", date_demande: "2026-12-21", montant_demande: 150000, motif: "frais de scolarité", mode: "salaire", mensualites: 5, statut: "en_attente", remboursements: [], echeances: [] };
+  const avant = base();
+  const apresDemande = avec(avant, { users: users.map((u) => (u.id === "vendD1" ? { ...u, credits: [demande] } : u)) });
+  const l = seul(envoisDe(avant, apresDemande, { id: "vendD1" }), "credit:");
+  test("★★ une demande de crédit prévient LES administrateurs de l'espace réel (TIMO, ADMIN R), jamais l'auteur, jamais l'administrateur de formation, jamais un collègue",
+    l.length === 1 && memes(l[0].destinataires, ["timo", "adminR"]) && l[0].ecran === "users" && l[0].cible && l[0].cible.ligne === "cr1");
+  test("★ le message dit qui, combien, pourquoi et comment, et où décider",
+    /VEND D1/.test(l[0].titre) && /150.000 F/.test(l[0].texte.replace(/[\u202f\u00a0]/g, " ")) && /frais de scolarité/.test(l[0].texte) && /retenue sur salaire en 5 mois/.test(l[0].texte) && /Crédits BMI/.test(l[0].texte));
+  const apresApprouve = avec(apresDemande, { users: apresDemande.users.map((u) => (u.id === "vendD1" ? { ...u, credits: [{ ...demande, statut: "approuve", montant_accorde: 150000 }] } : u)) });
+  test("★ une demande déjà connue (approuvée, refusée, remboursée) ne prévient plus personne ; une demande qui reste en attente non plus",
+    seul(envoisDe(apresDemande, apresApprouve, { id: "timo" }), "credit:").length === 0 && seul(envoisDe(apresDemande, apresDemande, { id: "timo" }), "credit:").length === 0);
+  const apresF = avec(avant, { users: users.map((u) => (u.id === "vendF" ? { ...u, credits: [{ ...demande, id: "crF" }] } : u)) });
+  const lF = seul(envoisDe(avant, apresF, { id: "vendF" }), "credit:");
+  test("★ le MUR : la demande d'un compte de FORMATION ne prévient que l'administrateur de formation ET le principal (qui voit les deux espaces), marquée 🎓", lF.length === 1 && memes(lF[0].destinataires, ["timo", "adminF"]) && /^🎓/.test(lF[0].titre));
+  test("★ un crédit d'avant l'application (déjà approuvé) saisi par l'administrateur ne déclenche aucune alerte",
+    seul(envoisDe(avant, avec(avant, { users: users.map((u) => (u.id === "vendD1" ? { ...u, credits: [{ ...demande, id: "crA", statut: "approuve", anterieur: true }] } : u)) }), { id: "timo" }), "credit:").length === 0);
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 process.exit(ko === 0 ? 0 : 1);

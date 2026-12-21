@@ -453,6 +453,30 @@ export function infosDepuisDiff(avant, apres) {
     });
   }
 
+  // 12. 🏦 Une DEMANDE DE CRÉDIT BMI (Timo, 21/12/2026, « ajoute l'alerte à
+  //    l'administrateur ») : un employé en envoie une depuis 💵 Mon salaire →
+  //    tous les administrateurs de l'espace de CE compte sont prévenus, « pour
+  //    information » (rien dans 💬 Messages) ; ils décident dans 👥 Utilisateurs →
+  //    🏦 Crédits BMI. Seule une demande NOUVELLE et en attente prévient (une
+  //    approbation, un remboursement ne sont pas une demande). L'auteur n'est
+  //    jamais prévenu de son propre geste (envoisDepuisSave).
+  if (apres.users !== avant.users) {
+    const avantU = parId(avant.users);
+    (apres.users || []).forEach((u) => {
+      const connus = new Set(((avantU.get(u.id) || {}).credits || []).map((c) => c.id));
+      (u.credits || []).forEach((c) => {
+        if (c.statut !== "en_attente" || connus.has(c.id)) return;
+        const formation = estCompteFormation(apres, u);
+        pousser({
+          destinataires: idsAdmins(apres, formation),
+          titre: `🏦 Demande de crédit — ${u.nom}`,
+          texte: `${u.nom} demande ${fmt(c.montant_demande)}${c.motif ? ` (${c.motif})` : ""}, à rembourser ${c.mode === "salaire" ? `par retenue sur salaire${c.mensualites ? ` en ${c.mensualites} mois` : ""}` : "librement"}. À examiner dans 👥 Utilisateurs → 🏦 Crédits BMI.`,
+          ecran: "users", tag: `credit:${c.id}`, formation, cible: { ligne: c.id },
+        });
+      });
+    });
+  }
+
   return envois;
 }
 
