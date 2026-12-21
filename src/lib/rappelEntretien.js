@@ -41,6 +41,9 @@ import { dFR } from "./core.js";
 export const JOURS_AVANT_ENTRETIEN = 10;
 export const MOIS_ENTRE_ENTRETIENS = 6;
 export const MODELE_RAPPEL_ENTRETIEN = "rappel_entretien";
+// 21/12/2026 : le même rappel, avec le nom et le numéro du technicien désigné.
+export const MODELE_RAPPEL_ENTRETIEN_TECHNICIEN = "rappel_entretien_technicien";
+const MODELES_RAPPEL = [MODELE_RAPPEL_ENTRETIEN, MODELE_RAPPEL_ENTRETIEN_TECHNICIEN];
 export const AUTEUR_RAPPEL_ENTRETIEN = { id: "rappel-entretien-bmi", nom: "Rappel automatique BMI" };
 export const MARQUE_TACHE_ENTRETIEN = "entretien";
 // Une date AAAA-MM-JJ lisible (les écrans passent par demanderDate, qui la
@@ -98,8 +101,14 @@ const nomDuChantier = (c) => `${c?.prenom || ""} ${c?.nom || ""}`.trim() || "cli
 
 // Les rappels déjà partis, lus dans le fil (preuve qui ne se réécrit pas).
 const clesEnvoyees = (messages) => new Set((messages || [])
-  .filter((m) => m && m.canal === CANAL_WA && m.wa_modele === MODELE_RAPPEL_ENTRETIEN && m.chantier_id)
+  .filter((m) => m && m.canal === CANAL_WA && MODELES_RAPPEL.includes(m.wa_modele) && m.chantier_id)
   .map((m) => `${m.chantier_id}|${m.entretien_date || ""}`));
+// 🔔 21/12/2026 (« Lance les deux ») : LE MATIN DE L'ENTRETIEN, une notification
+// de plus à la personne désignée — la tâche date d'il y a dix jours. Seulement le
+// jour même, UNE fois par date (`rappel_jour_le`), et plus si la tâche est déjà
+// fermée (entretien fait).
+export const tacheEntretienFermee = (u, c) =>
+  (u?.taches || []).some((t) => t && t.auto === MARQUE_TACHE_ENTRETIEN && t.chantier_id === c.id && t.echeance === String(c.date_entretien).slice(0, 10) && t.statut && t.statut !== "a_faire");
 export const tacheEntretienExiste = (u, c) =>
   (u?.taches || []).some((t) => t && t.auto === MARQUE_TACHE_ENTRETIEN && t.chantier_id === c.id && t.echeance === String(c.date_entretien).slice(0, 10));
 
@@ -120,10 +129,11 @@ export function rappelsEntretienDuJour(db, aujourdhui) {
     const whatsapp = clientJoignable && !(marque && marque.whatsapp_le) && !deja.has(`${c.id}|${date}`);
     const pour = responsableEntretien(db, c);
     const tache = !!pour && !(marque && marque.tache_le) && !tacheEntretienExiste(pour, c);
-    if (!whatsapp && !tache) return;
+    const jour = !!pour && date === String(aujourdhui).slice(0, 10) && !(marque && marque.rappel_jour_le) && !tacheEntretienFermee(pour, c);
+    if (!whatsapp && !tache && !jour) return;
     sortie.push({
-      chantier: c, compte, tel, pour, whatsapp, tache,
-      envoi: whatsapp ? envoiRappelEntretien({ chantier: c, compte, dFR }) : null,
+      chantier: c, compte, tel, pour, whatsapp, tache, jour,
+      envoi: whatsapp ? envoiRappelEntretien({ chantier: c, compte, dFR, technicien: pour && pour.role !== "admin" ? pour : null }) : null,
     });
   });
   return sortie;
@@ -141,6 +151,13 @@ export const tacheEntretien = ({ id, chantier, aujourdhui }) => ({
 // La notification qui accompagne la tâche (lib/rappels.js : même forme).
 // `tache` : la tâche posée — le clic l'ouvre (16/10/2026) ; chez quelqu'un
 // sans ✅ Mes tâches, 👑 Mon équipe ouvre les tâches de ce membre.
+// Le matin même de l'entretien.
+export const notificationRappelJour = ({ pour, chantier }) => ({
+  destinataires: [pour.id], titre: "🔧 Entretien aujourd'hui",
+  texte: `${nomDuChantier(chantier)} — c'est aujourd'hui. Appelez le client pour fixer l'heure.`,
+  ecran: "taches", tag: `entretien-jour-${chantier.id}`,
+  cible: { membre: pour.id },
+});
 export const notificationTache = ({ pour, chantier, tache }) => ({
   destinataires: [pour.id], titre: "🔧 Entretien à prévoir",
   texte: `${nomDuChantier(chantier)} — le ${dFR(chantier.date_entretien)}. Appelez le client pour fixer l'heure.`,
@@ -152,13 +169,14 @@ export const notificationTache = ({ pour, chantier, tache }) => ({
 // fiche légère (sans toucher au propriétaire), puis la marque du chantier.
 export function ligneRappelEntretien({ id, tel, compte, chantier, variables, ts }) {
   const cle = cleConversation(tel);
-  const texte = ligneEnvoiModele(MODELE_RAPPEL_ENTRETIEN, variables);
+  const modele = variables && variables.length === 5 ? MODELE_RAPPEL_ENTRETIEN_TECHNICIEN : MODELE_RAPPEL_ENTRETIEN;
+  const texte = ligneEnvoiModele(modele, variables);
   if (!cle || !texte) return null;
   return {
     id, date: String(ts).slice(0, 10), ts,
     de_id: AUTEUR_RAPPEL_ENTRETIEN.id, de_nom: AUTEUR_RAPPEL_ENTRETIEN.nom, lu_par: [],
     canal: CANAL_WA, wa_tel: cle, wa_numero: tel, wa_nom: compte?.nom_base || compte?.nom || nomDuChantier(chantier),
-    texte, wa_modele: MODELE_RAPPEL_ENTRETIEN, chantier_id: chantier.id, entretien_date: String(chantier.date_entretien).slice(0, 10),
+    texte, wa_modele: modele, chantier_id: chantier.id, entretien_date: String(chantier.date_entretien).slice(0, 10),
   };
 }
 export const enteteApresRappel = ({ tel, compte, chantier, ts, entete }) =>
@@ -195,7 +213,7 @@ export const enteteApresAvisTache = ({ tel, membre, ts, entete }) =>
     proprietaire_id: entete?.proprietaire_id || "", proprietaire_nom: entete?.proprietaire_nom || "", derniere: ts, entete,
   });
 // La marque sur le chantier : pour QUELLE date, ce qui est fait.
-export const chantierApresRappel = (c, { whatsapp_le, tache_le, tache_pour } = {}) => {
+export const chantierApresRappel = (c, { whatsapp_le, tache_le, tache_pour, rappel_jour_le } = {}) => {
   const date = String(c.date_entretien).slice(0, 10);
   const avant = c.rappel_entretien && c.rappel_entretien.date === date ? c.rappel_entretien : { date };
   return {
@@ -204,6 +222,7 @@ export const chantierApresRappel = (c, { whatsapp_le, tache_le, tache_pour } = {
       ...avant,
       ...(whatsapp_le ? { whatsapp_le } : {}),
       ...(tache_le ? { tache_le, tache_pour: tache_pour || "" } : {}),
+      ...(rappel_jour_le ? { rappel_jour_le } : {}),
     },
   };
 };

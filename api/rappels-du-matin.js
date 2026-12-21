@@ -43,7 +43,7 @@ import { idEntete, cleConversation } from "../src/lib/whatsappConversations.js";
 import { numeroWhatsApp, LANGUE_MODELES } from "../src/lib/whatsappModeles.js";
 import { configYCloud, envoyerYCloud, televerserYCloud, composantDocument } from "./_ycloud.js";
 import { champsEnvoi } from "../src/lib/suiviEnvoi.js";
-import { rappelsEntretienDuJour, ligneRappelEntretien, enteteApresRappel, chantierApresRappel, tacheEntretien, notificationTache, tacheEntretienExiste, MODELE_RAPPEL_ENTRETIEN, avisTacheEntretien, ligneAvisTache, enteteApresAvisTache, MODELE_TACHE_ASSIGNEE } from "../src/lib/rappelEntretien.js";
+import { rappelsEntretienDuJour, notificationRappelJour, ligneRappelEntretien, enteteApresRappel, chantierApresRappel, tacheEntretien, notificationTache, tacheEntretienExiste, MODELE_RAPPEL_ENTRETIEN, avisTacheEntretien, ligneAvisTache, enteteApresAvisTache, MODELE_TACHE_ASSIGNEE } from "../src/lib/rappelEntretien.js";
 import { demandesAvisDuJour, ligneDemandeAvis, enteteApresAvis, chantierApresAvis, MODELE_DEMANDE_AVIS } from "../src/lib/demandeAvis.js";
 import { soldesPoseDuJour, ligneRappelSolde, enteteApresRappelSolde, detteApresRappelSolde, texteAlerteSolde, MODELE_RAPPEL_SOLDE } from "../src/lib/poseSeule.js";
 import { idsAdmins } from "../src/lib/espace.js";
@@ -256,7 +256,7 @@ async function rappelerLesProformas(admin, db, aujourdhui) {
 // WhatsApp ne l'a pas accepté ; la tâche, elle, ne dépend pas de WhatsApp.
 async function rappelerLesEntretiens(admin, db, aujourdhui) {
   const liste = rappelsEntretienDuJour(db, aujourdhui);
-  const bilan = { a_rappeler: liste.length, messages: 0, refuses: 0, taches: 0 };
+  const bilan = { a_rappeler: liste.length, messages: 0, refuses: 0, taches: 0, rappels_jour: 0 };
   const notifications = [];
   if (!liste.length) return { bilan, notifications };
   const { cle, expediteurBrut } = configYCloud();
@@ -268,7 +268,7 @@ async function rappelerLesEntretiens(admin, db, aujourdhui) {
       if (r.whatsapp && cle && expediteur) {
         const envoi = await envoyerYCloud(cle, {
           from: expediteur, to: r.tel, type: "template",
-          template: { name: MODELE_RAPPEL_ENTRETIEN, language: { code: LANGUE_MODELES }, components: [{ type: "body", parameters: r.envoi.variables.map((text) => ({ type: "text", text })) }] },
+          template: { name: r.envoi.modele, language: { code: LANGUE_MODELES }, components: [{ type: "body", parameters: r.envoi.variables.map((text) => ({ type: "text", text })) }] },
         });
         if (!envoi.ok) { bilan.refuses++; console.error("[rappels-du-matin] rappel d'entretien refusé", envoi.code_whatsapp, envoi.motif); }
         else {
@@ -310,7 +310,12 @@ async function rappelerLesEntretiens(admin, db, aujourdhui) {
           marque.tache_le = aujourdhui; marque.tache_pour = frais.data.nom || "";
         }
       }
-      if (marque.whatsapp_le || marque.tache_le) {
+      // 🔔 Le matin même : une notification de plus à la personne désignée.
+      if (r.jour && r.pour) {
+        notifications.push(notificationRappelJour({ pour: r.pour, chantier: r.chantier }));
+        bilan.rappels_jour++; marque.rappel_jour_le = aujourdhui;
+      }
+      if (marque.whatsapp_le || marque.tache_le || marque.rappel_jour_le) {
         const { data: fraisC } = await admin.from("clients_installes").select("id, data").eq("id", r.chantier.id).maybeSingle();
         // Une date changée entre-temps (entretien fait, reporté) : on ne
         // marque pas l'ancienne sur la nouvelle.

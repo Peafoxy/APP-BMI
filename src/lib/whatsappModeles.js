@@ -207,6 +207,11 @@ export const MODELES = {
   // commercial. SERVEUR SEUL (lib/rappelEntretien.js) — aucun écran ne
   // l'envoie, il n'est donc pas dans MODELES_EN_SERVICE.
   rappel_entretien: { categorie: "utility", variables: ["client", "installation", "date"] },
+  // 🔧 21/12/2026 (« Lance les deux ») : le MÊME rappel, avec le NOM et le
+  // NUMÉRO du technicien désigné pour l'entretien. SERVEUR SEUL. Sans
+  // technicien joignable (l'administrateur par défaut, pas de numéro), le
+  // rappel d'avant part tel quel.
+  rappel_entretien_technicien: { categorie: "utility", variables: ["client", "installation", "date", "technicien", "telephone"] },
   // ⭐ 26/09/2026, Timo (« 6 », « 10 jours », son texte) : la demande d'avis
   // Google après la réception. MARKETING (Meta range une demande d'avis dans
   // la promotion). SERVEUR SEUL (lib/demandeAvis.js).
@@ -791,7 +796,22 @@ export const installationPourRappel = (type) => {
   if (!t || /^autre$/i.test(t)) return "BMI TOGO";
   return texteVariable(t.charAt(0).toLowerCase() + t.slice(1));
 };
-export function envoiRappelEntretien({ chantier, compte, dFR }) {
+export const TEXTE_RAPPEL_ENTRETIEN_TECHNICIEN =
+  "Bonjour {{1}}, l'entretien de votre installation {{2}} est prévu le {{3}}. "
+  + "Le technicien BMI TOGO désigné est {{4}} ({{5}}) : il vous contactera pour fixer l'heure. "
+  + "Pour changer la date, répondez simplement à ce message. BMI TOGO";
+// Le technicien n'est nommé que s'il est joignable (un numéro lisible) : sinon,
+// le message d'avant.
+export function envoiRappelEntretien({ chantier, compte, dFR, technicien }) {
+  const tel = technicien && String(technicien.tel || "").replace(/\D/g, "").length >= 8 ? texteVariable(technicien.tel) : "";
+  const nomTech = technicien ? texteVariable(technicien.nom_complet || technicien.nom) : "";
+  if (tel && nomTech) {
+    const nom = compte ? nomPourClient(compte) : texteVariable(`${chantier?.prenom || ""} ${chantier?.nom || ""}`.trim());
+    return { modele: "rappel_entretien_technicien", variables: [nom, installationPourRappel(chantier?.type_installation), texteVariable(dFR(chantier?.date_entretien)), nomTech, tel] };
+  }
+  return envoiRappelEntretienSimple({ chantier, compte, dFR });
+}
+export function envoiRappelEntretienSimple({ chantier, compte, dFR }) {
   const nom = compte ? nomPourClient(compte) : texteVariable(`${chantier?.prenom || ""} ${chantier?.nom || ""}`.trim());
   return {
     modele: "rappel_entretien",
@@ -1097,6 +1117,7 @@ const LIGNES_ENVOI = {
   relance_devis: ([client, domaine, montant, date]) => `Relance du devis ${domaine} de ${montant} (envoyé le ${date}) à ${client}.`,
   demande_avis: ([client, installation]) => `Demande d'avis Google envoyée à ${client} (installation ${installation}).`,
   rappel_entretien: ([client, installation, date]) => `Rappel automatique de l'entretien de l'installation ${installation} de ${client}, prévu le ${date}.`,
+  rappel_entretien_technicien: ([client, installation, date, technicien]) => `Rappel automatique de l'entretien de l'installation ${installation} de ${client}, prévu le ${date} (technicien : ${technicien}).`,
   intervention_ouverte: ([client, installation, panne, technicien]) => `Intervention prise en charge sur l'installation ${installation} de ${client} : ${panne} (${technicien}).`,
   intervention_resolue: ([client, installation, date, solution]) => `Intervention résolue le ${date} sur l'installation ${installation} de ${client} : ${solution}`,
   article_disponible: ([client, article, boutique, tel]) => `Article disponible : ${client} prévenu que ${article} est disponible à ${boutique}${tel ? ` (tél. ${tel})` : ""}.`,
