@@ -54,11 +54,19 @@ const registreEnvois = creerRegistre();
 // « personne n'écrit de son propre numéro, sauf l'administrateur »
 // (lib/numeroPersonnel.js) le lit ici, et nulle part ailleurs. Sans contexte
 // (un banc), rien ne change.
-const contexte = { profile: null, save: null };
-export const poserContexteEnvoi = ({ profile, save, prevenir }) => {
+const contexte = { profile: null, save: null, choisir: null };
+export const poserContexteEnvoi = ({ profile, save, prevenir, choisir }) => {
   contexte.profile = profile || null;
+  contexte.choisir = typeof choisir === "function" ? choisir : null;
   contexte.save = typeof save === "function" ? save : null;
   poserCompteOuvreur(profile || null, prevenir);
+};
+
+// La question posée à l'administrateur quand le réseau manque.
+export const CHOIX_SANS_RESEAU = {
+  question: "📶 Pas de connexion : le message ne peut pas partir du numéro BMI maintenant.\n\nQue voulez-vous faire ?",
+  ouvrir: "📱 Ouvrir WhatsApp sur cet appareil (mon numéro)",
+  garder: "⏳ Le garder : il partira du numéro BMI au retour du réseau",
 };
 
 // La file vit dans le navigateur, par COMPTE : un téléphone partagé ne fait
@@ -130,7 +138,9 @@ export async function signalerEnvoiImpossible({ tel, envoi, motif, reessayable, 
 let relanceEnCours = false;
 export async function relancerEnvoisGardes() {
   const p = contexte.profile;
-  if (relanceEnCours || !p?.id || peutEcrireDeSonNumero(p) || !enLigne()) return 0;
+  // 22/12/2026 : l'administrateur a, lui aussi, sa file (il la choisit quand le
+  // réseau manque, voir `repli`).
+  if (relanceEnCours || !p?.id || !enLigne()) return 0;
   const file = lireFile(p.id);
   if (!file.length) return 0;
   relanceEnCours = true;
@@ -219,6 +229,19 @@ export async function envoyerModele({ tel, modele, variables, espaceFormation, p
       return { auto: false, motif, annonce: dire, parti: false, reseau };
     }
     if (sansRepli) return { auto: false, motif, annonce: false, parti: false, reseau };
+    // 📶 22/12/2026 (« il choisit ») : l'ADMINISTRATEUR, sans réseau, choisit —
+    // ouvrir WhatsApp sur son appareil (son numéro) OU garder le message dans la
+    // file, qui repartira du numéro BMI au retour du réseau. Jamais pour un
+    // premier contact (il porte des codes), un fichier ou un modèle non en service.
+    if (reessayable && !premierContact && !fichier && contexte.profile?.id && !espaceFormation
+        && typeof contexte.choisir === "function" && MODELES_EN_SERVICE.includes(modele)) {
+      const choix = await contexte.choisir(CHOIX_SANS_RESEAU.question, [CHOIX_SANS_RESEAU.ouvrir, CHOIX_SANS_RESEAU.garder]);
+      if (choix === CHOIX_SANS_RESEAU.garder) {
+        const r = await garderOuSignaler({ tel, modele, variables, motif, reessayable: true, ligne, prevenir, annonceRepli, fichier });
+        return { auto: false, motif, reseau, parti: false, ...r };
+      }
+      if (choix !== CHOIX_SANS_RESEAU.ouvrir) return { auto: false, motif, reseau, parti: false, annule: true, annonce: true };
+    }
     const imprevu = !!motif && !motifAttendu(motif);
     const texteAnnonce = imprevu ? messageRepli(motif, annonceRepli) : (annonceRepli || "");
     const annonce = !!texteAnnonce && typeof prevenir === "function";

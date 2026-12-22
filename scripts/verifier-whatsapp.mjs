@@ -7640,6 +7640,42 @@ titre("82 🚫 PERSONNE N'ÉCRIT DE SON PROPRE NUMÉRO, SAUF L'ADMINISTRATEUR (0
     r3 = await W.envoyerModele(lien);
   }
   test("★★ l'ADMINISTRATEUR garde le repli d'avant : WhatsApp s'ouvre chez lui", r3.auto === false && ouvertures === 1);
+  // 📶 22/12/2026 (« il choisit ») : l'ADMINISTRATEUR sans réseau choisit entre ouvrir WhatsApp chez lui et la file.
+  const adminP = { id: "TIMO", nom: "TIMO", role: "admin" };
+  const devisAdmin = { tel: "90112233", modele: "relance_devis", variables: ["ESSO", "solaire", "502875 F", "11/12/2026"], espaceFormation: false, texteRepli: "texte du devis",
+    prevenir, demanderConfirmation: async () => true, ligne: { nom: "ESSO", ref: { devis_id: "D1" }, ecran: "tous_devis", cible: "D1" } };
+  const questions = [];
+  const jouerAdmin = async (reponse, plus = {}) => {
+    questions.length = 0; dits.length = 0;
+    W.poserContexteEnvoi({ profile: adminP, save, prevenir, choisir: async (q, opts) => { questions.push({ q, opts }); return typeof reponse === "function" ? reponse(opts) : reponse; } });
+    return W.envoyerModele({ ...devisAdmin, ...plus });
+  };
+  let a1 = {}, a2 = {}, a3 = {}, a4 = {}, a5 = {}, a6 = {}, ouvA = 0;
+  if (W) {
+    stock.delete("bmi_file_wa:TIMO"); reseau(false); ouvA = ouvertures;
+    globalThis.__repNP = undefined;
+    a1 = await jouerAdmin((o) => o[0]);                    // ouvrir
+    const ouvApresOuvrir = ouvertures, qOuvrir = questions.length, optsOuvrir = (questions[0]?.opts || []).length;
+    a2 = await jouerAdmin((o) => o[1]);                    // garder
+    const fileA = JSON.parse(stock.get("bmi_file_wa:TIMO") || "[]"), ouvApresGarder = ouvertures;
+    a3 = await jouerAdmin(null);                           // annuler
+    const ouvApresAnnuler = ouvertures;
+    a4 = await jouerAdmin((o) => o[1], { premierContact: true });   // codes : jamais en file
+    a5 = await jouerAdmin((o) => o[1], { espaceFormation: true });  // formation : rien
+    reseau(true); const partisA = await W.relancerEnvoisGardes();
+    globalThis.__asserts82 = { ouvApresOuvrir, fileA, partisA, ouvA, qOuvrir, optsOuvrir, ouvApresGarder, ouvApresAnnuler };
+  }
+  const A82 = globalThis.__asserts82 || { fileA: [] };
+  test("★★★ l'administrateur SANS RÉSEAU reçoit la question à deux choix ; « ouvrir » ouvre WhatsApp chez lui, rien n'est gardé",
+    A82.qOuvrir === 1 && A82.optsOuvrir === 2 && a1.parti === true && A82.ouvApresOuvrir === A82.ouvA + 1);
+  test("★★★ …« garder » : rien ne s'ouvre, le message entre dans SA file (par compte), il le lit ; « annuler » : ni l'un ni l'autre",
+    a2.garde === true && A82.fileA.length === 1 && A82.fileA[0].modele === "relance_devis" && A82.ouvApresGarder === A82.ouvApresOuvrir && A82.ouvApresAnnuler === A82.ouvApresOuvrir && a3.annule === true && a3.parti === false);
+  test("★★★ un premier contact (porteur de codes) et la formation : AUCUNE question de file, l'ancien comportement",
+    !a4.garde && !a5.garde);
+  test("★★★ le réseau revient : la file de l'administrateur repart TOUTE SEULE du numéro BMI (avant : réservée aux employés)",
+    A82.partisA === 1 && !stock.has("bmi_file_wa:TIMO"));
+  test("★ la question est écrite UNE fois (CHOIX_SANS_RESEAU) et App.jsx lui passe uChoix",
+    !!W && W.CHOIX_SANS_RESEAU.ouvrir !== W.CHOIX_SANS_RESEAU.garder && /choisir: uChoix/.test(lire("src/App.jsx")));
   // L'ouverture directe (reçu complet, bon, lien d'un représentant) passe par la même porte.
   const C = W ? await import(pathToFileURL(sortie).href) : null;
   let directe = null, ouvAvant = ouvertures;
@@ -7665,7 +7701,7 @@ titre("82 🚫 PERSONNE N'ÉCRIT DE SON PROPRE NUMÉRO, SAUF L'ADMINISTRATEUR (0
   test("★★ la fiche du chantier dit « Lien du PV pas encore parti » à l'administrateur tant qu'aucune ligne du lien n'a suivi",
     /data-lien-pv-pas-parti/.test(lire("src/screens/ClientsInstalles.jsx")) && /export const lienPvPasParti = /.test(lire("src/screens/ClientsInstalles.jsx")));
   test("★★ App.jsx pose le compte et relance les messages gardés (ouverture, retour du réseau, chaque minute)",
-    /poserContexteEnvoi\(\{ profile, save, prevenir: uAlert \}\);/.test(lire("src/App.jsx")) && /window\.addEventListener\("online", relancer\)/.test(lire("src/App.jsx")));
+    /poserContexteEnvoi\(\{ profile, save, prevenir: uAlert, choisir: uChoix \}\);/.test(lire("src/App.jsx")) && /window\.addEventListener\("online", relancer\)/.test(lire("src/App.jsx")));
   try { rmSync(dossier, { recursive: true, force: true }); } catch {}
   delete globalThis.__repNP; delete globalThis.__appelsNP; delete globalThis.window; delete globalThis.localStorage;
   void C;

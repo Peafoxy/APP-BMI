@@ -1211,7 +1211,7 @@ export default function App() {
   // commun des envois (src/whatsapp.js) connaît le compte connecté et son
   // `save` ; un message gardé faute de réseau (« b ») repart tout seul du
   // numéro BMI — à l'ouverture, au retour du réseau, et chaque minute.
-  poserContexteEnvoi({ profile, save, prevenir: uAlert });
+  poserContexteEnvoi({ profile, save, prevenir: uAlert, choisir: uChoix });
   useEffect(() => {
     if (!profile?.id) return undefined;
     const relancer = () => { relancerEnvoisGardes().catch((e) => console.error("[whatsapp] messages gardés :", e)); };
