@@ -393,6 +393,12 @@ export const MODELES = {
 export const NOMS_MODELES = Object.keys(MODELES);
 
 // Les modèles qu'un écran a le droit d'envoyer aujourd'hui.
+// 22/12/2026 (« non file d'attente ») : une RELANCE DE DETTE ne se garde JAMAIS
+// pour plus tard — partie en retard, le client a peut-être déjà payé (la règle du
+// 19/09 : « une relance partie trois jours plus tard est une faute »). Sans
+// réseau : rien n'est gardé, ni pour un employé, ni pour l'administrateur (qui,
+// lui, peut ouvrir WhatsApp chez lui).
+export const MODELES_SANS_FILE = ["rappel_dette", "rappel_echeance", "rappel_dettes_total"];
 export const MODELES_EN_SERVICE = [
   "devis_disponible", "relance_devis", "devis_valide_paiement", "prise_de_contact",
   // 📎 17/10/2026 : le devis avec son PDF. En service AVANT l'accord de Meta :
