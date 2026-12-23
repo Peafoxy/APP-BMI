@@ -28,7 +28,7 @@ import { idsAdmins } from "./lib/espace";
 import { versEcran } from "./lib/cibleNotification";
 // 🚫 Personne n'écrit de son propre numéro, sauf l'administrateur (07/11/2026).
 import { peutEcrireDeSonNumero, entreeFile, ajouterAFile, trierFile, texteAlerteAdmins, texteEmployeGarde, texteEmployeAdmins } from "./lib/numeroPersonnel";
-import { MODELES_EN_SERVICE, MODELES_SANS_FILE, PREFIXE_LIGNE_ENVOI, critiqueEnvoiAuto, motifEchecWhatsApp, envoiIdentifiants, MODELES_IDENTIFIANTS, texteEspaceMasque, ligneEnvoiModele, motifAttendu, messageRepli, lignePrivee, lignePriveeEnvoi, ligneMasquee, recuPdfDepuis, lignePdfNonParti } from "./lib/whatsappModeles";
+import { MODELES_EN_SERVICE, MODELES_FILE_SEULE, PREFIXE_LIGNE_ENVOI, critiqueEnvoiAuto, motifEchecWhatsApp, envoiIdentifiants, MODELES_IDENTIFIANTS, texteEspaceMasque, ligneEnvoiModele, motifAttendu, messageRepli, lignePrivee, lignePriveeEnvoi, ligneMasquee, recuPdfDepuis, lignePdfNonParti } from "./lib/whatsappModeles";
 import { CANAL_WA, cleConversation, messagesAvecEntete, idEntete } from "./lib/whatsappConversations";
 import { texteIdentifiantsClient, texteIdentifiantsEmploye } from "./lib/comptesClients";
 // ✓✓ Les coches (26/09/2026) : le numéro de suivi se range sur la ligne.
@@ -216,14 +216,14 @@ export async function envoyerModele({ tel, modele, variables, espaceFormation, p
     // modèle d'accès puis l'autre, le reçu automatique) n'ouvrait déjà rien :
     // c'est l'appelant qui décide de la suite, rien ne change pour lui.
     if (sansRepli) return { auto: false, motif, annonce: false, parti: false, reseau };
-    // 🚫 Une relance de dette ne se garde jamais (22/12/2026) : un employé sans
-    // réseau est prévenu que rien n'est parti ni gardé ; l'administrateur n'a pas
-    // la question de la file et ouvre WhatsApp chez lui, comme avant.
-    const sansFile = MODELES_SANS_FILE.includes(modele);
-    if (sansFile && reessayable && !peutEcrireDeSonNumero(contexte.profile) && !espaceFormation) {
-      const dire = typeof prevenir === "function";
-      if (dire) await prevenir(`${annonceSansOuverture(annonceRepli) ? `${annonceSansOuverture(annonceRepli)}\n\n` : ""}📶 Pas de connexion : la relance n'est PAS partie, et elle n'est pas gardée (partie en retard, le client pourrait avoir déjà payé). Recommencez quand le réseau est revenu.`);
-      return { auto: false, motif, reseau, parti: false, annonce: dire, sansFile: true };
+    // 🗂 Une relance de DETTE : la FILE SEULEMENT (22/12/2026, « je veux file
+    // d'attente seulement ») — sans réseau, pour l'employé comme pour
+    // l'administrateur : aucune question, WhatsApp ne s'ouvre jamais ; elle
+    // repart du numéro BMI au retour du réseau (24 h au plus).
+    const fileSeule = MODELES_FILE_SEULE.includes(modele);
+    if (fileSeule && reessayable && !premierContact && !fichier && contexte.profile?.id && !espaceFormation) {
+      const r = await garderOuSignaler({ tel, modele, variables, motif, reessayable: true, ligne, prevenir, annonceRepli, fichier });
+      return { auto: false, motif, reseau, parti: false, ...r };
     }
     if (!peutEcrireDeSonNumero(contexte.profile) && !espaceFormation) {
       // Un premier contact porte des codes qu'un modèle ne porte pas : il ne
@@ -242,7 +242,7 @@ export async function envoyerModele({ tel, modele, variables, espaceFormation, p
     // ouvrir WhatsApp sur son appareil (son numéro) OU garder le message dans la
     // file, qui repartira du numéro BMI au retour du réseau. Jamais pour un
     // premier contact (il porte des codes), un fichier ou un modèle non en service.
-    if (reessayable && !sansFile && !premierContact && !fichier && contexte.profile?.id && !espaceFormation
+    if (reessayable && !fileSeule && !premierContact && !fichier && contexte.profile?.id && !espaceFormation
         && typeof contexte.choisir === "function" && MODELES_EN_SERVICE.includes(modele)) {
       const choix = await contexte.choisir(CHOIX_SANS_RESEAU.question, [CHOIX_SANS_RESEAU.ouvrir, CHOIX_SANS_RESEAU.garder]);
       if (choix === CHOIX_SANS_RESEAU.garder) {

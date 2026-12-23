@@ -7674,23 +7674,24 @@ titre("82 🚫 PERSONNE N'ÉCRIT DE SON PROPRE NUMÉRO, SAUF L'ADMINISTRATEUR (0
     !a4.garde && !a5.garde);
   test("★★★ le réseau revient : la file de l'administrateur repart TOUTE SEULE du numéro BMI (avant : réservée aux employés)",
     A82.partisA === 1 && !stock.has("bmi_file_wa:TIMO"));
-  // 🚫 22/12/2026 (« non file d'attente ») : une relance de DETTE ne se garde jamais.
-  let d1 = {}, d2 = {}, qD = 0, ouvD = 0, fileD = 0;
+  // 🗂 22/12/2026 (« je veux file d'attente seulement ») : une relance de DETTE = la file, sans question, sans ouvrir WhatsApp.
+  let d1 = {}, d2 = {}, qD = 0, ouvD = 0, fileD = [], fileE = [];
   if (W) {
     reseau(false); stock.delete("bmi_file_wa:TIMO"); stock.delete("bmi_file_wa:AGBEKO");
-    const rel = { ...devisAdmin, modele: "rappel_dette", variables: ["ESSO", "11/12/2026", "100000 F", "500000 F"], texteRepli: "texte relance dette" };
+    const relV = ["ESSO", "11/12/2026", "100000 F", "500000 F"];
     const o0 = ouvertures;
-    d1 = await jouerAdmin((o) => o[1], { modele: "rappel_dette", variables: rel.variables, texteRepli: rel.texteRepli });   // admin : pas de question, WhatsApp s'ouvre
-    qD = questions.length; ouvD = ouvertures - o0; fileD = (JSON.parse(stock.get("bmi_file_wa:TIMO") || "[]")).length;
+    d1 = await jouerAdmin((o) => o[0], { modele: "rappel_dette", variables: relV, texteRepli: "texte relance dette" });   // même s'il répondrait « ouvrir » : aucune question
+    qD = questions.length; ouvD = ouvertures - o0; fileD = JSON.parse(stock.get("bmi_file_wa:TIMO") || "[]");
     W.poserContexteEnvoi({ profile: tech, save, prevenir }); dits.length = 0;
-    d2 = await W.envoyerModele({ ...rel, ligne: undefined });
+    d2 = await W.envoyerModele({ ...devisAdmin, modele: "rappel_dette", variables: relV, texteRepli: "texte relance dette" });
+    fileE = JSON.parse(stock.get("bmi_file_wa:AGBEKO") || "[]");
     reseau(true);
   }
-  test("★★★ « non file d'attente » : une relance de dette sans réseau — l'administrateur n'a PAS la question (WhatsApp s'ouvre chez lui), rien n'est gardé",
-    qD === 0 && ouvD === 1 && fileD === 0 && d1.garde !== true);
-  test("★★★ …un employé : rien ne part, rien n'est gardé, et il le lit (« PAS partie… pas gardée »)",
-    d2.sansFile === true && d2.parti === false && !stock.has("bmi_file_wa:AGBEKO") && /PAS partie/.test(dits.join(" ")));
-  test("★ les trois modèles de relance de dette sont déclarés sans file", ["rappel_dette", "rappel_echeance", "rappel_dettes_total"].every((n) => M.MODELES_SANS_FILE.includes(n)) && !M.MODELES_SANS_FILE.includes("relance_devis"));
+  test("★★★ une relance de dette sans réseau, ADMINISTRATEUR : AUCUNE question, WhatsApp ne s'ouvre pas, elle entre dans la file",
+    qD === 0 && ouvD === 0 && d1.garde === true && fileD.length === 1 && fileD[0].modele === "rappel_dette");
+  test("★★★ …un employé : la file aussi (comme avant) ; et les trois modèles de relance de dette sont déclarés « file seulement » (jamais les devis)",
+    d2.garde === true && fileE.length === 1
+    && ["rappel_dette", "rappel_echeance", "rappel_dettes_total"].every((n) => M.MODELES_FILE_SEULE.includes(n)) && !M.MODELES_FILE_SEULE.includes("relance_devis"));
   test("★ la question est écrite UNE fois (CHOIX_SANS_RESEAU) et App.jsx lui passe uChoix",
     !!W && W.CHOIX_SANS_RESEAU.ouvrir !== W.CHOIX_SANS_RESEAU.garder && /choisir: uChoix/.test(lire("src/App.jsx")));
   // L'ouverture directe (reçu complet, bon, lien d'un représentant) passe par la même porte.
