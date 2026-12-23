@@ -925,9 +925,10 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
     const notePdf = r.pdfIncertain ? ` ${lignePdfNonParti("", true)}` : "";
     if (r.auto) { setNoteRecuWa(`📲 Reçu ${r.depot ? "de dépôt chantier " : ""}${vente.numero} envoyé du numéro BMI à ${vente.client}${r.pdf ? ", avec le PDF" : ""}.${notePdf}${r.pdfLent ? ` ${PHRASE_PDF_LENT}` : ""}`); return; }
     const noteLent = r.pdfLent ? ` ${PHRASE_PDF_LENT_RIEN}` : "";
-    // 📶 Un employé sans réseau (07/11/2026) : le reçu est GARDÉ et repart tout
-    // seul du numéro BMI au retour de la connexion (« b »).
-    if (!peutEcrireDeSonNumero(profile) && r.envoi && !infoBq(vente.boutique).formation && (r.reseau || !navigator.onLine)) {
+    // 📶 Sans réseau (07/11/2026 pour un employé, 22/12/2026 « aligne
+    // l'administrateur sur la file » : tout le monde) : le reçu est GARDÉ et
+    // repart tout seul du numéro BMI au retour de la connexion (« b »).
+    if (r.envoi && !infoBq(vente.boutique).formation && (r.reseau || !navigator.onLine)) {
       const g = await signalerEnvoiImpossible({ tel: vente.tel, envoi: r.envoi, motif: r.motif, reessayable: true, ligne: { nom: vente.client, ref: { vente_id: vente.id }, ecran: "ventes", boutique: vente.boutique, cible: vente.id } });
       if (g.garde) { setNoteRecuWa(`📶 Le reçu ${vente.numero} n'a pas pu partir (pas de réseau) : il est gardé et repartira tout seul du numéro BMI dès que la connexion reviendra.`); return; }
     }
@@ -1885,7 +1886,15 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
     if (apresGeste && telDigits(bon.tel)) {
       const r = await envoyerBonDuNumeroBmi(bon, bq);
       parti = r.auto;
-      setNoteRecuWa(r.auto
+      // 📶 22/12/2026 : sans réseau, le bon est GARDÉ (employé ET administrateur)
+      // et repart du numéro BMI au retour de la connexion.
+      let garde = false;
+      if (!r.auto && r.envoi && !bq.formation && (r.reseau || !navigator.onLine)) {
+        const g = await signalerEnvoiImpossible({ tel: bon.tel, envoi: r.envoi, motif: r.motif, reessayable: true, ligne: { nom: bon.client, ref: { bon_numero: bon.numero, bon_vente_id: bon.vente_id }, ecran: "ventes", boutique: bon.boutique || "" } });
+        garde = !!g.garde;
+      }
+      if (garde) parti = true;
+      setNoteRecuWa(garde ? `📶 Le ${libelle.toLowerCase()} ${bon.numero} n'a pas pu partir (pas de réseau) : il est gardé et repartira tout seul du numéro BMI dès que la connexion reviendra.` : r.auto
         ? `📲 ${libelle} ${bon.numero} envoyé du numéro BMI à ${bon.client || "ce client"}.`
         : r.motif && !motifAttendu(r.motif) ? `Le ${libelle.toLowerCase()} ${bon.numero} n'est pas parti du numéro BMI : ${r.motif} Le bouton 🧾 de la vente reste là pour l'envoyer.` : "");
     }

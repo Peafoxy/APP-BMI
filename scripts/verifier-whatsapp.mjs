@@ -7692,6 +7692,14 @@ titre("82 🚫 PERSONNE N'ÉCRIT DE SON PROPRE NUMÉRO, SAUF L'ADMINISTRATEUR (0
   test("★★★ …un employé : la file aussi (comme avant) ; et les trois modèles de relance de dette sont déclarés « file seulement » (jamais les devis)",
     d2.garde === true && fileE.length === 1
     && ["rappel_dette", "rappel_echeance", "rappel_dettes_total"].every((n) => M.MODELES_FILE_SEULE.includes(n)) && !M.MODELES_FILE_SEULE.includes("relance_devis"));
+  // 📶 22/12/2026 (« aligne l'administrateur sur la file ») : le reçu automatique et les bons gardés pour TOUT LE MONDE.
+  const vt = lire("src/screens/Ventes.jsx");
+  const corpsAuto = vt.slice(vt.indexOf("const envoyerRecuAutomatique"), vt.indexOf("const envoyerRecuLigne"));
+  const corpsBon = vt.slice(vt.indexOf("const proposerBon"), vt.indexOf("const options = [\"🖨 Imprimer\""));
+  test("★★★ le reçu AUTOMATIQUE sans réseau est gardé pour tous — l'administrateur aussi (plus de condition sur le rôle)",
+    /if \(r\.envoi && !infoBq\(vente\.boutique\)\.formation && \(r\.reseau \|\| !navigator\.onLine\)\)/.test(corpsAuto) && !/peutEcrireDeSonNumero/.test(corpsAuto) && /signalerEnvoiImpossible\(/.test(corpsAuto));
+  test("★★★ le BON (reprise, retour) juste après le geste, sans réseau : gardé pour tous, la proposition « Envoyer par WhatsApp » ne revient pas, la note le dit",
+    /signalerEnvoiImpossible\(\{ tel: bon\.tel/.test(corpsBon) && /if \(garde\) parti = true;/.test(corpsBon) && !/peutEcrireDeSonNumero/.test(corpsBon) && /est gardé et repartira tout seul/.test(corpsBon));
   test("★ la question est écrite UNE fois (CHOIX_SANS_RESEAU) et App.jsx lui passe uChoix",
     !!W && W.CHOIX_SANS_RESEAU.ouvrir !== W.CHOIX_SANS_RESEAU.garder && /choisir: uChoix/.test(lire("src/App.jsx")));
   // L'ouverture directe (reçu complet, bon, lien d'un représentant) passe par la même porte.
