@@ -2601,6 +2601,13 @@ export function envoiRappelAnniversaire({ administrateur, employes }) {
 
 // 📈 L'AVIS D'AVANCEMENT — `avancement_employe` (03/10/2026) : le texte
 // proposé, gardé par Timo (« on garde le texte que tu as proposé »).
+// Le texte COMPLET d'un avis qui peut aussi s'ouvrir dans le WhatsApp de
+// l'administrateur (22/12/2026 : avis de salaire, avis d'avancement) — le même
+// texte que chez Meta, trous remplis. "" pour un autre modèle.
+export function texteAvisAdministratif(envoi) {
+  const t = !envoi ? "" : envoi.modele === "virement_salaire" ? TEXTE_VIREMENT_SALAIRE : envoi.modele === "virement_salaire_credit" ? TEXTE_VIREMENT_SALAIRE_CREDIT : envoi.modele === "avancement_employe" ? TEXTE_AVANCEMENT : "";
+  return t ? envoi.variables.reduce((x, v, i) => x.split(`{{${i + 1}}}`).join(v), t) : "";
+}
 export const TEXTE_AVANCEMENT = [
   "Bonjour {{1}},",
   "",

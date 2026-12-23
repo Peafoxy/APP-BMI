@@ -4129,10 +4129,20 @@ titre("㊼ 📈 L'AVIS D'AVANCEMENT D'UN EMPLOYÉ (03/10/2026, « 3 avec montant
   const U = sansC(lire("src/screens/Utilisateurs.jsx"));
   const corps = U.slice(U.indexOf("const changerSalaire"), U.indexOf("const ajouterMouvementSalaire"));
   test("★★ 👥 l'envoi part APRÈS l'enregistrement, après une QUESTION, sans repli, le mur = l'espace du COMPTE de l'employé, la ligne liée à l'évolution",
-    corps.indexOf("save({ ...db, users:") > 0 && corps.indexOf("save({ ...db, users:") < corps.indexOf("await uConfirm(`Envoyer l'avis d'avancement")
-    && corps.indexOf("await uConfirm(`Envoyer l'avis d'avancement") < corps.indexOf("envoyerRecuSansQuestion(")
+    // RETOURNÉ le 22/12/2026 : la question est le CHOIX du canal (WhatsApp BMI / mon téléphone / Annuler).
+    corps.indexOf("save({ ...db, users:") > 0 && corps.indexOf("save({ ...db, users:") < corps.indexOf("await choisirCanalAvis(")
+    && corps.indexOf("await choisirCanalAvis(") < corps.indexOf("envoyerRecuSansQuestion(")
     && /espaceFormation: estCompteFormation\(db, u\)/.test(corps) && /ref: \{ salaire_user_id: u\.id, evolution_id: evolution\.id \}/.test(corps)
     && /if \(!\(ancien > 0 && montant > ancien\)\) return;/.test(corps));
+  // 📲 22/12/2026 : l'administrateur choisit par où part l'avis de salaire et l'avis d'avancement.
+  const lireAC = lire("src/components/avisAuChoix.js"), calc = lire("src/lib/calculs.js");
+  test("★★★ « virement_salaire » et « avancement_employe » : l'administrateur CHOISIT — WhatsApp BMI, son téléphone (le texte complet prêt), ou Annuler (aucun avis) ; les autres rôles gardent l'envoi automatique",
+    /if \(!envoi \|\| !peutEcrireDeSonNumero\(profile\)\) return "bmi";/.test(lireAC) && /return "annule";/.test(lireAC) && /envoyerWhatsApp\(tel, texteAvisAdministratif\(envoi\), uConfirm\)/.test(lireAC)
+    && /choisirCanalAvis\(\{ envoi, tel: fiche\.tel/.test(calc) && /choisirCanalAvis\(\{ envoi, tel: u\.tel/.test(lire("src/screens/Utilisateurs.jsx")));
+  test("★★ le texte complet d'un avis de salaire (avec ou sans crédit) et d'un avancement se recompose, trous remplis, pour l'ouvrir dans le WhatsApp de l'administrateur ; un autre modèle rend vide",
+    M5.texteAvisAdministratif(M5.envoiAvancement({ employe: "ANGELE", tel: "90111111", ancien: 50000, nouveau: 60000, mois: "décembre 2026", motif: "mérite", fmt: f })).includes("ANGELE")
+    && !/\{\{\d\}\}/.test(M5.texteAvisAdministratif(M5.envoiAvancement({ employe: "ANGELE", tel: "90111111", ancien: 50000, nouveau: 60000, mois: "décembre 2026", motif: "mérite", fmt: f })))
+    && M5.texteAvisAdministratif({ modele: "recu_vente", variables: [] }) === "");
   test("★ la ligne rangée est PRIVÉE et son détail se recompose depuis l'évolution de salaire (même fabrique que l'envoi)",
     M5.lignePrivee("avancement_employe") && /m\.wa_modele === "avancement_employe"[\s\S]{0,300}envoiAvancement\(/.test(lire("src/lib/lignesPrivees.js"))
     && /ref\.evolution_id \? \{ evolution_id: ref\.evolution_id \}/.test(lire("src/whatsapp.js")));

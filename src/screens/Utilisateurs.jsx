@@ -11,6 +11,7 @@ import { chiffresTel, critiqueIdentifiantEmploye, propositionIdentifiant, identi
 import { SALARIES, SALARIES_BOUTIQUE } from "../lib/constants";
 // 🔑 Les identifiants partent du numéro BMI (22/09/2026), repli WhatsApp à la main.
 import { envoyerIdentifiantsDuNumeroBmi, messagesAvecLigneAcces, envoyerModele, messagesAvecLigneEnvoi, envoyerRecuSansQuestion } from "../whatsapp";
+import { choisirCanalAvis } from "../components/avisAuChoix";
 import { messageIdentifiants, envoiMotFidelite, texteMotFidelite, envoiAvancement, envoiAttestationDisponible } from "../lib/whatsappModeles";
 import { uid, normPaiement, definirMotDePasse, fmt, today, dFR, col, nouvelleDepense, telDigits, envoyerWhatsApp } from "../lib/core";
 import { banquesReglees, banqueDe, compteDe, libelleBanque, nettoyerNomBanque, mentionVirement } from "../lib/banques";
@@ -1260,7 +1261,10 @@ export function Users({ db, save, profile, connexionsInitiales, roleInitial, rec
     const envoi = envoiAvancement({ employe: u.nom_complet || u.nom, tel: u.tel, ancien, nouveau: montant, mois: libelleMoisFR(today().slice(0, 7)), motif, fmt });
     if (!(ancien > 0 && montant > ancien)) return;
     if (!envoi) { uAlert(`✅ Salaire enregistré.\n\n📲 Aucun avis d'avancement : la fiche de ${u.nom} n'a pas de numéro (👥 Utilisateurs → ⋯ Gérer → 📞).`); return; }
-    if (!await uConfirm(`Envoyer l'avis d'avancement à ${u.nom} (${u.tel}) du numéro WhatsApp BMI ?\n\nSalaire : ${fmt(ancien)} → ${fmt(montant)} à compter de ${libelleMoisFR(today().slice(0, 7))}.\nMotif : ${envoi.variables[4]}.\n\nRépondez « Annuler » si ce n'était qu'une correction de saisie.`)) return;
+    // 22/12/2026 : l'administrateur choisit — WhatsApp BMI, son propre WhatsApp, ou Annuler (aucun avis).
+    const canal = await choisirCanalAvis({ envoi, tel: u.tel, nom: u.nom, profile, detail: `Avancement : ${fmt(ancien)} → ${fmt(montant)} à compter de ${libelleMoisFR(today().slice(0, 7))}.\nMotif : ${envoi.variables[4]}.` });
+    if (canal === "annule") { uAlert("✅ Salaire enregistré.\n\n📲 Aucun avis d'avancement envoyé (vous avez annulé)."); return; }
+    if (canal === "telephone") { uAlert("✅ Salaire enregistré.\n\n📱 Avis d'avancement préparé dans votre WhatsApp : appuyez sur envoyer là-bas."); return; }
     const r = await envoyerRecuSansQuestion({
       envoi, tel: u.tel, nom: u.nom, espaceFormation: estCompteFormation(db, u), save, profile,
       ref: { salaire_user_id: u.id, evolution_id: evolution.id }, noms: { titre: "Avis d'avancement", sujet: "L'avis d'avancement" },

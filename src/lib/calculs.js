@@ -10,6 +10,7 @@
 import { PERTES_PCT_DEFAUT } from "./pompes.js";
 import { PRIX_RAIL_DEFAUT, LONGUEUR_RAIL_DEFAUT, prixRailDesBoutiques, longueurRailDesBoutiques } from "./choixSolaire.js";
 import { uid, normPaiement, lignesVente, caVente, totalVente, montantRepris, rabaisImpute, fmt, today, dFR, prochainNumeroDette, memeContenu, nouveauMessage, nouvelleDepense, SYSTEME, numeroBulletin } from "./core";
+import { choisirCanalAvis } from "../components/avisAuChoix";
 import { envoiVirementSalaire, envoiPrimeInstallationPayee, envoiTacheAssignee, envoiTacheValidee, envoiNouveauContact } from "./whatsappModeles";
 import { destinatairesNouveauContact, contactDepuisRef } from "./nouveauContact";
 import { versEcran } from "./cibleNotification";
@@ -1621,9 +1622,12 @@ export async function envoyerVirementG(db, save, profile, u, moisImpose) {
     initiateur: { role: libelleRoleEmploye(moi), tel: moi.tel },
     retenue, resteCredit: virement.reste_credit || 0, fmt, dFR,
   });
-  let note = "";
+  let note = "", canal = "bmi";
   if (!envoi) {
     if (!formation) note = `\n\n📲 Aucun avis WhatsApp : la fiche de ${u.nom} n'a pas de numéro (👥 Utilisateurs → ⋯ Gérer → 📞).`;
+  } else if (!formation && (canal = await choisirCanalAvis({ envoi, tel: fiche.tel, nom: u.nom, profile, detail: `Salaire de ${fmt(montant)} — ${libelleMoisFR(m)}.` })) !== "bmi") {
+    // 22/12/2026 : l'administrateur choisit — son propre WhatsApp, ou aucun avis.
+    note = canal === "telephone" ? "\n\n📱 Avis de salaire préparé dans votre WhatsApp : appuyez sur envoyer là-bas." : "\n\n📲 Aucun avis de salaire envoyé (vous avez annulé).";
   } else {
     const { envoyerRecuSansQuestion } = await import("../whatsapp.js");
     // Le modèle AVEC le crédit d'abord ; s'il ne part pas (pas encore

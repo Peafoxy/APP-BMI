@@ -228,6 +228,7 @@ Si vous voyez une ligne fausse, c'est un défaut : on la corrige.
 
 | `DepotsChantier.jsx` | 🏗 La pastille DÉPÔT CHANTIER du tableau de bord, façon carnet : déposé, utilisé pour le matériel, versé, reste en dépôt, 💸 Verser (partiel), 📲 renvoi du reçu, 📋 devis |
 | `recuDepotWhatsapp.js` | 📲 Le reçu de dépôt chantier envoyé du numéro BMI, toujours avec son PDF (💰 Ventes et 🏗 Dépôts) |
+| `avisAuChoix.js` | 📲 L'administrateur choisit par où part l'avis de salaire et l'avis d'avancement : WhatsApp BMI, son propre WhatsApp, ou Annuler |
 | `DemandesPrix.jsx` | 📨 Le cadre des demandes de prix dans 🚚 Fournisseurs : créer, PDF / WhatsApp, noter les offres, comparer, retenir → commandes |
 | `CommandesImport.jsx` | 🛒 Le cadre des commandes à l'étranger dans 🚚 Fournisseurs : créer, payer, frais, étapes, réceptionner, appliquer les prix |
 | `CompteExploitant.jsx` | La pastille 👤 DG en deux relevés (caisse de BMI chez lui, compte de l'exploitant) et ses gestes ➕ Apport / ➖ Prélèvement |
