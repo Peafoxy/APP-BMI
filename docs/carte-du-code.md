@@ -38,6 +38,7 @@ Si vous voyez une ligne fausse, c'est un défaut : on la corrige.
 | `lib/compteExploitant.js` | Le compte de l'exploitant (BMI est une entreprise individuelle) : la caisse de BMI chez le DG, à part de ce que BMI lui doit ; ses apports et ses prélèvements |
 | `lib/depensesChantier.js` | Les petites dépenses rattachées à un chantier de devis |
 | `lib/decorNoel.js` | Le décor de Noël de l'écran de connexion : du 20/12 au 02/01 seulement, le message « BMI TOGO VOUS SOUHAITE Joyeux Noël » |
+| `lib/devisSansCompte.js` | Un devis imprimé sans compte : ouvrir son espace (nom, prénom, numéro corrigeables) ou le rattacher à un client existant |
 | `lib/argentChantier.js` | L'argent remis à quelqu'un (pour un chantier ou hors chantier) : son détail, le reste rendu |
 | `lib/primeChantier.js` | La prime de chantier d'un employé de boutique : quels chantiers, prise sur la part de BMI |
 | `lib/annulationReservation.js` | Annuler une réservation prépayée (l'argent versé est rendu au client) et modifier la fiche d'une dette |

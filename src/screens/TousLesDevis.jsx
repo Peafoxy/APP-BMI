@@ -13,8 +13,11 @@ import { ComplementDuDevis } from "../components/ComplementTechnique";
 import { peutCompleterFiche, motifRefusComplement, critiqueComplement, appliquerComplement, complementDuDevis, resumeComplement, panneauxDuDevis } from "../lib/complementTechnique";
 import { LOGO, CACHET_BMI_DEFAUT } from "../lib/constants";
 import { fmt, dFR, today, heureCourte, envoyerWhatsApp, fichierPdf } from "../lib/core";
-import { envoyerModele, messagesAvecLigneEnvoi } from "../whatsapp";
-import { envoiRelanceDevis, envoiDevisDisponible, traceEnvoi, libelleTrace, SUITE_REPLI, lignePdfNonParti } from "../lib/whatsappModeles";
+import { envoyerModele, messagesAvecLigneEnvoi, envoyerIdentifiantsDuNumeroBmi, messagesAvecLigneAcces } from "../whatsapp";
+import { critiqueDevisSansCompte, ouvrirEspaceDeLaFiche, rattacherDevisACompte } from "../lib/devisSansCompte";
+import { correspond } from "../lib/suggestions";
+import { libelleCompteDevis } from "../lib/clientsConnus";
+import { messageIdentifiants, envoiRelanceDevis, envoiDevisDisponible, traceEnvoi, libelleTrace, SUITE_REPLI, lignePdfNonParti } from "../lib/whatsappModeles";
 import { estLigneCfVisite, devisACompleter, attendLaVisite, ONGLET_A_COMPLETER, peutCompleterDevis, motifRefusCompletion, MENTION_CF_VISITE, PHRASE_A_COMPLETER } from "../lib/devisCfVisite";
 import { completerDevis, peutEtablirPourAutrui, auteursDuFiltre, auteursPossibles, devisDeLAuteur, auteurDuDevis } from "./dimensionnement/devisCommun";
 import { envoyerPdfDuDevis } from "./dimensionnement/Partages";
@@ -568,6 +571,60 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
       origineDevis: c.origine_devis || null, remise: c.remise_pct || 0, client: c.client || "", tel: c.tel || "", commandeId: c.id });
   };
 
+  // 🔓 OUVRIR SON ESPACE / 🔗 RATTACHER À UN CLIENT EXISTANT (22/12/2026) — un
+  // devis imprimé sans compte (lib/devisSansCompte.js). Administrateur seulement,
+  // revérifié DANS le geste sur la fiche FRAÎCHE ; le nom, le prénom et le numéro
+  // se corrigent à l'ouverture. Le mur : les clients de l'espace REGARDÉ.
+  const ouvrirSonEspace = async (d) => {
+    if (bloquerSiLecture(db, profile)) return;
+    const fiche = (db.users || []).find((u) => u.id === d.client?.id);
+    const frais = fiche && devisDans(db, fiche.id, d.id);
+    const refus = frais ? critiqueDevisSansCompte(profile, { ...frais, client: fiche }) : "Devis introuvable.";
+    if (refus) { await uAlert(refus); return; }
+    const nom = await uPrompt("Nom du client (modifiable) :", fiche.nom_base || fiche.nom || "");
+    if (nom === null) return;
+    const prenom = await uPrompt("Prénom du client (obligatoire pour son compte) :", fiche.prenom || "");
+    if (prenom === null) return;
+    const tel = await uPrompt("Numéro WhatsApp du client (modifiable) :", fiche.tel || "");
+    if (tel === null) return;
+    const comptes = utilisateursDeLEspace(db, profile).filter((u) => u.role === "client");
+    const ouv = await ouvrirEspaceDeLaFiche(db, comptes, fiche, { nom, prenom, tel }, profile.nom);
+    if (ouv.refus) { await uAlert(ouv.refus); return; }
+    const ouvert = ouv.fiche, mdp = motDePasseConnu(ouvert);
+    if (!await uConfirm(`Ouvrir l'espace de ${ouvert.nom_base || ouvert.nom} ?\n\n👤 Identifiant : ${ouvert.nom}${mdp ? `\n🔑 Mot de passe : ${mdp}` : ""}\n📞 ${ouvert.tel}\n\nSon devis reste dans son compte.`)) return;
+    save({ ...db, users: db.users.map((u) => (u.id === fiche.id ? ouvert : u)) }, `🔓 Espace ouvert pour ${ouvert.nom_base || ouvert.nom} (devis imprimé sans compte)${ouv.change ? " — nom, prénom ou numéro corrigé" : ""} par ${profile.nom}`);
+    if (mdp && await uConfirm(`✅ Espace ouvert.\n\nEnvoyer ses identifiants au client par WhatsApp ?`)) {
+      // ⚠ LE MUR : l'espace de la FICHE, jamais celui de qui clique.
+      const r = await envoyerIdentifiantsDuNumeroBmi({ nomAffiche: ouvert.nom_base || ouvert.nom, identifiant: ouvert.nom, motDePasse: mdp, tel: ouvert.tel, role: "client", espaceFormation: !!ouvert.formation, demanderConfirmation: uConfirm, prevenir: uAlert });
+      if (r && r.auto) save((etat) => ({ ...etat, messages: messagesAvecLigneAcces(etat.messages, { profile, client: ouvert, envoi: r }) }));
+      const m = messageIdentifiants(ouvert.nom_base || ouvert.nom, r); if (m) uAlert(m);
+    }
+  };
+  const rattacherAUnCompte = async (d) => {
+    if (bloquerSiLecture(db, profile)) return;
+    const fiche = (db.users || []).find((u) => u.id === d.client?.id);
+    const frais = fiche && devisDans(db, fiche.id, d.id);
+    const refus = frais ? critiqueDevisSansCompte(profile, { ...frais, client: fiche }) : "Devis introuvable.";
+    if (refus) { await uAlert(refus); return; }
+    const comptes = utilisateursDeLEspace(db, profile).filter((u) => u.role === "client" && u.id !== fiche.id && !estSansAcces(u));
+    const recherche = await uPrompt("Rattacher ce devis à quel client existant ?\n\nTapez une partie de son nom ou de son numéro :", "");
+    if (recherche === null || !recherche.trim()) return;
+    const trouves = comptes.filter((u) => correspond(`${libelleCompteDevis(u)} ${u.prenom || ""} ${u.tel || ""}`, recherche)).slice(0, 12);
+    if (!trouves.length) { await uAlert("Aucun client ouvert de cet espace ne correspond. (Un client sans espace s'ouvre d'abord avec « 🔓 Ouvrir son espace ».)"); return; }
+    const libelles = trouves.map((u) => libelleCompteDevis(u));
+    const choix = await uChoix(`Quel client ?`, libelles);
+    if (choix === null) return;
+    const cible = trouves[libelles.indexOf(choix)];
+    if (!cible) return;
+    const nomFiche = fiche.nom_base || fiche.nom;
+    const memeTel = fiche.tel && cible.tel && String(fiche.tel).replace(/\D/g, "").slice(-8) === String(cible.tel).replace(/\D/g, "").slice(-8);
+    if (!await uConfirm(`Rattacher le devis de ${fmt(d.total)} de ${nomFiche} au compte de ${cible.nom_base || cible.nom} (${cible.tel || "sans numéro"}) ?${memeTel ? "" : "\n\n⚠ Ce n'est PAS le même numéro : le devis changera de client."}\n\nRien n'est envoyé au client.`)) return;
+    const res = rattacherDevisACompte(db, comptes, { deId: fiche.id, devisId: d.id, versId: cible.id }, profile.nom, today());
+    if (res.refus) { await uAlert(res.refus); return; }
+    save(res.db, res.journal);
+    uAlert(`✅ Devis rattaché au compte de ${cible.nom_base || cible.nom}.${res.supprimerSource ? `\n\nLa fiche vide de ${nomFiche} a été retirée.` : ""}`);
+  };
+
   // ⚠ Le bouton ne suffit pas : tout geste réservé se revérifie DANS le geste.
   // 🤝 RATTACHER un apporteur externe ou un commercial à un devis DÉJÀ envoyé
   // (Timo, 12/12/2026 : « pourquoi envoyer encore ? On ajoute et on enregistre »).
@@ -862,6 +919,14 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
       <BoutonGeste data-bouton-rattacher icone="🤝" nom="Rattacher un apporteur / un commercial" teinte="ambre" onClick={() => rattacher(d)}
         titre="🤝 Rattacher un apporteur externe ou un commercial à ce devis — enregistré tout de suite, rien n'est renvoyé au client" />
     ) : null,
+    ouvrirEspace: !critiqueDevisSansCompte(profile, d) ? (
+      <BoutonGeste data-ouvrir-espace icone="🔓" nom="Ouvrir son espace" teinte="vert" onClick={() => ouvrirSonEspace(d)}
+        titre="🔓 Ouvrir son espace — le client reçoit un compte ; le nom, le prénom et le numéro peuvent être corrigés" />
+    ) : null,
+    rattacherCompte: !critiqueDevisSansCompte(profile, d) ? (
+      <BoutonGeste data-rattacher-compte icone="🔗" nom="Rattacher à un client existant" teinte="bleu" onClick={() => rattacherAUnCompte(d)}
+        titre="🔗 Rattacher ce devis au compte d'un client qui existe déjà (rattachement libre, rien n'est envoyé)" />
+    ) : null,
     dupliquer: peutDupliquer ? (
       <BoutonGeste data-bouton-dupliquer icone="📑" nom="Dupliquer (nouveau devis)" teinte="ambre" onClick={() => dupliquerDevis(d)}
         titre="📑 Dupliquer — un NOUVEAU devis à partir de celui-ci, avec un numéro différent ; l'ancien ne change pas" />
@@ -908,7 +973,7 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
                       <div data-pastilles-detail className="mb-3 flex flex-wrap gap-1">{pastilles.map((x, k) => <Fragment key={k}>{x}</Fragment>)}</div>
                     )}
                     <GrilleGestes data-gestes-devis className="mb-3">
-                      <LigneGestes nom="Client">{reste.relancer}{reste.demander}{reste.encaisser}</LigneGestes>
+                      <LigneGestes nom="Client">{reste.relancer}{reste.demander}{reste.encaisser}{reste.ouvrirEspace}{reste.rattacherCompte}</LigneGestes>
                       <LigneGestes nom="Documents">{reste.pdf}{reste.facture}{reste.doctech}</LigneGestes>
                       <LigneGestes nom="Modifier">{reste.modifier}{reste.rattacher}{reste.dupliquer}{reste.completer}{reste.complement}</LigneGestes>
                       <LigneGestes nom="Classer">{reste.classer}{reste.rouvrir}{reste.supprimer}</LigneGestes>

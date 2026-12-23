@@ -6181,7 +6181,7 @@ titre("Relance WhatsApp des devis sans réponse (Timo, 09/09/2026 : seuil 15 jou
   // c'est lui qui s'ouvre dans WhatsApp, entier. Rien n'a été retiré.
   test("★ le bouton 📲 Relancer part du numéro BMI (envoyerModele, jamais wa.me), garde le texte d'aujourd'hui en repli avec le mot de passe recalculé (motDePasseConnu), et note date, auteur et nombre de relances sur le devis",
     /texteRelanceDevis\(\{ devis: d, compte: d\.client, motDePasse: motDePasseConnu\(d\.client\), vendeur: profile\.nom, formaterMontant: fmt \}\)/.test(tld)
-    && /import \{ envoyerModele, messagesAvecLigneEnvoi \} from "\.\.\/whatsapp";/.test(tld)
+    && /import \{ envoyerModele, messagesAvecLigneEnvoi(, envoyerIdentifiantsDuNumeroBmi, messagesAvecLigneAcces)? \} from "\.\.\/whatsapp";/.test(tld) /* RETOURNÉ le 22/12/2026 : + l'envoi des identifiants à l'ouverture d'un espace */
     && /texteRepli: texte,/.test(tld) && /demanderConfirmation: uConfirm,/.test(tld) && !/wa\.me/.test(tld)
     && /relance_le: today\(\), relance_par: profile\.nom, nb_relances: \(x\.nb_relances \|\| 0\) \+ 1/.test(tld)
     // RETOURNÉ le 15/10/2026 : ni bouton ni geste pour un devis imprimé sans compte.
@@ -10961,8 +10961,8 @@ titre("📦 Transfert de stock : la boutique qui reçoit VALIDE, l'article ne bo
   const importeursCC = execSync("grep -rlE 'from \"[^\"]*clientsConnus' src --include=*.jsx --include=*.js || true").toString().trim().split("\n").filter(Boolean).concat(["src/lib/clientsConnus.js"]).sort().join("|");
   test("★ la règle n'est recopiée nulle part : seuls les SEPT écrans et son propre fichier la connaissent (👥 Utilisateurs depuis le 16/09/2026 pour chercher par numéro, ⚙ Paramètres depuis le 18/09/2026 pour retrouver le client à effacer, 📲 WhatsApp depuis le 20/09/2026 pour proposer à qui écrire)",
     // RETOURNÉ le 12/10/2026 : + le choix du client d'un devis (dimensionnement/Partages.jsx), « comme dans Vente ».
-    // RETOURNÉ le 05/12/2026 : + src/components/AttentesArticles.jsx (clients connus à choisir pour une attente d'article).
-    importeursCC === "src/components/AttentesArticles.jsx|src/lib/clientsConnus.js|src/screens/Clients.jsx|src/screens/Dettes.jsx|src/screens/Parametres.jsx|src/screens/Travaux.jsx|src/screens/Utilisateurs.jsx|src/screens/Ventes.jsx|src/screens/Whatsapp.jsx|src/screens/dimensionnement/Partages.jsx");
+    // RETOURNÉ le 05/12/2026 : + src/components/AttentesArticles.jsx (clients connus à choisir pour une attente d'article). RETOURNÉ le 22/12/2026 : + src/screens/TousLesDevis.jsx (rattacher un devis sans compte à un client existant).
+    importeursCC === "src/components/AttentesArticles.jsx|src/lib/clientsConnus.js|src/screens/Clients.jsx|src/screens/Dettes.jsx|src/screens/Parametres.jsx|src/screens/TousLesDevis.jsx|src/screens/Travaux.jsx|src/screens/Utilisateurs.jsx|src/screens/Ventes.jsx|src/screens/Whatsapp.jsx|src/screens/dimensionnement/Partages.jsx");
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -21427,6 +21427,46 @@ titre("Les avis « à valider et à payer » et « sortie validée, à remettre 
   test("★★ l'ESPACE CLIENT porte le bandeau de Noël en tête de 🏠 Mon espace, sous la même règle (interrupteur + dates), AVANT le cadeau ; le bandeau est une carte autonome (ses boules et flocons restent dedans)",
     /\{DECOR_NOEL && decorNoelActif\(today\(\)\) && <BandeauNoel \/>\}/.test(ec) && ec.indexOf("<BandeauNoel />") > 0 && ec.indexOf("<BandeauNoel />") < ec.indexOf("CADEAU ═")
     && /data-bandeau-noel/.test(dn) && /relative overflow-hidden rounded-xl/.test(dn.slice(dn.indexOf("export function BandeauNoel"))));
+  // 🔓🔗 22/12/2026 — un devis imprimé sans compte : ouvrir son espace (nom, prénom, numéro corrigeables) ou le rattacher.
+  const sS = join("node_modules", ".cache", `bmi-devis-sans-compte-${process.pid}.mjs`);
+  await build({ entryPoints: ["src/lib/devisSansCompte.js"], bundle: true, format: "esm", platform: "node", outfile: sS, logLevel: "silent" });
+  const SC = await import(pathToFileURL(sS).href);
+  const sS2 = join("node_modules", ".cache", `bmi-devis-sans-compte-core-${process.pid}.mjs`);
+  await build({ stdin: { contents: 'export { verifierMotDePasse } from "./src/lib/core.js"; export { motDePasseConnu } from "./src/lib/comptesClients.js";', resolveDir: process.cwd(), loader: "js" }, bundle: true, format: "esm", platform: "node", outfile: sS2, logLevel: "silent" });
+  const CC = await import(pathToFileURL(sS2).href);
+  unlinkSync(sS); unlinkSync(sS2);
+  const admin = { id: "a", nom: "TIMO", role: "admin" }, gerant = { id: "g", nom: "ALI", role: "gerant" };
+  const devisP = { id: "dv1", statut: "propose", total: 843000 };
+  const fermee = { id: "u1", role: "client", nom: "98346187", nom_base: "MR ZORRO", tel: "98346187", sans_acces: true, devis: [devisP] };
+  test("★★ la règle : administrateur seulement, fiche SANS accès seulement, devis ⏳ Proposé ou ✅ Validé seulement (jamais payé, ni classé)",
+    SC.critiqueDevisSansCompte(admin, { ...devisP, client: fermee }) === "" && !!SC.critiqueDevisSansCompte(gerant, { ...devisP, client: fermee })
+    && !!SC.critiqueDevisSansCompte(admin, { ...devisP, client: { ...fermee, sans_acces: false } }) && !!SC.critiqueDevisSansCompte(admin, { ...devisP, statut: "paye", client: fermee })
+    && SC.critiqueDevisSansCompte(admin, { ...devisP, statut: "valide", client: fermee }) === "");
+  const base = { users: [fermee, { id: "u2", role: "client", nom: "55667788", nom_base: "MME ABLA", tel: "55667788", devis: [] }], ventes: [], commandes: [{ id: "co", origine_devis: { devis_id: "dv1", client_id: "u1" } }], clients_installes: [] };
+  const comptes = base.users;
+  const rInch = await SC.ouvrirEspaceDeLaFiche(base, comptes, fermee, { nom: "MR ZORRO", prenom: "Marc", tel: "98346187" }, "TIMO");
+  test("★★ ouvrir SANS rien changer : la même fiche s'ouvre (id, identifiant, mot de passe et devis gardés), le prénom est posé",
+    !!rInch.fiche && rInch.fiche.id === "u1" && rInch.fiche.sans_acces === false && rInch.fiche.nom === "98346187" && rInch.fiche.pwd_hash2 === fermee.pwd_hash2 && rInch.fiche.devis.length === 1 && rInch.fiche.prenom === "Marc");
+  const rChg = await SC.ouvrirEspaceDeLaFiche(base, comptes, fermee, { nom: "mr zorro kouassi", prenom: "Marc", tel: "90112233" }, "TIMO");
+  test("★★ ouvrir en CHANGEANT le nom et le numéro : l'identifiant et le mot de passe sont RECALCULÉS (le mot de passe connu ouvre bien la fiche), l'id et le devis restent",
+    !!rChg.fiche && rChg.fiche.id === "u1" && rChg.fiche.nom_base === "MR ZORRO KOUASSI" && rChg.fiche.tel === "90112233" && rChg.fiche.devis.length === 1 && rChg.fiche.sans_acces === false
+    && rChg.fiche.nom !== "98346187" && await CC.verifierMotDePasse(CC.motDePasseConnu(rChg.fiche), rChg.fiche));
+  const rDouble = await SC.ouvrirEspaceDeLaFiche(base, comptes, fermee, { nom: "MR ZORRO", prenom: "Marc", tel: "+228 55 66 77 88" }, "TIMO");
+  const rSansPrenom = await SC.ouvrirEspaceDeLaFiche(base, comptes, fermee, { nom: "MR ZORRO", prenom: "", tel: "98346187" }, "TIMO");
+  test("★★ refusés, dits : le numéro d'un AUTRE compte (on rattache à la place), un prénom absent (obligatoire pour un compte client), un numéro trop court",
+    /existe déjà/.test(rDouble.refus || "") && /Rattacher/.test(rDouble.refus) && !!rSansPrenom.refus && !!(await SC.ouvrirEspaceDeLaFiche(base, comptes, fermee, { nom: "X", prenom: "Y", tel: "12" }, "TIMO")).refus);
+  const rat = SC.rattacherDevisACompte(base, comptes, { deId: "u1", devisId: "dv1", versId: "u2" }, "TIMO", "2026-12-22");
+  test("★★ rattacher (LIBRE : le numéro n'a pas à correspondre) : le devis passe dans le compte choisi avec sa trace, la fiche vide est retirée, la commande du devis suit",
+    !!rat.db && rat.db.users.find((u) => u.id === "u2").devis.length === 1 && rat.db.users.find((u) => u.id === "u2").devis[0].rattache.par === "TIMO"
+    && !rat.db.users.some((u) => u.id === "u1") && rat.supprimerSource === true && rat.db.commandes[0].origine_devis.client_id === "u2" && /rattaché/.test(rat.journal));
+  const refus1 = SC.rattacherDevisACompte(base, comptes, { deId: "u1", devisId: "dv1", versId: "u1" }, "TIMO", "x"), refus2 = SC.rattacherDevisACompte({ ...base, users: [fermee, { ...base.users[1], sans_acces: true }] }, [fermee, { ...base.users[1], sans_acces: true }], { deId: "u1", devisId: "dv1", versId: "u2" }, "TIMO", "x");
+  const deuxDevis = SC.rattacherDevisACompte({ ...base, users: [{ ...fermee, devis: [devisP, { id: "dv2", statut: "propose" }] }, base.users[1]] }, comptes, { deId: "u1", devisId: "dv1", versId: "u2" }, "TIMO", "x");
+  test("★ rattacher refusé vers le même compte ou vers un client SANS espace ; une fiche qui garde un autre devis n'est pas retirée",
+    !!refus1.refus && !!refus2.refus && deuxDevis.supprimerSource === false && deuxDevis.db.users.some((u) => u.id === "u1"));
+  const td = lireF("src/screens/TousLesDevis.jsx");
+  test("★★ les deux boutons de 📋 Tous les devis : revérifiés DANS le geste sur la fiche fraîche, le mur (clients de l'espace regardé), la fiche vide retirée seulement par la règle, identifiants envoyés par le numéro BMI après une question",
+    /critiqueDevisSansCompte\(profile, \{ \.\.\.frais, client: fiche \}\)/.test(td) && (td.match(/utilisateursDeLEspace\(db, profile\)\.filter\(\(u\) => u\.role === "client"/g) || []).length >= 2
+    && /data-ouvrir-espace/.test(td) && /data-rattacher-compte/.test(td) && /envoyerIdentifiantsDuNumeroBmi\(\{ nomAffiche: ouvert/.test(td) && /espaceFormation: !!ouvert\.formation/.test(td));
   test("★ la fenêtre de verrou et la page d'icônes n'ont pas le décor (l'écran de connexion seulement)", !/DecorNoel/.test(lireF("src/components/EcranVerrou.jsx")) && !/DecorNoel/.test(lireF("src/components/PageIcones.jsx")));
 }
 
