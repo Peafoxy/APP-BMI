@@ -451,3 +451,19 @@ html[data-animations="non"] .anim-ecran { animation: none; }
   [data-bandeau-butees]::-webkit-scrollbar { display: none; }
   [data-bandeau-butees] > * { scroll-snap-align: start; }
 }
+
+/* 🎄 LE DÉCOR DE NOËL DE L'ÉCRAN DE CONNEXION (22/12/2026, « le fond de B, le
+   message de C »). Derrière la carte, jamais interposé : pointer-events none. */
+.bmi-noel { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.bmi-noel-fil { position: absolute; top: 0; width: 2px; background: #cbd5e1; transform-origin: top center; animation: bmi-noel-balance 3.4s ease-in-out infinite alternate; }
+.bmi-noel-fil i { position: absolute; bottom: -26px; left: -14px; width: 30px; height: 30px; border-radius: 50%; box-shadow: inset -5px -5px 9px rgba(0,0,0,.3), 0 0 14px rgba(255,255,255,.35); }
+.bmi-noel-fil i::before { content: ""; position: absolute; top: -6px; left: 9px; width: 12px; height: 7px; background: #facc15; border-radius: 2px; }
+@keyframes bmi-noel-balance { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+.bmi-noel-flocon { position: absolute; top: -5%; color: #fff; text-shadow: 0 0 5px rgba(255,255,255,.8); opacity: .85; animation: bmi-noel-tombe linear infinite; }
+@keyframes bmi-noel-tombe { from { transform: translateY(0) translateX(0); } to { transform: translateY(110vh) translateX(18px); } }
+.bmi-noel-sol { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: space-around; font-size: 40px; }
+.bmi-noel-message { position: relative; z-index: 10; text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+@media (prefers-reduced-motion: reduce) {
+  .bmi-noel-fil, .bmi-noel-flocon { animation: none; }
+  .bmi-noel-flocon { top: 20%; }
+}

@@ -37,6 +37,7 @@ Si vous voyez une ligne fausse, c'est un défaut : on la corrige.
 | `lib/historiqueCommissions.js` | L'historique des paiements de commission ET de primes d'installation, relu dans les dépenses de paiement ; qui le lit (tout / un chef : lui et ses recrues) ; les lignes du PDF et de l'Excel |
 | `lib/compteExploitant.js` | Le compte de l'exploitant (BMI est une entreprise individuelle) : la caisse de BMI chez le DG, à part de ce que BMI lui doit ; ses apports et ses prélèvements |
 | `lib/depensesChantier.js` | Les petites dépenses rattachées à un chantier de devis |
+| `lib/decorNoel.js` | Le décor de Noël de l'écran de connexion : du 20/12 au 02/01 seulement, le message « BMI TOGO VOUS SOUHAITE Joyeux Noël » |
 | `lib/argentChantier.js` | L'argent remis à quelqu'un (pour un chantier ou hors chantier) : son détail, le reste rendu |
 | `lib/primeChantier.js` | La prime de chantier d'un employé de boutique : quels chantiers, prise sur la part de BMI |
 | `lib/annulationReservation.js` | Annuler une réservation prépayée (l'argent versé est rendu au client) et modifier la fiche d'une dette |
@@ -227,6 +228,7 @@ Si vous voyez une ligne fausse, c'est un défaut : on la corrige.
 | `CarteCaisse.jsx` | LA carte d'une caisse centrale (DG, BANQUE, comptable) |
 
 | `DepotsChantier.jsx` | 🏗 La pastille DÉPÔT CHANTIER du tableau de bord, façon carnet : déposé, utilisé pour le matériel, versé, reste en dépôt, 💸 Verser (partiel), 📲 renvoi du reçu, 📋 devis |
+| `DecorNoel.jsx` | 🎄 Le décor de Noël derrière la carte de connexion (boules, flocons, cadeaux) et son message ; règle des dates dans `lib/decorNoel.js` |
 | `recuDepotWhatsapp.js` | 📲 Le reçu de dépôt chantier envoyé du numéro BMI, toujours avec son PDF (💰 Ventes et 🏗 Dépôts) |
 | `avisAuChoix.js` | 📲 L'administrateur choisit par où part l'avis de salaire et l'avis d'avancement : WhatsApp BMI, son propre WhatsApp, ou Annuler |
 | `DemandesPrix.jsx` | 📨 Le cadre des demandes de prix dans 🚚 Fournisseurs : créer, PDF / WhatsApp, noter les offres, comparer, retenir → commandes |

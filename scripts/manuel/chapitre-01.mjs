@@ -54,7 +54,7 @@ export const CHAPITRE = {
     { titre: "Procédure pas à pas", blocs: [
       ["h3", "A. Se connecter"],
       ["etapes", [
-        { titre: "Ouvrir l'application", texte: "L'écran de connexion s'affiche, avec le logo de BMI." },
+        { titre: "Ouvrir l'application", texte: "L'écran de connexion s'affiche, avec le logo de BMI. **Du 20 décembre au 2 janvier**, un décor de Noël l'accompagne pour tout le monde (employés et clients) : des boules suspendues, des flocons, des cadeaux, et le message « BMI TOGO vous souhaite Joyeux Noël » au-dessus de la carte. Il disparaît tout seul le 3 janvier et ne gêne jamais la saisie." },
         { titre: "Champ « Utilisateur »", texte: "Taper son nom (« Votre nom »)." },
         { titre: "Champ « Mot de passe »", texte: "Taper son mot de passe. L'œil à droite du champ l'affiche ou le masque : utile sur un téléphone, pour vérifier une faute de frappe." },
         { titre: "« Se connecter »", texte: "Le bouton affiche « Connexion… » le temps de vérifier. Sur un téléphone, à ce moment, le téléphone peut demander l'autorisation d'afficher les notifications : répondre **Autoriser** pour recevoir les messages et les rappels de BMI." },

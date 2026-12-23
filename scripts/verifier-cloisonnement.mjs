@@ -21406,5 +21406,26 @@ titre("Les avis « à valider et à payer » et « sortie validée, à remettre 
   }
 }
 
+// 🎄 22/12/2026 — le décor de Noël de l'écran de connexion (« le fond de B, le message de C », « pour tous les utilisateurs »).
+{
+  titre("🎄 LE DÉCOR DE NOËL DE L'ÉCRAN DE CONNEXION (22/12/2026)");
+  mkdirSync(join("node_modules", ".cache"), { recursive: true });
+  const sD = join("node_modules", ".cache", `bmi-decor-noel-${process.pid}.mjs`);
+  await build({ entryPoints: ["src/lib/decorNoel.js"], bundle: true, format: "esm", platform: "node", outfile: sD, logLevel: "silent" });
+  const DN = await import(pathToFileURL(sD).href);
+  unlinkSync(sD);
+  test("★★ le décor ne s'affiche que du 20 décembre au 2 janvier (compris) : 19/12 non, 20/12 oui, 31/12 oui, 02/01 oui, 03/01 non, juillet non, une date illisible non",
+    !DN.decorNoelActif("2026-12-19") && DN.decorNoelActif("2026-12-20") && DN.decorNoelActif("2026-12-31") && DN.decorNoelActif("2027-01-01") && DN.decorNoelActif("2027-01-02")
+    && !DN.decorNoelActif("2027-01-03") && !DN.decorNoelActif("2026-07-10") && !DN.decorNoelActif("") && !DN.decorNoelActif("n'importe quoi"));
+  const lireF = (f) => readFileSync(f, "utf8");
+  const cx = lireF("src/screens/Connexion.jsx"), dn = lireF("src/components/DecorNoel.jsx"), cs = lireF("src/index.css");
+  test("★★ l'écran de connexion pose le décor DERRIÈRE la carte et le message AU-DESSUS, seulement dans la fenêtre de dates et si `DECOR_NOEL` est vrai ; sinon la carte seule, comme avant",
+    /const noel = DECOR_NOEL && decorNoelActif\(today\(\)\);/.test(cx) && /\{noel && <DecorNoel \/>\}/.test(cx) && /\{noel \? <div[^>]*><MessageNoel \/>\{carte\}<\/div> : carte\}/.test(cx) && /export const DECOR_NOEL = true;/.test(lireF("src/lib/constants.js")));
+  test("★★ le message s'adresse à TOUS (aucun mot « équipe »), et le décor est inoffensif : `pointer-events: none`, positions fixes (pas de hasard), animations coupées si l'appareil demande moins de mouvement",
+    !/équipe/i.test(JSON.stringify(DN.MESSAGE_NOEL)) && !/Math\.random/.test(dn) && /\.bmi-noel \{[^}]*pointer-events: none/.test(cs) && /prefers-reduced-motion: reduce\) \{\s*\.bmi-noel-fil/.test(cs));
+  test("★ la fenêtre de verrou et la page d'icônes n'ont pas le décor (l'écran de connexion seulement)", !/DecorNoel/.test(lireF("src/components/EcranVerrou.jsx")) && !/DecorNoel/.test(lireF("src/components/PageIcones.jsx")));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
+
 process.exit(ko === 0 ? 0 : 1);

@@ -67,7 +67,10 @@ export const SEED = {
 // Version affichée dans l'application, à côté du nom.
 // Elle permet de vérifier d'un coup d'œil QUELLE version tourne réellement
 // après un déploiement — sans avoir à deviner.
-export const VERSION = "2.101.901";
+// 🎄 Le décor de Noël de l'écran de connexion (22/12/2026) : du 20/12 au 02/01
+// seulement (lib/decorNoel.js). `false` le coupe pour de bon.
+export const DECOR_NOEL = true;
+export const VERSION = "2.101.902";
 
 // ⚡ LA CONNEXION RAPIDE (10/11/2026, Timo : « les 4… si un souci se passe à
 // l'usage, on revient à la vieille méthode »). Vrai : le téléphone ne refait

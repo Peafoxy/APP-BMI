@@ -7,8 +7,10 @@ import { useState, useEffect } from "react";
 import { accesFerme, messageAccesFerme } from "../lib/attestationSortie";
 import { estSansAcces, MESSAGE_SANS_ACCES } from "../lib/identiteClient";
 import { maintenantMs } from "../lib/horloge";
-import { LOGO, VERSION } from "../lib/constants";
-import { verifierMotDePasse, definirMotDePasse } from "../lib/core";
+import { LOGO, VERSION, DECOR_NOEL } from "../lib/constants";
+import { decorNoelActif } from "../lib/decorNoel";
+import { DecorNoel, MessageNoel } from "../components/DecorNoel";
+import { verifierMotDePasse, definirMotDePasse, today } from "../lib/core";
 import { memeIdentifiant } from "../lib/identiteClient.js";
 import { Field, inputCls } from "../components/ui";
 import { souhaitsDuJour } from "../lib/calculs";
@@ -303,8 +305,10 @@ export { Bulles };
 // (`children`).
 export function CarteAccueil({ decor, children, pied = null, className = "min-h-screen", sousTitre = "Espace de gestion — Lomé, Togo" }) {
   const { accueilTexte, accueilBadge, accueilFond, accueilImage, fondCadre, flou, bulles, couleurBulles, tailleImage, positionImage, pleinEcran } = decor;
-  return (
-    <FondAccueil decor={decor} className={className}>
+  // 🎄 22/12/2026 : du 20/12 au 02/01, le décor de Noël derrière la carte et
+  // le message au-dessus (lib/decorNoel.js).
+  const noel = DECOR_NOEL && decorNoelActif(today());
+  const carte = (
       <div
         className="relative z-10 overflow-hidden rounded-2xl p-6 w-full max-w-sm shadow-xl bg-no-repeat"
         style={{
@@ -349,6 +353,11 @@ export function CarteAccueil({ decor, children, pied = null, className = "min-h-
             inoffensif : il ne s'interpose jamais entre le doigt et un champ. */}
         {pied}
       </div>
+  );
+  return (
+    <FondAccueil decor={decor} className={className}>
+      {noel && <DecorNoel />}
+      {noel ? <div className="relative z-10 w-full max-w-sm flex flex-col items-center gap-3 py-4"><MessageNoel />{carte}</div> : carte}
     </FondAccueil>
   );
 }
