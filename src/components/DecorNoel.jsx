@@ -38,3 +38,27 @@ export function MessageNoel() {
     </div>
   );
 }
+
+// 🎄 LE BANDEAU DE NOËL DE L'ESPACE CLIENT (22/12/2026, « mets-le aussi dans
+// l'espace client ») : une carte autonome en haut de 🏠 Mon espace, avec ses
+// boules et ses flocons DEDANS (rien ne se pose sur le reste de l'écran). Mêmes
+// dates et même message que l'écran de connexion.
+const BOULES_BANDEAU = [{ x: 4, h: 26, c: "#dc2626", d: 0 }, { x: 11, h: 44, c: "#facc15", d: 0.6 }, { x: 89, h: 40, c: "#38bdf8", d: 0.3 }, { x: 96, h: 24, c: "#e11d48", d: 0.9 }];
+export function BandeauNoel() {
+  return (
+    <div className="relative overflow-hidden rounded-xl text-center px-12 py-5 text-white" data-bandeau-noel style={{ background: "linear-gradient(180deg,#0b2a6b,#1e3a8a)" }}>
+      <div className="bmi-noel" aria-hidden="true">
+        {BOULES_BANDEAU.map((b, i) => (
+          <span key={`b${i}`} className="bmi-noel-fil" style={{ left: `${b.x}%`, height: b.h, animationDelay: `${b.d}s` }}><i style={{ background: b.c }} /></span>
+        ))}
+        {FLOCONS.slice(0, 10).map((f, i) => (
+          <span key={`f${i}`} className="bmi-noel-flocon" style={{ left: `${f.x}%`, fontSize: f.s, animationDuration: `${f.t}s`, animationDelay: `${f.d}s` }}>❄</span>
+        ))}
+      </div>
+      <div className="relative" style={{ textShadow: "0 2px 10px rgba(0,0,0,.5)" }}>
+        <div className="text-xs tracking-[0.3em] text-amber-200">{MESSAGE_NOEL.haut}</div>
+        <div className="text-2xl font-extrabold">🎄 {MESSAGE_NOEL.titre} 🎁</div>
+      </div>
+    </div>
+  );
+}

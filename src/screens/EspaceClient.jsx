@@ -12,7 +12,9 @@ import { ZoneSignature } from "../components/ZoneSignature";
 import { Dimensionnement, TYPES_PORTAIL } from "./dimensionnement";
 import { ADRESSE_APP, chiffresTel } from "../lib/comptesClients";
 import { creerFilleulEnLigne } from "../supabaseClient";
-import { PAIEMENTS } from "../lib/constants";
+import { PAIEMENTS, DECOR_NOEL } from "../lib/constants";
+import { decorNoelActif } from "../lib/decorNoel";
+import { BandeauNoel } from "../components/DecorNoel";
 import { uid, fmt, fmtFcfa, today, dFR, telDigits, definirMotDePasse, totalVente, nouveauMessage, ouvrirWhatsAppApresAnnonce } from "../lib/core";
 import { soldeApresAcompte, echeancier, critiquePlan, resumePlan, prochaineEcheance, finDuMoisCourant, PLAN_EN_ATTENTE, PLAN_ACCEPTE, PLAN_REJETE } from "../lib/reglement";
 import { Field, inputCls, Panel, uAlert, uConfirm, uPrompt, Info } from "../components/ui";
@@ -437,6 +439,8 @@ export function EspaceClient({ db, profile, save, setTab, devisOuvertInitial = n
 
   return (
     <div className="space-y-4">
+      {/* 🎄 22/12/2026 : du 20/12 au 02/01, le bandeau de Noël (même règle que l'écran de connexion). */}
+      {DECOR_NOEL && decorNoelActif(today()) && <BandeauNoel />}
       {/* ═══════ CADEAU ═══════ */}
       {fiche?.cadeau && !fiche.cadeau.retire && (
         <div className="rounded-xl p-4 bg-pink-50 border-2 border-pink-300">

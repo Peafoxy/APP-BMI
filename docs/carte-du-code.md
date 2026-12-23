@@ -228,7 +228,7 @@ Si vous voyez une ligne fausse, c'est un défaut : on la corrige.
 | `CarteCaisse.jsx` | LA carte d'une caisse centrale (DG, BANQUE, comptable) |
 
 | `DepotsChantier.jsx` | 🏗 La pastille DÉPÔT CHANTIER du tableau de bord, façon carnet : déposé, utilisé pour le matériel, versé, reste en dépôt, 💸 Verser (partiel), 📲 renvoi du reçu, 📋 devis |
-| `DecorNoel.jsx` | 🎄 Le décor de Noël derrière la carte de connexion (boules, flocons, cadeaux) et son message ; règle des dates dans `lib/decorNoel.js` |
+| `DecorNoel.jsx` | 🎄 Le décor de Noël derrière la carte de connexion (boules, flocons, cadeaux), son message, et le bandeau de 🏠 Mon espace (client) ; règle des dates dans `lib/decorNoel.js` |
 | `recuDepotWhatsapp.js` | 📲 Le reçu de dépôt chantier envoyé du numéro BMI, toujours avec son PDF (💰 Ventes et 🏗 Dépôts) |
 | `avisAuChoix.js` | 📲 L'administrateur choisit par où part l'avis de salaire et l'avis d'avancement : WhatsApp BMI, son propre WhatsApp, ou Annuler |
 | `DemandesPrix.jsx` | 📨 Le cadre des demandes de prix dans 🚚 Fournisseurs : créer, PDF / WhatsApp, noter les offres, comparer, retenir → commandes |

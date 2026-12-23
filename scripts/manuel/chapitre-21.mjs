@@ -55,7 +55,7 @@ export const CHAPITRE = {
     // ── 3
     { titre: "Accès dans APP-BMI", blocs: [
       ["table", { entetes: ["Onglet du client", "Ce qu'on y trouve"], largeurs: [3100, 6200], lignes: [
-        ["🏠 Mon espace", "De haut en bas : 🎁 le cadeau (s'il y en a un), 🤝 le parrainage, 📋 Mes devis, 🏠 Bienvenue (sa fiche d'installation, son chef d'équipe, la réception), 🔑 Mon mot de passe."],
+        ["🏠 Mon espace", "De haut en bas : **du 20 décembre au 2 janvier, un bandeau « BMI TOGO vous souhaite Joyeux Noël »** (boules et flocons, il disparaît tout seul le 3 janvier), 🎁 le cadeau (s'il y en a un), 🤝 le parrainage, 📋 Mes devis, 🏠 Bienvenue (sa fiche d'installation, son chef d'équipe, la réception), 🔑 Mon mot de passe."],
         ["💬 Messages", "« 🛟 Écrire à BMI Togo » (son fil de support) et, s'il en a un, son chef d'équipe."],
         ["🔒 Mes données", "Ce que BMI garde sur lui, « 🖨 Télécharger mes données (PDF) », ses droits, « Demander une correction » / « Demander la suppression »."],
         ["📄 Mes contrats", "**N'apparaît que le jour où il a signé un premier contrat.**"],

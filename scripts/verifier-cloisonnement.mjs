@@ -21423,6 +21423,10 @@ titre("Les avis « à valider et à payer » et « sortie validée, à remettre 
     /const noel = DECOR_NOEL && decorNoelActif\(today\(\)\);/.test(cx) && /\{noel && <DecorNoel \/>\}/.test(cx) && /\{noel \? <div[^>]*><MessageNoel \/>\{carte\}<\/div> : carte\}/.test(cx) && /export const DECOR_NOEL = true;/.test(lireF("src/lib/constants.js")));
   test("★★ le message s'adresse à TOUS (aucun mot « équipe »), et le décor est inoffensif : `pointer-events: none`, positions fixes (pas de hasard), animations coupées si l'appareil demande moins de mouvement",
     !/équipe/i.test(JSON.stringify(DN.MESSAGE_NOEL)) && !/Math\.random/.test(dn) && /\.bmi-noel \{[^}]*pointer-events: none/.test(cs) && /prefers-reduced-motion: reduce\) \{\s*\.bmi-noel-fil/.test(cs));
+  const ec = lireF("src/screens/EspaceClient.jsx");
+  test("★★ l'ESPACE CLIENT porte le bandeau de Noël en tête de 🏠 Mon espace, sous la même règle (interrupteur + dates), AVANT le cadeau ; le bandeau est une carte autonome (ses boules et flocons restent dedans)",
+    /\{DECOR_NOEL && decorNoelActif\(today\(\)\) && <BandeauNoel \/>\}/.test(ec) && ec.indexOf("<BandeauNoel />") > 0 && ec.indexOf("<BandeauNoel />") < ec.indexOf("CADEAU ═")
+    && /data-bandeau-noel/.test(dn) && /relative overflow-hidden rounded-xl/.test(dn.slice(dn.indexOf("export function BandeauNoel"))));
   test("★ la fenêtre de verrou et la page d'icônes n'ont pas le décor (l'écran de connexion seulement)", !/DecorNoel/.test(lireF("src/components/EcranVerrou.jsx")) && !/DecorNoel/.test(lireF("src/components/PageIcones.jsx")));
 }
 
