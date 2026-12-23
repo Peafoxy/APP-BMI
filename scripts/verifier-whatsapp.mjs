@@ -4139,6 +4139,10 @@ titre("㊼ 📈 L'AVIS D'AVANCEMENT D'UN EMPLOYÉ (03/10/2026, « 3 avec montant
   test("★★★ « virement_salaire » et « avancement_employe » : l'administrateur CHOISIT — WhatsApp BMI, son téléphone (le texte complet prêt), ou Annuler (aucun avis) ; les autres rôles gardent l'envoi automatique",
     /if \(!envoi \|\| !peutEcrireDeSonNumero\(profile\)\) return "bmi";/.test(lireAC) && /return "annule";/.test(lireAC) && /envoyerWhatsApp\(tel, texteAvisAdministratif\(envoi\), uConfirm\)/.test(lireAC)
     && /choisirCanalAvis\(\{ envoi, tel: fiche\.tel/.test(calc) && /choisirCanalAvis\(\{ envoi, tel: u\.tel/.test(lire("src/screens/Utilisateurs.jsx")));
+  test("★★★ « Relancer » (💵 Salaires) donne le même choix : WhatsApp BMI, mon téléphone ou Annuler — le texte de la relance se recompose pour l'ouvrir chez l'administrateur, et la trace n'est écrite que si le message est parti du numéro BMI",
+    /choisirCanalAvis\(\{ envoi, tel: fiche\.tel/.test(lire("src/screens/Salaires.jsx")) && /if \(canal === "annule"\) return;/.test(lire("src/screens/Salaires.jsx")) && /if \(!r\.auto\) return;/.test(lire("src/screens/Salaires.jsx"))
+    && M5.texteAvisAdministratif({ modele: "rappel_confirmation_salaire", variables: ["AFERIKI", "décembre 2026", "50000", "23/12/2026", "Mobile Money"] }) === M5.texteRappelConfirmationSalaire(["AFERIKI", "décembre 2026", "50000", "23/12/2026", "Mobile Money"])
+    && M5.texteAvisAdministratif({ modele: "rappel_confirmation_salaire", variables: ["AFERIKI", "décembre 2026", "50000", "23/12/2026", "Mobile Money"] }).includes("AFERIKI"));
   test("★★ le texte complet d'un avis de salaire (avec ou sans crédit) et d'un avancement se recompose, trous remplis, pour l'ouvrir dans le WhatsApp de l'administrateur ; un autre modèle rend vide",
     M5.texteAvisAdministratif(M5.envoiAvancement({ employe: "ANGELE", tel: "90111111", ancien: 50000, nouveau: 60000, mois: "décembre 2026", motif: "mérite", fmt: f })).includes("ANGELE")
     && !/\{\{\d\}\}/.test(M5.texteAvisAdministratif(M5.envoiAvancement({ employe: "ANGELE", tel: "90111111", ancien: 50000, nouveau: 60000, mois: "décembre 2026", motif: "mérite", fmt: f })))
@@ -7573,7 +7577,7 @@ console.log("\n81 — ⏳ la relance d'un salaire payé pas encore confirmé re�
   const corpsB = ecr.slice(ecr.indexOf("const relancerConfirmation"), ecr.indexOf("const retirerUnePrime"));
   test("★★ « a » le bouton 📲 : administrateur, fiche FRAÎCHE, une QUESTION avant l'envoi, le mur = le compte de l'employé, la trace seulement si parti du numéro BMI",
     /refuserSaufAdmin\(profile/.test(corpsB) && /virementAConfirmer\(frais\)/.test(corpsB)
-    && corpsB.indexOf("uConfirm(") < corpsB.indexOf("envoyerModele(") && /espaceFormation: estCompteFormation\(db, fiche\)/.test(corpsB)
+    && corpsB.indexOf("choisirCanalAvis(") > 0 && corpsB.indexOf("choisirCanalAvis(") < corpsB.indexOf("envoyerModele(") /* RETOURNÉ le 22/12/2026 : la question est le CHOIX du canal */ && /espaceFormation: estCompteFormation\(db, fiche\)/.test(corpsB)
     && /if \(!r\.auto\) return;/.test(corpsB) && /virementAConfirmer\(v\) && <BoutonGeste icone="📲"[^>]*envoi/.test(ecr)); // RETOURNÉ le 19/11/2026 : un bouton écrit en mots (charte des listes)
   test("★ le repli = le texte du modèle, mot pour mot",
     M.texteRappelConfirmationSalaire(r3.envoi.variables).startsWith("Bonjour AKPOSSOGNA Kossiwa,") && /salaire du mois de octobre 2026 a été enregistré/.test(M.texteRappelConfirmationSalaire(r3.envoi.variables)) && /Montant : 60000 FCFA\nDate de paiement : 27\/10\/2026\nMode de paiement : Espèces/.test(M.texteRappelConfirmationSalaire(r3.envoi.variables)) && /Administration – BMI TOGO$/.test(M.texteRappelConfirmationSalaire(r3.envoi.variables)));

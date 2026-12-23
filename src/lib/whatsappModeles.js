@@ -2605,6 +2605,7 @@ export function envoiRappelAnniversaire({ administrateur, employes }) {
 // l'administrateur (22/12/2026 : avis de salaire, avis d'avancement) — le même
 // texte que chez Meta, trous remplis. "" pour un autre modèle.
 export function texteAvisAdministratif(envoi) {
+  if (envoi && envoi.modele === "rappel_confirmation_salaire") return texteRappelConfirmationSalaire(envoi.variables);
   const t = !envoi ? "" : envoi.modele === "virement_salaire" ? TEXTE_VIREMENT_SALAIRE : envoi.modele === "virement_salaire_credit" ? TEXTE_VIREMENT_SALAIRE_CREDIT : envoi.modele === "avancement_employe" ? TEXTE_AVANCEMENT : "";
   return t ? envoi.variables.reduce((x, v, i) => x.split(`{{${i + 1}}}`).join(v), t) : "";
 }

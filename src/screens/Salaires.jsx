@@ -3,6 +3,7 @@
 // validation des mois) et vue individuelle (Salaire : vendeurs,
 // gérants, magasiniers) avec bulletin imprimable.
 // ============================================================
+import { choisirCanalAvis } from "../components/avisAuChoix";
 import { useState, useEffect } from "react";
 import { SALARIES, BULLETIN_EMPLOYE_OUVERT, MESSAGE_BULLETIN_FERME, libelleCaisse } from "../lib/constants";
 import { uid, fmt, today, dFR, normPaiement, nouvelleDepense, heureCourte } from "../lib/core";
@@ -94,7 +95,13 @@ export function SalairesAdmin({ db, save, profile, moisInitial, employeDeplieIni
     if (!virementAConfirmer(frais)) { uAlert("Ce paiement est déjà confirmé reçu : il n'y a rien à relancer."); return; }
     const envoi = envoiRelanceSalaire(fiche, frais, { fmt, dFR });
     if (!envoi) { uAlert(`La fiche de ${fiche.nom} n'a pas de numéro : aucun message ne peut partir (👥 Utilisateurs → ⋯ Gérer → 📞).`); return; }
-    if (!await uConfirm(`Relancer ${fiche.nom_complet || fiche.nom} (${fiche.tel}) ?\n\nSalaire de ${libelleMoisFR(frais.mois)} : ${fmt(frais.montant)} payé le ${dFR(frais.date_envoi)}, pas encore confirmé reçu.\n\nLe message part du numéro WhatsApp BMI.`)) return;
+    // 22/12/2026 (capture Timo : « relancer ne demande plus s'il faut par WhatsApp
+    // sur téléphone ») : l'administrateur CHOISIT — WhatsApp BMI, son téléphone
+    // (le texte prêt), ou Annuler. La trace de la relance n'est écrite que si le
+    // message est parti du numéro BMI.
+    const canal = await choisirCanalAvis({ envoi, tel: fiche.tel, nom: fiche.nom_complet || fiche.nom, profile, detail: `Relance : salaire de ${libelleMoisFR(frais.mois)}, ${fmt(frais.montant)} payé le ${dFR(frais.date_envoi)}, pas encore confirmé reçu.` });
+    if (canal === "annule") return;
+    if (canal === "telephone") { uAlert("📱 Relance préparée dans votre WhatsApp : appuyez sur envoyer là-bas."); return; }
     const { envoyerModele, messagesAvecLigneEnvoi } = await import("../whatsapp.js");
     const r = await envoyerModele({
       tel: fiche.tel, modele: envoi.modele, variables: envoi.variables,
