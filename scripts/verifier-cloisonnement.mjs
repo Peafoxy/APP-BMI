@@ -21470,6 +21470,19 @@ titre("Les avis « à valider et à payer » et « sortie validée, à remettre 
   test("★ la fenêtre de verrou et la page d'icônes n'ont pas le décor (l'écran de connexion seulement)", !/DecorNoel/.test(lireF("src/components/EcranVerrou.jsx")) && !/DecorNoel/.test(lireF("src/components/PageIcones.jsx")));
 }
 
+// ── 24/12/2026 (VALDO) : l'avis d'affectation se RENVOIE, et celui qui ne l'a pas reçu est DIT ──
+{
+  const ciA = readFileSync("src/screens/ClientsInstalles.jsx", "utf8");
+  const renv = ciA.slice(ciA.indexOf("const renvoyerAvisAffectation = async"), ciA.indexOf("// ---- LE CHEF DE CHANTIER DÉCLARE"));
+  const avisFn = ciA.slice(ciA.indexOf("const envoyerAvisAffectation = async"), ciA.indexOf("const renvoyerAvisAffectation"));
+  test("★★ « 📲 Renvoyer l'avis d'affectation » : droit revérifié DANS le geste, fiche relue sur db FRAÎCHE, chantier programmé et en cours seulement, choix équipe entière ou un membre, SANS changer la date ni l'équipe (aucun save), par LA même fonction d'envoi",
+    /refuserSaufRoles\(profile, ROLES_PROGRAMMATION/.test(renv) && /db\.clients_installes \|\| \[\]\)\.find\(\(x\) => x\.id === c0\.id\)/.test(renv) && /date_installation/.test(renv) && /"en_cours"/.test(renv)
+    && /uChoix\(/.test(renv) && /envoyerAvisAffectation\(c, c\.date_installation, c\.equipe \|\| \[\], cibles, \[\]\)/.test(renv) && !/save\(/.test(renv));
+  test("★★ le bouton est posé sous la programmation d'un chantier déjà programmé", /c\.date_installation && \(\s*<BoutonEnvoi onClick=\{\(\) => renvoyerAvisAffectation\(c\)\}/.test(ciA));
+  test("★★ la confirmation de la programmation DIT celui qui n'a rien reçu (déjà dans l'équipe, date inchangée) au lieu de se taire",
+    /prevenus\.has\(e\.user_id\)/.test(avisFn) && /n'a pas reçu de nouvel avis : déjà dans l'équipe, date inchangée/.test(avisFn) && /Renvoyer l'avis d'affectation/.test(avisFn));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 
 process.exit(ko === 0 ? 0 : 1);

@@ -574,7 +574,37 @@ export function ClientsInstalles({ db, save, profile, isAdmin, dossierInitial = 
       const fiche = ficheParId(db.users, e.user_id);
       await envoyer(e, envoiChangementAffectation({ technicien: fiche?.nom_complet || e.nom, chantier: c, changement: phrase }), { titre: "Avis de changement", sujet: "L'avis de changement" });
     }
+    // 24/12/2026 (VALDO, « lance les deux ») : celui qui n'a rien reçu est
+    // DIT, avec la raison — jamais un silence. Déjà dans l'équipe, date
+    // inchangée : la règle ne renvoie l'avis qu'aux nouveaux, au nouveau chef
+    // et à un changement de date ; « 📲 Renvoyer l'avis » le fait à la main.
+    const prevenus = new Set([...principal, ...changements.map((x) => x.e)].map((e) => e.user_id));
+    for (const e of equipe) {
+      if (!e || !e.user_id || e.prime_employe || prevenus.has(e.user_id)) continue;
+      phrases.push(`ℹ️ ${e.nom} n'a pas reçu de nouvel avis : déjà dans l'équipe, date inchangée. S'il ne l'a jamais reçu, utilisez « 📲 Renvoyer l'avis d'affectation ».`);
+    }
     return phrases;
+  };
+
+  // 📲 RENVOYER L'AVIS D'AFFECTATION (24/12/2026, VALDO : programmé avant que
+  // son numéro soit saisi, jamais prévenu, et la règle ne renvoie rien à un
+  // membre déjà dans l'équipe). Mêmes personnes que la programmation, droit
+  // revérifié ICI sur la fiche FRAÎCHE ; ni la date ni l'équipe ne bougent.
+  const renvoyerAvisAffectation = async (c0) => {
+    if (refuserSaufRoles(profile, ROLES_PROGRAMMATION, "Renvoyer l'avis d'affectation")) return;
+    const c = (db.clients_installes || []).find((x) => x.id === c0.id);
+    if (!c || !c.date_installation) { uAlert("Ce chantier n'est pas encore programmé."); return; }
+    if ((c.statut || "en_cours") !== "en_cours") { uAlert("Ce chantier n'est plus en cours : l'avis ne se renvoie pas."); return; }
+    const membres = (c.equipe || []).filter((e) => e && e.user_id && !e.prime_employe);
+    if (!membres.length) { uAlert("Aucun technicien n'est affecté à ce chantier."); return; }
+    const TOUS = "👥 Toute l'équipe";
+    const libelles = membres.map((e) => `${e.chef ? "⭐ " : ""}${e.nom}`);
+    const choix = await uChoix(`Renvoyer l'avis d'affectation de ${c.prenom || ""} ${c.nom} (${dFR(c.date_installation)}) à qui ?\n\nIl part du numéro WhatsApp BMI. Ni la date ni l'équipe ne changent.`, [TOUS, ...libelles]);
+    if (!choix) return;
+    const cibles = choix === TOUS ? membres : membres.filter((e, i) => libelles[i] === choix);
+    if (!cibles.length) return;
+    const phrases = await envoyerAvisAffectation(c, c.date_installation, c.equipe || [], cibles, []);
+    uAlert(phrases.length ? phrases.join("\n") : "Rien n'est parti : vérifiez 📲 WhatsApp (modèle pas encore approuvé, ou conversation en formation).");
   };
 
   // ---- LE CHEF DE CHANTIER DÉCLARE LES TRAVAUX TERMINÉS ----
@@ -1401,6 +1431,9 @@ export function ClientsInstalles({ db, save, profile, isAdmin, dossierInitial = 
                 <button onClick={() => enregistrerProgrammation(c)} className="mt-3 px-5 py-2 rounded-lg bg-purple-700 text-white font-bold text-sm hover:bg-purple-800">
                   {c.date_installation ? "✅ Mettre à jour la programmation" : "✅ Programmer l'installation"}
                 </button>
+                {c.date_installation && (
+                  <BoutonEnvoi onClick={() => renvoyerAvisAffectation(c)} data-renvoyer-avis-affectation className="mt-3 ml-2 px-4 py-2 rounded-lg border border-purple-300 bg-white text-purple-800 font-bold text-sm hover:bg-purple-50" libelleEnvoi="⏳ Envoi…">📲 Renvoyer l'avis d'affectation</BoutonEnvoi>
+                )}
               </CarteRepliable>
               </div>
             )}
