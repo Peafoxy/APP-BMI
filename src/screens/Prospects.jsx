@@ -268,7 +268,7 @@ export function Prospects({ db, save, profile, isAdmin, onPreparerDevis, onVoirD
 
     // 29/09/2026 (« C a ») : le prénom est OBLIGATOIRE à la création d'un
     // compte client. Il ne change ni l'identifiant ni le mot de passe.
-    const prenomSaisi = p.prenom || await uPrompt(`Prénom de « ${p.nom} » ?\n\nIl est demandé pour créer son compte client.`, "");
+    const prenomSaisi = p.prenom || await uPrompt(`Prénom de « ${p.nom} » ?\n\nFacultatif : laissez vide si vous ne le connaissez pas.`, "");
     if (prenomSaisi === null) return;
     const refusPrenom = critiquePrenom(prenomSaisi);
     if (refusPrenom) { uAlert(refusPrenom); return; }

@@ -583,7 +583,7 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
     if (refus) { await uAlert(refus); return; }
     const nom = await uPrompt("Nom du client (modifiable) :", fiche.nom_base || fiche.nom || "");
     if (nom === null) return;
-    const prenom = await uPrompt("Prénom du client (obligatoire pour son compte) :", fiche.prenom || "");
+    const prenom = await uPrompt("Prénom du client (facultatif) :", fiche.prenom || "");
     if (prenom === null) return;
     const tel = await uPrompt("Numéro WhatsApp du client (modifiable) :", fiche.tel || "");
     if (tel === null) return;

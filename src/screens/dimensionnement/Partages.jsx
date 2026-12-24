@@ -1062,7 +1062,7 @@ export async function resoudreClientDevis(db, clientDevis, nouvClient, profile, 
     // brouillon n'en a pas : on le DEMANDE au lieu de refuser.
     let prenom = nettoyerPrenom(nouvClient.prenom);
     if (!prenom) {
-      const saisi = await uPrompt(`Prénom de ${nom.toUpperCase()} ?\n\nIl est demandé pour son compte client.`, "");
+      const saisi = await uPrompt(`Prénom de ${nom.toUpperCase()} ?\n\nFacultatif : laissez vide si vous ne le connaissez pas.`, "");
       if (saisi === null) return null;
       prenom = nettoyerPrenom(saisi);
       const refusPrenom = critiquePrenom(prenom);

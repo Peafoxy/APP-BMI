@@ -119,7 +119,7 @@ export const CHAPITRE = {
       ["h3", "B. Créer une fiche à la main"],
       ["etapes", [
         { titre: "Remplir l'identité", texte: "Nom, Prénom, Numéro, Type d'installation (Solaire résidentiel, Solaire commercial, Pompage solaire, Éclairage public, Kit autonome, Autre), dates, garantie en mois (24 d'office)." },
-        { titre: "Le compte client", texte: "Choisir un compte libre dans « 🔑 Compte client », ou **+ Créer** : le prénom est obligatoire, les accès partent au client (chapitre 3). Sans compte, l'application prévient : il n'aura pas d'espace client, mais **il signera quand même le PV** par le lien WhatsApp." },
+        { titre: "Le compte client", texte: "Choisir un compte libre dans « 🔑 Compte client », ou **+ Créer** : le prénom est facultatif, les accès partent au client (chapitre 3). Sans compte, l'application prévient : il n'aura pas d'espace client, mais **il signera quand même le PV** par le lien WhatsApp." },
         { titre: "La vente rattachée (facultatif)", texte: "Choisir la vente : le matériel posé se remplit tout seul, et le compte du client est cherché. Seules les ventes de l'espace regardé sont proposées." },
         { titre: "Localisation et adresse formelle", texte: "Le quartier et un repère ; **📍 Choisir sur la carte** pour la position. L'**adresse formelle** (numéro, rue, ville) est celle du PV : **sans elle, le lien de signature ne part pas.**" },
         { titre: "Équipe prévue et matériel", texte: "Cocher les techniciens, désigner le chef ⭐ ; ajouter le matériel posé avec quantité et numéro de série. Puis **Enregistrer le client**." },

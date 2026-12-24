@@ -14902,7 +14902,7 @@ titre("🏢 Le prénom du client et l'entreprise qu'il représente — son répo
   unlinkSync(sortieCE);
   const srcCE = readFileSync("src/lib/clientEntreprise.js", "utf8");
   test("la règle ne dépend de rien (lisible par Node)", !/^import /m.test(srcCE));
-  test("★ « C a » : le prénom est exigé pour un compte client", CE.critiquePrenom("  ") !== "" && CE.critiquePrenom("Ama") === "");
+  test("★ 24/12/2026 (« b partout ») : le prénom est FACULTATIF — jamais un refus, vide ou rempli ; sans prénom le compte garde son nom seul", CE.critiquePrenom("  ") === "" && CE.critiquePrenom("Ama") === "" && !("prenom" in CE.champsCompteClient("PIERRE", "  ", null)) && CE.champsCompteClient("PIERRE", "Ama", null).nom_complet === "PIERRE Ama");
   const form = { actif: true, nom: "solar sarl", tel: "22 22 11 00", nif: "1000123", rccm: "tg-lom-2020" };
   test("★ une case cochée SANS nom d'entreprise est refusée ; téléphone, NIF et RCCM restent facultatifs",
     CE.critiqueEntreprise({ ...form, nom: "" }) !== "" && CE.critiqueEntreprise({ actif: true, nom: "X" }) === "" && CE.critiqueEntreprise({ ...form, actif: false, nom: "" }) === "");
@@ -21453,8 +21453,8 @@ titre("Les avis « à valider et à payer » et « sortie validée, à remettre 
     && rChg.fiche.nom !== "98346187" && await CC.verifierMotDePasse(CC.motDePasseConnu(rChg.fiche), rChg.fiche));
   const rDouble = await SC.ouvrirEspaceDeLaFiche(base, comptes, fermee, { nom: "MR ZORRO", prenom: "Marc", tel: "+228 55 66 77 88" }, "TIMO");
   const rSansPrenom = await SC.ouvrirEspaceDeLaFiche(base, comptes, fermee, { nom: "MR ZORRO", prenom: "", tel: "98346187" }, "TIMO");
-  test("★★ refusés, dits : le numéro d'un AUTRE compte (on rattache à la place), un prénom absent (obligatoire pour un compte client), un numéro trop court",
-    /existe déjà/.test(rDouble.refus || "") && /Rattacher/.test(rDouble.refus) && !!rSansPrenom.refus && !!(await SC.ouvrirEspaceDeLaFiche(base, comptes, fermee, { nom: "X", prenom: "Y", tel: "12" }, "TIMO")).refus);
+  test("★★ refusés, dits : le numéro d'un AUTRE compte (on rattache à la place), un numéro trop court (le prénom absent passe : facultatif depuis le 24/12/2026)",
+    /existe déjà/.test(rDouble.refus || "") && /Rattacher/.test(rDouble.refus) && !rSansPrenom.refus && !!rSansPrenom.fiche && !!(await SC.ouvrirEspaceDeLaFiche(base, comptes, fermee, { nom: "X", prenom: "Y", tel: "12" }, "TIMO")).refus);
   const rat = SC.rattacherDevisACompte(base, comptes, { deId: "u1", devisId: "dv1", versId: "u2" }, "TIMO", "2026-12-22");
   test("★★ rattacher (LIBRE : le numéro n'a pas à correspondre) : le devis passe dans le compte choisi avec sa trace, la fiche vide est retirée, la commande du devis suit",
     !!rat.db && rat.db.users.find((u) => u.id === "u2").devis.length === 1 && rat.db.users.find((u) => u.id === "u2").devis[0].rattache.par === "TIMO"

@@ -186,9 +186,9 @@ export function ClientsInstalles({ db, save, profile, isAdmin, dossierInitial = 
       return;
     }
 
-    // 29/09/2026 (« C a ») : le prénom est OBLIGATOIRE pour un compte client.
+    // 29/09/2026 (« C a ») : le prénom est FACULTATIF (24/12/2026).
     const refusPrenom = critiquePrenom(f.prenom);
-    if (refusPrenom) { uAlert(`${refusPrenom}\n\nRenseignez la case « Prénom » de la fiche.`); return; }
+    if (refusPrenom) { uAlert(refusPrenom); return; }
 
     const identifiant = identifiantClient(db, nom, tel);
     const { motDePasse } = await resoudreMotDePasseClient(db, nom, tel);

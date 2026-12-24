@@ -29,9 +29,12 @@ const propre = (s) => String(s || "").trim().replace(/\s+/g, " ");
 
 export const nettoyerPrenom = (p) => propre(p);
 
-// C « a » : obligatoire à la création d'un compte client.
+// 24/12/2026 (« b partout ») : le prénom est FACULTATIF. RETOURNE « C a » du
+// 29/09 (obligatoire à la création d'un compte client). La règle reste une
+// fonction : les écrans l'appellent toujours, elle ne refuse plus rien.
 export function critiquePrenom(prenom) {
-  return nettoyerPrenom(prenom) ? "" : "Indiquez le prénom du client.";
+  void prenom;
+  return "";
 }
 
 // « NOM Prénom » — le nom en capitales (comme partout), le prénom tel quel.
