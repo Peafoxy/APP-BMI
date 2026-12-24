@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Login } from "./screens/Connexion";
 import { PageIcones, LibelleOnglet, ColonneIcones } from "./components/PageIcones";
 import { THEME_CLAIR, THEME_SOMBRE, THEMES, LIBELLES_THEME, themeDe, themeApplique, critiqueChoixTheme, LIBELLES_ANIMATION, animationActive, critiqueChoixAnimation } from "./lib/modeSombre";
+import { PastilleAutresNotifs } from "./components/PastilleAutresNotifs";
 import { ACCUEIL, INTERFACE_BARRE, INTERFACE_ICONES, INTERFACE_COLONNE, INTERFACES, aQuelqueChoseEnAttente, LIBELLES_INTERFACE, interfaceDe, interfaceImposee, critiqueChoixInterface, couleurFondIcones, texteClairSurIcones, FOND_ICONES } from "./lib/pageIcones";
 import { Dashboard } from "./screens/Dashboard";
 import { Ventes } from "./screens/Ventes";
@@ -1608,6 +1609,7 @@ export default function App() {
               💬 +{nonLus}
             </button>
           )}
+          <PastilleAutresNotifs onglets={tabsAutorises} onOuvrir={setTab} />
         </span>
       )}
       {sync.erreur && <span className="text-[10px] text-red-400 max-w-[260px] truncate" title={sync.erreur}>⚠ {sync.erreur}</span>}
@@ -2050,6 +2052,7 @@ export default function App() {
                   💬 +{nonLus}
                 </button>
               )}
+              <PastilleAutresNotifs onglets={tabsAutorises} onOuvrir={setTab} />
               {/* 🕓 Timo (14/10/2026) : l'heure du serveur, à gauche de « Verrouiller » (ordinateur). */}
               <span className="hidden lg:inline"><HeureServeur sombre avecDate /></span>
               {/* Téléphone (Timo, 09/09/2026) : juste le cadenas, sur la ligne du titre. */}
@@ -2211,6 +2214,7 @@ export default function App() {
                 💬 +{nonLus}
               </button>
             )}
+            <PastilleAutresNotifs onglets={tabsAutorises} onOuvrir={setTab} />
             {/* Téléphone (Timo, 09/09/2026) : juste le cadenas, sur la ligne du titre. */}
             <button onClick={verrouiller} className="shrink-0 px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-base leading-none" aria-label="Verrouiller la session" title="Verrouiller la session maintenant">🔐</button>
           </div>

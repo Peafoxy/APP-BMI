@@ -34,6 +34,20 @@ export function decomposerLibelle(libelle) {
     : { icone: "", nom: reste, nombre };
 }
 
+// 🔔 24/12/2026 (Timo, « la 🔔 unique avec la liste ») : les chiffres en attente
+// des AUTRES onglets (tous sauf 💬 Messages, qui a sa propre pastille), lus
+// dans les libellés déjà calculés — jamais un second calcul. `onglets` =
+// [[id, libellé], …] des onglets que le rôle a le droit d'ouvrir.
+export function attentesDesAutresOnglets(onglets) {
+  const lignes = [];
+  for (const [id, libelle] of onglets || []) {
+    if (id === "messages" || id === ACCUEIL) continue;
+    const { icone, nom, nombre } = decomposerLibelle(libelle);
+    if (nombre > 0) lignes.push({ id, icone, nom, nombre });
+  }
+  return { lignes, total: lignes.reduce((t, l) => t + l.nombre, 0) };
+}
+
 // Le fond PÂLE de chaque icône (variante « 1 », 06/11/2026) : une couleur par
 // métier, pour qu'un domaine se repère d'un coup d'œil. Ni rouge (refusé) ni
 // violet (la formation). Un onglet inconnu prend le gris bleuté.

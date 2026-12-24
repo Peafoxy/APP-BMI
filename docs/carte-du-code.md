@@ -225,6 +225,7 @@ Si vous voyez une ligne fausse, c'est un défaut : on la corrige.
 | `AchatsChantier.jsx` | 🏗 La case « Chantier » de 💰 Ventes et la liste des achats pour les chantiers |
 | `EcranVerrou.jsx` | La fenêtre du verrou d'inactivité |
 | `HeureServeur.jsx` | « 🕓 Heure serveur » dans la barre du haut (ordinateur), entre le nom de l'onglet et « Verrouiller » — son propre minuteur |
+| `PastilleAutresNotifs.jsx` | « 🔔 +N » à côté de « 💬 +N » dans les en-têtes : la somme des chiffres des autres onglets, et la liste qui ouvre l'onglet au clic |
 | `ZoneSignature.jsx` | LA zone de signature (les quatre emplacements) |
 | `CarteCaisse.jsx` | LA carte d'une caisse centrale (DG, BANQUE, comptable) |
 

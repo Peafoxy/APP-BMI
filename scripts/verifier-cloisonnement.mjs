@@ -8416,6 +8416,17 @@ titre("☰ L'ordre des onglets, au choix de chacun — appui long et on déplace
     test("★ decomposerLibelle : l'emoji devient l'icône, « (N) » la pastille, le reste le nom ; sans emoji le nom reste entier",
       d1.icone === "💬" && d1.nom === "Messages" && d1.nombre === 3 && d2.icone === "📋" && d2.nom === "Tous les devis" && d2.nombre === 0
       && d3.icone === "" && d3.nom === "Sans icône" && d3.nombre === 12 && Pi.decomposerLibelle("⚙ Paramètres").nom === "Paramètres");
+    {
+      const at = Pi.attentesDesAutresOnglets([["messages", "💬 Messages (10)"], ["whatsapp", "📲 WhatsApp (3)"], ["commandes", "🧾 Commandes (2)"], ["caisse", "🔒 Caisse"], ["accueil", "Accueil (9)"]]);
+      const rien = Pi.attentesDesAutresOnglets([["messages", "💬 Messages (4)"], ["caisse", "🔒 Caisse"]]);
+      test("★★ 🔔 les autres chiffres en attente (24/12/2026) : tous sauf 💬 Messages (sa propre pastille) et l'accueil, la somme, le nom sans le chiffre ; rien à signaler = total 0",
+        at.total === 5 && at.lignes.length === 2 && at.lignes[0].id === "whatsapp" && at.lignes[0].nom === "WhatsApp" && at.lignes[0].icone === "📲" && at.lignes[0].nombre === 3 && rien.total === 0 && rien.lignes.length === 0 && Pi.attentesDesAutresOnglets(null).total === 0);
+      const appP = readFileSync("src/App.jsx", "utf8"), compP = readFileSync("src/components/PastilleAutresNotifs.jsx", "utf8");
+      test("★★ la 🔔 est posée À CÔTÉ de 💬 dans les TROIS en-têtes (barre latérale, en-tête unique, en-tête de la barre), sur les onglets que le rôle ouvre (tabsAutorises), un clic ouvre l'onglet (setTab)",
+        (appP.match(/<PastilleAutresNotifs onglets=\{tabsAutorises\} onOuvrir=\{setTab\} \/>/g) || []).length === 3 && /import \{ PastilleAutresNotifs \}/.test(appP));
+      test("★★ la liste est un menu posé hors de l'en-tête (portail, jamais coupé), se ferme à Échap / clic ailleurs / défilement, garde ses couleurs en mode sombre, et ne calcule rien elle-même (règle de pageIcones)",
+        /createPortal/.test(compP) && /Escape/.test(compP) && /data-garder-clair/.test(compP) && /attentesDesAutresOnglets\(onglets\)/.test(compP) && !/\.filter\(|reduce\(/.test(compP.replace(/\/\/.*$/gm, "")));
+    }
     test("★ chaque icône a son fond pâle (un onglet inconnu le gris bleuté) — ni rouge ni violet",
       Pi.couleurIcone("ventes") === "#dbeafe" && Pi.couleurIcone("caisse") === "#dcfce7" && Pi.couleurIcone("inconnu") === Pi.COULEUR_ICONE_DEFAUT && Pi.ACCUEIL === "accueil");
     const c = [{ x: 50, y: 50 }, { x: 150, y: 50 }, { x: 250, y: 50 }, { x: 50, y: 150 }, { x: 150, y: 150 }];
