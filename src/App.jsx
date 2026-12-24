@@ -6,6 +6,9 @@ import { Login } from "./screens/Connexion";
 import { PageIcones, LibelleOnglet, ColonneIcones } from "./components/PageIcones";
 import { THEME_CLAIR, THEME_SOMBRE, THEMES, LIBELLES_THEME, themeDe, themeApplique, critiqueChoixTheme, LIBELLES_ANIMATION, animationActive, critiqueChoixAnimation } from "./lib/modeSombre";
 import { PastilleAutresNotifs } from "./components/PastilleAutresNotifs";
+import { depensesAValider } from "./lib/validationDepenses";
+import { versementsAValiderParDG } from "./lib/versements";
+import { demandesAAutoriser } from "./lib/autorisationRemise";
 import { ACCUEIL, INTERFACE_BARRE, INTERFACE_ICONES, INTERFACE_COLONNE, INTERFACES, aQuelqueChoseEnAttente, LIBELLES_INTERFACE, interfaceDe, interfaceImposee, critiqueChoixInterface, couleurFondIcones, texteClairSurIcones, FOND_ICONES } from "./lib/pageIcones";
 import { Dashboard } from "./screens/Dashboard";
 import { Ventes } from "./screens/Ventes";
@@ -1348,6 +1351,20 @@ export default function App() {
 
   const nonLus = compterNonLus(db, profile);
   const labelMessages = `💬 Messages${nonLus ? ` (${nonLus})` : ""}`;
+  // 🔔 24/12/2026 (Timo : « dépense à valider, versement disponible : rien dans
+  // la notification ») : ces trois attentes n'avaient PAS de chiffre sur leur
+  // onglet, donc ni pastille ni 🔔. Elles reprennent LES listes des écrans
+  // (jamais un second calcul), sur les boutiques de l'espace REGARDÉ (le mur,
+  // `boutiquesVisibles`), toutes boutiques confondues : le DG (administrateur
+  // principal) valide dépenses et versements ; tout administrateur autorise
+  // les remises. Les autres rôles : 0.
+  const boutiquesAttentes = (profile?.role === "admin") ? boutiquesVisibles(db, profile, db.boutiques || []) : [];
+  const nbDepensesDG = estAdminPrincipal(db, profile) ? depensesAValider(db, boutiquesAttentes.map((b) => b.nom)).length : 0;
+  const nbVersementsDG = estAdminPrincipal(db, profile) ? versementsAValiderParDG(db, boutiquesAttentes.map((b) => b.nom)).length : 0;
+  const nbRemisesAutoriser = boutiquesAttentes.length ? demandesAAutoriser(boutiquesAttentes).length : 0;
+  const labelDepenses = `📤 Dépenses${nbDepensesDG ? ` (${nbDepensesDG})` : ""}`;
+  const labelCaisse = `🔒 Caisse${nbVersementsDG ? ` (${nbVersementsDG})` : ""}`;
+  const labelVentes = `💰 Ventes${nbRemisesAutoriser ? ` (${nbRemisesAutoriser})` : ""}`;
   // ⚠⚠ LE COMPTEUR EST CE QUI REND LA SÉPARATION SANS DANGER (20/09/2026) :
   // une conversation WhatsApp se FERME toute seule au bout de 24 h. Derrière
   // un onglet qu'on ne regarde pas, la fenêtre passerait sans que personne
@@ -1404,7 +1421,7 @@ export default function App() {
     .filter((r) => r.statut === STATUT_A_VENIR && r.date === today() && personnesDuRdv(r).includes(profile.id)).length;
   const labelRdv = `📅 Rendez-vous${rdvDuJour ? ` (${rdvDuJour})` : ""}`;
   const tabs = isAdmin
-    ? [["dashboard", "📊 Tableau de bord"], ["rentabilite", "📈 Rentabilité"], ["ventes", "💰 Ventes"], ["commandes", labelCommandes], ["dimensionnement", "☀️ Dimensionnement"], ["tous_devis", labelTousDevis], ["contrats", "📄 Contrats"], ["depenses", "📤 Dépenses"], ["chez_comptable", "🧾 Chez le comptable"], ["dettes", "🧾 Dettes"], ["clients", "👤 Clients"], ["caisse", "🔒 Caisse"], ["stocks", labelStocksAdmin], ["fournisseurs", "🚚 Fournisseurs"], ["commerciaux", "🎯 Commerciaux"], ["equipe", labelEquipe], ["prospects", "🧲 Prospects"], ["parc", labelParc], ["travaux", "🛠 Travaux à crédit"], ["outillage", labelOutillage], ["rendez_vous", labelRdv], ["appels_offres", "📑 AO"], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["salaires", "💵 Salaires"], ["users", labelUsers], ["historique", "🕘 Historique"], ["parametres", "⚙ Paramètres"]]
+    ? [["dashboard", "📊 Tableau de bord"], ["rentabilite", "📈 Rentabilité"], ["ventes", labelVentes], ["commandes", labelCommandes], ["dimensionnement", "☀️ Dimensionnement"], ["tous_devis", labelTousDevis], ["contrats", "📄 Contrats"], ["depenses", labelDepenses], ["chez_comptable", "🧾 Chez le comptable"], ["dettes", "🧾 Dettes"], ["clients", "👤 Clients"], ["caisse", labelCaisse], ["stocks", labelStocksAdmin], ["fournisseurs", "🚚 Fournisseurs"], ["commerciaux", "🎯 Commerciaux"], ["equipe", labelEquipe], ["prospects", "🧲 Prospects"], ["parc", labelParc], ["travaux", "🛠 Travaux à crédit"], ["outillage", labelOutillage], ["rendez_vous", labelRdv], ["appels_offres", "📑 AO"], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["salaires", "💵 Salaires"], ["users", labelUsers], ["historique", "🕘 Historique"], ["parametres", "⚙ Paramètres"]]
     // ⚠ Le comptable N'A PAS 📲 WhatsApp (Timo, 20/09/2026, « 2a ») : l'onglet
     // était resté ici et s'ouvrait vide. Trouvé le 01/10/2026 en écrivant son
     // guide ; un contrôle compare désormais ces lignes à ONGLETS_ROLE.
@@ -1412,19 +1429,19 @@ export default function App() {
     // seule (garde dans save()), ✅ Tâches pour les gérants, ses rendez-vous,
     // ses messages et WhatsApp. Pas la paie des autres (« B a »).
     : isAssistant
-    ? [["dashboard", "📊 Tableau de bord"], ["taches", labelTaches], ["ventes", "💰 Ventes"], ["commandes", labelCommandes], ["tous_devis", labelTousDevis], ["dettes", "🧾 Dettes"], ["clients", "👤 Clients"], ["caisse", "🔒 Caisse"], ["stocks", "📦 Stocks"], ["fournisseurs", "🚚 Fournisseurs"], ["depenses", "📤 Dépenses"], ["parc", labelParc], ["rendez_vous", labelRdv], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["salaire", labelSalaire], ["primes_recues", "💰 Primes reçues"]]
+    ? [["dashboard", "📊 Tableau de bord"], ["taches", labelTaches], ["ventes", labelVentes], ["commandes", labelCommandes], ["tous_devis", labelTousDevis], ["dettes", "🧾 Dettes"], ["clients", "👤 Clients"], ["caisse", labelCaisse], ["stocks", "📦 Stocks"], ["fournisseurs", "🚚 Fournisseurs"], ["depenses", labelDepenses], ["parc", labelParc], ["rendez_vous", labelRdv], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["salaire", labelSalaire], ["primes_recues", "💰 Primes reçues"]]
     : isComptable
-    ? [["dashboard", "📊 Tableau de bord"], ["rentabilite", "📈 Rentabilité"], ["depenses", "📤 Dépenses"], ["chez_comptable", "🧾 Chez le comptable"], ["dettes", "🧾 Dettes"], ["caisse", "🔒 Caisse"], ["stocks", "📦 Stocks"], ["clients", "👤 Clients"], ["historique", "🕘 Historique"], ["rendez_vous", labelRdv], ["messages", labelMessages], ["salaire", labelSalaire], ["primes_recues", "💰 Primes reçues"], ["nouveau_client", "🙋 Créer un client"]]
+    ? [["dashboard", "📊 Tableau de bord"], ["rentabilite", "📈 Rentabilité"], ["depenses", labelDepenses], ["chez_comptable", "🧾 Chez le comptable"], ["dettes", "🧾 Dettes"], ["caisse", labelCaisse], ["stocks", "📦 Stocks"], ["clients", "👤 Clients"], ["historique", "🕘 Historique"], ["rendez_vous", labelRdv], ["messages", labelMessages], ["salaire", labelSalaire], ["primes_recues", "💰 Primes reçues"], ["nouveau_client", "🙋 Créer un client"]]
     : isRespCom
-    ? [["equipe", labelMonEquipe], ["ventes", "💰 Ventes"], ["prospects", "🧲 Prospects"], ["taches", labelTaches], ["parc", labelParc], ["dimensionnement", "☀️ Dimensionnement"], ["tous_devis", labelTousDevis], ["contrats", "📄 Contrats"], ["rendez_vous", labelRdv], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["commission", "💵 Ma commission"], ["salaire", labelSalaire], ["primes_recues", "💰 Primes reçues"], ["nouveau_client", "🙋 Créer un client"]]
+    ? [["equipe", labelMonEquipe], ["ventes", labelVentes], ["prospects", "🧲 Prospects"], ["taches", labelTaches], ["parc", labelParc], ["dimensionnement", "☀️ Dimensionnement"], ["tous_devis", labelTousDevis], ["contrats", "📄 Contrats"], ["rendez_vous", labelRdv], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["commission", "💵 Ma commission"], ["salaire", labelSalaire], ["primes_recues", "💰 Primes reçues"], ["nouveau_client", "🙋 Créer un client"]]
     : (isCommercial || isTechnicien)
-    ? [["commande", "🛒 Nouvelle commande"], ["dimensionnement", "☀️ Dimensionnement"], ["tous_devis", labelTousDevis], ["prospects", "🧲 Prospects"], ["parc", "🏠 Clients installés"], ["taches", labelTaches], ["rendez_vous", labelRdv], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["commission", "💵 Ma commission"], ["nouveau_client", "🙋 Créer un client"], ...(estChefEquipe(db, profile) ? [["equipe", labelMonEquipe]] : []), ...(isTechnicien ? [["outillage", labelOutillage]] : []), ...(isTechnicien ? [["depenses", "📤 Dépenses"]] : []), ...(isTechnicien ? [["primes_recues", "💰 Primes reçues"]] : []), ["contrats", "📄 Contrats"]]
+    ? [["commande", "🛒 Nouvelle commande"], ["dimensionnement", "☀️ Dimensionnement"], ["tous_devis", labelTousDevis], ["prospects", "🧲 Prospects"], ["parc", "🏠 Clients installés"], ["taches", labelTaches], ["rendez_vous", labelRdv], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["commission", "💵 Ma commission"], ["nouveau_client", "🙋 Créer un client"], ...(estChefEquipe(db, profile) ? [["equipe", labelMonEquipe]] : []), ...(isTechnicien ? [["outillage", labelOutillage]] : []), ...(isTechnicien ? [["depenses", labelDepenses]] : []), ...(isTechnicien ? [["primes_recues", "💰 Primes reçues"]] : []), ["contrats", "📄 Contrats"]]
     : isTechnicienBMI
-    ? [["dimensionnement", "☀️ Dimensionnement"], ["tous_devis", labelTousDevis], ["contrats", "📄 Contrats"], ["parc", "🏠 Clients installés"], ["prospects", "🧲 Prospects"], ["taches", labelTaches], ...(estChefEquipe(db, profile) ? [["equipe", labelMonEquipe]] : []), ["outillage", labelOutillage], ["commission", "💵 Ma commission"], ["rendez_vous", labelRdv], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["salaire", labelSalaire], ["primes_recues", "💰 Primes reçues"], ["nouveau_client", "🙋 Créer un client"], ["depenses", "📤 Dépenses"]]
+    ? [["dimensionnement", "☀️ Dimensionnement"], ["tous_devis", labelTousDevis], ["contrats", "📄 Contrats"], ["parc", "🏠 Clients installés"], ["prospects", "🧲 Prospects"], ["taches", labelTaches], ...(estChefEquipe(db, profile) ? [["equipe", labelMonEquipe]] : []), ["outillage", labelOutillage], ["commission", "💵 Ma commission"], ["rendez_vous", labelRdv], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["salaire", labelSalaire], ["primes_recues", "💰 Primes reçues"], ["nouveau_client", "🙋 Créer un client"], ["depenses", labelDepenses]]
     : isMagasinier
     ? [["stocks", "📦 Stocks"], ["salaire", labelSalaire], ["primes_recues", "💰 Primes reçues"], ["rendez_vous", labelRdv], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["nouveau_client", "🙋 Créer un client"], ["travaux", "🛠 Travaux à crédit"], ["outillage", labelOutillage]]
     : isGerant
-    ? [["ventes", "💰 Ventes"], ["commandes", labelCommandes], ["dimensionnement", "☀️ Dimensionnement"], ["tous_devis", labelTousDevis], ["contrats", "📄 Contrats"], ["stocks", "📦 Stocks"], ["transfert", labelTransfert], ["depenses", "📤 Dépenses"], ["dettes", "🧾 Dettes"], ["clients", "👤 Clients"], ["caisse", "🔒 Caisse"], ["fournisseurs", "🚚 Fournisseurs"], ["equipe", labelMonEquipe], ["taches", labelTaches], ["salaire", labelSalaire], ["primes_recues", "💰 Primes reçues"], ["rendez_vous", labelRdv], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["nouveau_client", "🙋 Créer un client"], ["travaux", "🛠 Travaux à crédit"], ["primes_remises", "💰 Primes remises"]]
+    ? [["ventes", labelVentes], ["commandes", labelCommandes], ["dimensionnement", "☀️ Dimensionnement"], ["tous_devis", labelTousDevis], ["contrats", "📄 Contrats"], ["stocks", "📦 Stocks"], ["transfert", labelTransfert], ["depenses", labelDepenses], ["dettes", "🧾 Dettes"], ["clients", "👤 Clients"], ["caisse", labelCaisse], ["fournisseurs", "🚚 Fournisseurs"], ["equipe", labelMonEquipe], ["taches", labelTaches], ["salaire", labelSalaire], ["primes_recues", "💰 Primes reçues"], ["rendez_vous", labelRdv], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["nouveau_client", "🙋 Créer un client"], ["travaux", "🛠 Travaux à crédit"], ["primes_remises", "💰 Primes remises"]]
     : isClient
     ? [["espace_client", "🏠 Mon espace"], ["messages", labelMessages], ["mes_donnees", "🔒 Mes données"]]
     // ⚠ "parc" (Clients installés) ajouté au menu vendeur — demande Timo :
@@ -1439,7 +1456,7 @@ export default function App() {
     // ne fait jamais le versement ni dépense ; ici c'est le gérant aussi qui
     // vend ». Il garde 🔒 Caisse : la clôture reste son geste (règle du
     // 09/09/2026, « comment la clôture peut être impossible à un vendeur ? »).
-    : [["ventes", "💰 Ventes"], ["commandes", labelCommandes], ["dimensionnement", "☀️ Dimensionnement"], ["tous_devis", labelTousDevis], ["ravitaillement", labelRavitaillement], ["parc", labelParc], ["travaux", "🛠 Travaux à crédit"], ["dettes", "🧾 Dettes"], ["clients", "👤 Clients"], ["caisse", "🔒 Caisse"], ["salaire", labelSalaire], ["primes_recues", "💰 Primes reçues"], ["rendez_vous", labelRdv], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["nouveau_client", "🙋 Créer un client"], ["primes_remises", "💰 Primes remises"], ["contrats", "📄 Contrats"]];
+    : [["ventes", labelVentes], ["commandes", labelCommandes], ["dimensionnement", "☀️ Dimensionnement"], ["tous_devis", labelTousDevis], ["ravitaillement", labelRavitaillement], ["parc", labelParc], ["travaux", "🛠 Travaux à crédit"], ["dettes", "🧾 Dettes"], ["clients", "👤 Clients"], ["caisse", labelCaisse], ["salaire", labelSalaire], ["primes_recues", "💰 Primes reçues"], ["rendez_vous", labelRdv], ["messages", labelMessages], ["whatsapp", labelWhatsapp], ["nouveau_client", "🙋 Créer un client"], ["primes_remises", "💰 Primes remises"], ["contrats", "📄 Contrats"]];
 
   // Tout utilisateur qui amène un client voit son onglet « Ma commission »
   // 🎁 …et tout employé qui a reçu une PRIME DE CHANTIER (07/10/2026) : c'est

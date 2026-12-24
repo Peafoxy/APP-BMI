@@ -6202,7 +6202,7 @@ titre("L'onglet 🔁 Transfert n'est plus au vendeur (Timo, 09/09/2026 : « reti
   // bouton qui ne commande rien se retire : l'onglet part du menu vendeur,
   // le gérant le garde, et le geste reste verrouillé aux trois rôles.
   const app = readFileSync("src/App.jsx", "utf8");
-  const lignesMenus = app.split("\n").filter((l) => /\["ventes", "💰 Ventes"\]/.test(l));
+  const lignesMenus = app.split("\n").filter((l) => /\["ventes", labelVentes\]/.test(l));
   const menuVendeur = lignesMenus.find((l) => /\["ravitaillement", labelRavitaillement\]/.test(l) && /\["primes_remises"/.test(l));
   const menuGerant = lignesMenus.find((l) => /\["fournisseurs", "🚚 Fournisseurs"\]/.test(l) && !/\["dashboard"/.test(l));
   test("★ le menu du vendeur n'a plus l'onglet « transfert » ; celui du gérant l'a toujours",
@@ -8427,6 +8427,15 @@ titre("☰ L'ordre des onglets, au choix de chacun — appui long et on déplace
       test("★★ la liste est un menu posé hors de l'en-tête (portail, jamais coupé), se ferme à Échap / clic ailleurs / défilement, garde ses couleurs en mode sombre, et ne calcule rien elle-même (règle de pageIcones)",
         /createPortal/.test(compP) && /Escape/.test(compP) && /data-garder-clair/.test(compP) && /attentesDesAutresOnglets\(onglets\)/.test(compP) && !/\.filter\(|reduce\(/.test(compP.replace(/\/\/.*$/gm, "")));
     }
+    {
+      const appA = readFileSync("src/App.jsx", "utf8");
+      test("★★ 🔔 les trois attentes SANS chiffre jusque-là (24/12/2026) : dépenses et versements à valider par le DG (📤 Dépenses, 🔒 Caisse — administrateur principal), remises à autoriser (💰 Ventes — administrateur) ; LES listes des écrans, sur les boutiques de l'espace regardé, jamais un second calcul ; chaque onglet de chaque rôle passe par le libellé chiffré",
+        /depensesAValider\(db, boutiquesAttentes\.map/.test(appA) && /versementsAValiderParDG\(db, boutiquesAttentes\.map/.test(appA) && /demandesAAutoriser\(boutiquesAttentes\)/.test(appA)
+        && /boutiquesAttentes = \(profile\?\.role === "admin"\) \? boutiquesVisibles\(db, profile, db\.boutiques \|\| \[\]\)/.test(appA) && (appA.match(/estAdminPrincipal\(db, profile\) \? (?:depensesAValider|versementsAValiderParDG)/g) || []).length === 2
+        && /const labelDepenses = `📤 Dépenses\$\{nbDepensesDG \?/.test(appA) && /const labelCaisse = `🔒 Caisse\$\{nbVersementsDG \?/.test(appA) && /const labelVentes = `💰 Ventes\$\{nbRemisesAutoriser \?/.test(appA)
+        && !/\["depenses", "📤 Dépenses"\]|\["caisse", "🔒 Caisse"\]|\["ventes", "💰 Ventes"\]/.test(appA)
+        && (appA.match(/\["depenses", labelDepenses\]/g) || []).length >= 1 && (appA.match(/\["caisse", labelCaisse\]/g) || []).length >= 1 && (appA.match(/\["ventes", labelVentes\]/g) || []).length >= 1);
+    }
     test("★ chaque icône a son fond pâle (un onglet inconnu le gris bleuté) — ni rouge ni violet",
       Pi.couleurIcone("ventes") === "#dbeafe" && Pi.couleurIcone("caisse") === "#dcfce7" && Pi.couleurIcone("inconnu") === Pi.COULEUR_ICONE_DEFAUT && Pi.ACCUEIL === "accueil");
     const c = [{ x: 50, y: 50 }, { x: 150, y: 50 }, { x: 250, y: 50 }, { x: 50, y: 150 }, { x: 150, y: 150 }];
@@ -10504,7 +10513,7 @@ titre("📤 Dépenses ouvert aux techniciens : leurs propres dépenses seulement
   const calD = readFileSync("src/lib/calculs.js", "utf8"), appD = readFileSync("src/App.jsx", "utf8"), dpD = readFileSync("src/screens/Depenses.jsx", "utf8");
   test("★ l'onglet est dans ONGLETS_ROLE pour technicien et technicien_bmi, dans leurs menus d'App (pas dans celui du commercial), et l'écran filtre par depensesVisibles avec le titre « Mes dépenses »",
     /^  technicien: \[.*"depenses"[,\]]/m.test(calD) && /^  technicien_bmi: \[.*"depenses"[,\]]/m.test(calD) && !/^  commercial: \[.*"depenses"/m.test(calD)
-    && /\.\.\.\(isTechnicien \? \[\["depenses", "📤 Dépenses"\]\] : \[\]\)/.test(appD) && /\["parc", "🏠 Clients installés"\].*\["depenses", "📤 Dépenses"\]\]/.test(appD)
+    && /\.\.\.\(isTechnicien \? \[\["depenses", labelDepenses\]\] : \[\]\)/.test(appD) && /\["parc", "🏠 Clients installés"\].*\["depenses", labelDepenses\]\]/.test(appD)
     && /const liste = depensesVisibles\(\(db\.depenses \|\| \[\]\)\.filter\(\(x\) => x\.boutique === boutique\s+&& \(x\.categorie === CATEGORIE_PRET_PERSONNEL \|\| x\.categorie === CATEGORIE_RENDU_ECHANGE \|\| x\.categorie === CATEGORIE_REMBOURSEMENT \|\| horsVersements\(\[x\]\)\.length === 1\)\), profile\);/ /* RETOURNÉ le 03/10/2026 : les prêts au personnel restent dans la liste ; RETOURNÉ le 14/10/2026 : l'argent rendu sur un échange aussi, puis sur une reprise */.test(dpD) && /\{mesSeules \? "Mes dépenses" : "Dépenses"\}/.test(dpD));
 }
 
@@ -11071,12 +11080,12 @@ titre("📦 Transfert de stock : la boutique qui reçoit VALIDE, l'article ne bo
   // vérifiait le tiroir, l'enveloppe n'était JAMAIS comptée par personne.
   {
     const appE = readFileSync("src/App.jsx", "utf8");
-    const vendeurE = (appE.match(/: \[\["ventes", "💰 Ventes"\], \["commandes", labelCommandes\][^\n]*\["primes_remises"[^\n]*\];/) || [""])[0];
+    const vendeurE = (appE.match(/: \[\["ventes", labelVentes\], \["commandes", labelCommandes\][^\n]*\["primes_remises"[^\n]*\];/) || [""])[0];
     test("★ le VENDEUR n'a plus l'onglet 📤 Dépenses (« il ne fait jamais le versement ni dépense ») — mais il GARDE 🔒 Caisse : la clôture reste son geste (règle du 09/09/2026)",
-      vendeurE.length > 0 && !/\["depenses", "📤 Dépenses"\]/.test(vendeurE) && /\["caisse", "🔒 Caisse"\]/.test(vendeurE) && /\["ventes", "💰 Ventes"\]/.test(vendeurE)
+      vendeurE.length > 0 && !/\["depenses", labelDepenses\]/.test(vendeurE) && /\["caisse", labelCaisse\]/.test(vendeurE) && /\["ventes", labelVentes\]/.test(vendeurE)
       // …et il reste là où il doit être : admin, comptable, gérant, techniciens.
       // RETOURNÉ le 01/11/2026 : ×6, l'assistant(e) de direction la LIT.
-      && (appE.match(/\["depenses", "📤 Dépenses"\]/g) || []).length === 6);
+      && (appE.match(/\["depenses", labelDepenses\]/g) || []).length === 6);
     const caE = readFileSync("src/screens/Caisse.jsx", "utf8");
     // ⚠ RETOURNÉ dans la journée du 15/09/2026. Le comptage obligatoire de
     // l'enveloppe a été posé puis RETIRÉ sur décision de Timo : « enlève cette
@@ -15753,7 +15762,7 @@ titre("📘 Les guides par poste suivent les VRAIS onglets de leur poste (01/10/
   const app = readFileSync("src/App.jsx", "utf8");
   const BRANCHE = {
     admin: /const tabs = isAdmin\n\s*\? (\[\[[^\n]*)/,
-    vendeur: /\n\s*: (\[\["ventes", "💰 Ventes"\][^\n]*)/,
+    vendeur: /\n\s*: (\[\["ventes", labelVentes\][^\n]*)/,
     gerant: /isGerant\n\s*\? (\[\[[^\n]*)/,
     magasinier: /isMagasinier\n\s*\? (\[\[[^\n]*)/,
     comptable: /isComptable\n\s*\? (\[\[[^\n]*)/,
