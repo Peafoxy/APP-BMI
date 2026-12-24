@@ -216,6 +216,25 @@ export function Whatsapp({ db, save, profile, cleInitiale = null, rechercheIniti
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tousConvs.length]);
 
+  // ✓ « Tout marquer comme lu » (24/12/2026, Timo) : les messages non lus de
+  // MES conversations lisibles — jamais une ligne grisée (confiée à un autre :
+  // elle ne porte rien), jamais mes propres messages. Même écriture que
+  // l'ouverture d'une conversation (`lu_par`). 150 messages au plus par appui :
+  // le serveur refuse un lot de plus de 200 opérations ; au-delà on le dit.
+  const LOT_MAX_LU = 150;
+  const toutMarquerLu = () => {
+    const aLire = [];
+    for (const c of tousConvs) {
+      if (c.verrouillee) continue;
+      for (const m of filWa(messages, c.cle)) if (m.de_id !== profile.id && !(m.lu_par || []).includes(profile.id)) aLire.push(m.id);
+    }
+    if (!aLire.length) return;
+    const ids = new Set(aLire.slice(0, LOT_MAX_LU));
+    save({ ...db, messages: messages.map((m) => (ids.has(m.id) ? { ...m, lu_par: [...(m.lu_par || []), profile.id] } : m)) });
+    if (aLire.length > LOT_MAX_LU) uAlert(`${ids.size} messages marqués comme lus. Il en reste ${aLire.length - ids.size} : appuyez encore une fois.`);
+  };
+  const nonLusTotal = tousConvs.reduce((n, c) => n + nonLusPour(c), 0);
+
   const ouvrir = (c) => {
     // ⚠ REVÉRIFIÉ DANS LE GESTE, comme partout : l'écran grise la ligne,
     // mais c'est ici qu'on refuse — et le refus NOMME la personne à qui la
@@ -764,6 +783,11 @@ export function Whatsapp({ db, save, profile, cleInitiale = null, rechercheIniti
                 <button key={v} onClick={() => setFiltre(v)} data-filtre={v}
                   className={`px-3 py-1 rounded-full text-xs font-semibold border ${filtre === v ? "bg-[#d9fdd3] border-[#d9fdd3] text-[#0b5c4a]" : "bg-white border-slate-300 text-slate-600 hover:bg-slate-50"}`}>{l}</button>
               ))}
+              {nonLusTotal > 0 && (
+                <button onClick={toutMarquerLu} data-tout-marquer-lu
+                  className="px-3 py-1 rounded-full text-xs font-semibold border border-[#0b5c4a] text-[#0b5c4a] bg-white hover:bg-[#d9fdd3]"
+                  title="Marque comme lus tous les messages non lus de vos conversations">✓ Tout marquer comme lu ({nonLusTotal})</button>
+              )}
             </div>
           </div>
         )}

@@ -3213,6 +3213,13 @@ test("★★ l'écran rendu : les 25 conversations de moins de 3 mois restent TO
 test("★★ « b1 » : les NON LUES passent en `toujoursVisibles` (jamais archivées), rangées par date avec les autres ; plus de bloc « Nouveaux messages »",
   /toujoursVisibles=\{liste\.nonLues\}/.test(ecranWa) && /archivesEnHaut/.test(ecranWa) && !/data-whatsapp="nouveaux"/.test(ecranWa)
   && /data-filtre=\{v\}/.test(ecranWa) && /\["nonlues", `Non lues/.test(ecranWa) && /Attendent un conseiller/.test(ecranWa));
+{
+  const corpsLu = ecranWa.slice(ecranWa.indexOf("const toutMarquerLu = () =>"), ecranWa.indexOf("const nonLusTotal"));
+  test("★★ « ✓ Tout marquer comme lu » (24/12/2026) : seulement les messages des conversations NON grisées, jamais les miens ni ceux déjà lus (lu_par), en UNE écriture de 150 messages au plus (le serveur refuse plus de 200), la suite dite ; bouton seulement s'il y a du non lu",
+    /if \(c\.verrouillee\) continue;/.test(corpsLu) && /m\.de_id !== profile\.id && !\(m\.lu_par \|\| \[\]\)\.includes\(profile\.id\)/.test(corpsLu) && /LOT_MAX_LU = 150/.test(ecranWa) && /aLire\.slice\(0, LOT_MAX_LU\)/.test(corpsLu)
+    && (corpsLu.match(/save\(/g) || []).length === 1 && /lu_par: \[\.\.\.\(m\.lu_par \|\| \[\]\), profile\.id\]/.test(corpsLu) && /Il en reste/.test(corpsLu)
+    && /nonLusTotal > 0 && \(\s*<button onClick=\{toutMarquerLu\} data-tout-marquer-lu/.test(ecranWa));
+}
 test("★ l'écran passe la CONVERSATION à l'archivage (it.wa), jamais son seul identifiant (it.conv)",
   /dateDe=\{\(it\) => derniereActivite\(it\.wa\)\}/.test(ecranWa) && !/derniereActivite\(it\.conv\)/.test(ecranWa));
 }
