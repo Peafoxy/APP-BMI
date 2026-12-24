@@ -8419,8 +8419,9 @@ titre("☰ L'ordre des onglets, au choix de chacun — appui long et on déplace
     {
       const at = Pi.attentesDesAutresOnglets([["messages", "💬 Messages (10)"], ["whatsapp", "📲 WhatsApp (3)"], ["commandes", "🧾 Commandes (2)"], ["caisse", "🔒 Caisse"], ["accueil", "Accueil (9)"]]);
       const rien = Pi.attentesDesAutresOnglets([["messages", "💬 Messages (4)"], ["caisse", "🔒 Caisse"]]);
-      test("★★ 🔔 les autres chiffres en attente (24/12/2026) : tous sauf 💬 Messages (sa propre pastille) et l'accueil, la somme, le nom sans le chiffre ; rien à signaler = total 0",
-        at.total === 5 && at.lignes.length === 2 && at.lignes[0].id === "whatsapp" && at.lignes[0].nom === "WhatsApp" && at.lignes[0].icone === "📲" && at.lignes[0].nombre === 3 && rien.total === 0 && rien.lignes.length === 0 && Pi.attentesDesAutresOnglets(null).total === 0);
+      test("★★ 🔔 TOUS les chiffres en attente (24/12/2026, messages compris : « pas eux à part ») : tous les onglets sauf l'accueil, la somme, le nom sans le chiffre ; rien à signaler = total 0",
+        at.total === 15 && at.lignes.length === 3 && at.lignes[0].id === "messages" && at.lignes[0].nombre === 10 && at.lignes[1].id === "whatsapp" && at.lignes[1].nom === "WhatsApp" && at.lignes[1].icone === "📲" && at.lignes[1].nombre === 3 && rien.total === 4 && rien.lignes.length === 1 && Pi.attentesDesAutresOnglets([["caisse", "🔒 Caisse"]]).total === 0 && Pi.attentesDesAutresOnglets(null).total === 0);
+      test("★★ plus de pastille 💬 à part dans les en-têtes : les messages non lus passent par la 🔔", !/💬 \+\{nonLus\}/.test(readFileSync("src/App.jsx", "utf8")));
       const appP = readFileSync("src/App.jsx", "utf8"), compP = readFileSync("src/components/PastilleAutresNotifs.jsx", "utf8");
       test("★★ la 🔔 est posée À CÔTÉ de 💬 dans les TROIS en-têtes (barre latérale, en-tête unique, en-tête de la barre), sur les onglets que le rôle ouvre (tabsAutorises), un clic ouvre l'onglet (setTab)",
         (appP.match(/<PastilleAutresNotifs onglets=\{tabsAutorises\} onOuvrir=\{setTab\} \/>/g) || []).length === 3 && /import \{ PastilleAutresNotifs \}/.test(appP));

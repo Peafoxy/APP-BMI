@@ -34,14 +34,15 @@ export function decomposerLibelle(libelle) {
     : { icone: "", nom: reste, nombre };
 }
 
-// 🔔 24/12/2026 (Timo, « la 🔔 unique avec la liste ») : les chiffres en attente
-// des AUTRES onglets (tous sauf 💬 Messages, qui a sa propre pastille), lus
+// 🔔 24/12/2026 (Timo, « la 🔔 unique avec la liste », puis « ramener les
+// messages aussi dans la cloche, pas eux à part ») : les chiffres en attente
+// de TOUS les onglets, 💬 Messages compris (plus de pastille 💬 à part), lus
 // dans les libellés déjà calculés — jamais un second calcul. `onglets` =
 // [[id, libellé], …] des onglets que le rôle a le droit d'ouvrir.
 export function attentesDesAutresOnglets(onglets) {
   const lignes = [];
   for (const [id, libelle] of onglets || []) {
-    if (id === "messages" || id === ACCUEIL) continue;
+    if (id === ACCUEIL) continue;
     const { icone, nom, nombre } = decomposerLibelle(libelle);
     if (nombre > 0) lignes.push({ id, icone, nom, nombre });
   }

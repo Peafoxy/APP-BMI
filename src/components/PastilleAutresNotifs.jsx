@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { attentesDesAutresOnglets } from "../lib/pageIcones";
 
-// 🔔 LES AUTRES CHIFFRES EN ATTENTE, À CÔTÉ DE « 💬 +N » (Timo, 24/12/2026,
+// 🔔 TOUS LES CHIFFRES EN ATTENTE, MESSAGES COMPRIS (plus de « 💬 +N » à part) (Timo, 24/12/2026,
 // « la 🔔 unique avec la liste »). Une seule pastille « 🔔 +N » (la somme des
 // chiffres des autres onglets que le rôle peut ouvrir) ; un clic ouvre la
 // liste « 📲 WhatsApp 3 · 🧾 Commandes 2 … », un clic sur une ligne ouvre
@@ -61,7 +61,7 @@ export function PastilleAutresNotifs({ onglets, onOuvrir }) {
     <span data-autres-notifs className="shrink-0 inline-flex">
       <button ref={bouton} onClick={basculer} data-pastille-autres-notifs
         className="inline-flex items-center gap-0.5 text-[10px] font-bold text-white bg-orange-600 rounded-full px-1.5 py-0.5"
-        title={`${total} chose${total > 1 ? "s" : ""} en attente dans d'autres onglets — cliquez pour la liste`}>
+        title={`${total} chose${total > 1 ? "s" : ""} en attente (messages, dépenses à valider, etc.) — cliquez pour la liste`}>
         🔔 +{total}
       </button>
       {typeof document !== "undefined" && liste ? createPortal(liste, document.body) : liste}

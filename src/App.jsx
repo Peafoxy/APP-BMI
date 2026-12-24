@@ -1617,15 +1617,6 @@ export default function App() {
       {profile?.nom && (
         <span className="inline-flex items-center gap-1.5">
           <span className="text-xs font-bold text-orange-500 [text-shadow:0_0_6px_rgba(249,115,22,0.95),0_0_14px_rgba(249,115,22,0.6)]">{profile.nom}</span>
-          {nonLus > 0 && (
-            <button
-              onClick={() => setTab("messages")}
-              className="inline-flex items-center gap-0.5 text-[10px] font-bold text-white bg-red-600 rounded-full px-1.5 py-0.5 animate-pulse"
-              title={`${nonLus} message${nonLus > 1 ? "s" : ""} non lu${nonLus > 1 ? "s" : ""}`}
-            >
-              💬 +{nonLus}
-            </button>
-          )}
           <PastilleAutresNotifs onglets={tabsAutorises} onOuvrir={setTab} />
         </span>
       )}
@@ -2064,11 +2055,6 @@ export default function App() {
                   🎓 Formation
                 </span>
               )}
-              {nonLus > 0 && (
-                <button onClick={() => setTab("messages")} className="shrink-0 inline-flex items-center gap-0.5 text-[10px] font-bold text-white bg-red-600 rounded-full px-1.5 py-0.5 animate-pulse" title={`${nonLus} message${nonLus > 1 ? "s" : ""} non lu${nonLus > 1 ? "s" : ""}`}>
-                  💬 +{nonLus}
-                </button>
-              )}
               <PastilleAutresNotifs onglets={tabsAutorises} onOuvrir={setTab} />
               {/* 🕓 Timo (14/10/2026) : l'heure du serveur, à gauche de « Verrouiller » (ordinateur). */}
               <span className="hidden lg:inline"><HeureServeur sombre avecDate /></span>
@@ -2225,11 +2211,6 @@ export default function App() {
                     title="Vous regardez l'espace d'entraînement. Pour en changer : ⚙ Paramètres.">
                 🎓 Formation
               </span>
-            )}
-            {nonLus > 0 && (
-              <button onClick={() => setTab("messages")} className="shrink-0 inline-flex items-center gap-0.5 text-[10px] font-bold text-white bg-red-600 rounded-full px-1.5 py-0.5 animate-pulse" title={`${nonLus} message${nonLus > 1 ? "s" : ""} non lu${nonLus > 1 ? "s" : ""}`}>
-                💬 +{nonLus}
-              </button>
             )}
             <PastilleAutresNotifs onglets={tabsAutorises} onOuvrir={setTab} />
             {/* Téléphone (Timo, 09/09/2026) : juste le cadenas, sur la ligne du titre. */}
