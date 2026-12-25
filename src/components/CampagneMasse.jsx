@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Field, inputCls, uAlert, uConfirm } from "./ui";
+import { Field, inputCls, uAlert, uConfirm, BoutonEnvoi } from "./ui";
 import { utilisateursDeLEspace, filtreEspaceAffichage } from "../lib/calculs";
 import { today, fmt } from "../lib/core";
 import { preparerFichier, deposerImageCampagne, envoyerLotCampagne } from "../whatsapp";
@@ -145,10 +145,11 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
         )}
 
         {erreur && <div className="rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm p-2" data-erreur-campagne>{erreur}</div>}
-        <button onClick={envoyer} disabled={enCours} data-envoyer-campagne
+        {/* ⏳ Grisé dès l'APPUI (question comprise), pas seulement pendant l'envoi : un double appui n'ouvre pas deux envois (BoutonEnvoi, la règle des boutons qui envoient). */}
+        <BoutonEnvoi onClick={() => envoyer()} disabled={enCours} data-envoyer-campagne libelleEnvoi="⏳ Envoi en cours…"
           className="w-full px-4 py-2.5 rounded-lg bg-[#008069] text-white font-bold hover:bg-[#006e5a] disabled:opacity-50">
-          {enCours ? "⏳ Envoi en cours…" : `📣 Envoyer à ${Number.isFinite(n) ? n : 0} personne${n > 1 ? "s" : ""}`}
-        </button>
+          {`📣 Envoyer à ${Number.isFinite(n) ? n : 0} personne${n > 1 ? "s" : ""}`}
+        </BoutonEnvoi>
       </div>
     </div>
   );
