@@ -8406,6 +8406,9 @@ titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de Y
     p0.lotConseille === 20 && p0.restants.length === 500 && p0.coutRestant === 7000 && p0.joursRestants === 3
     && p1.dejaEnvoyes === 150 && p1.restants.length === 350 && p1.resteAujourdhui === 50 && p1.lotConseille === 50
     && p2.resteAujourdhui === 200 && p2.lotConseille === 200);
+  const pOffre = C.planCampagne({ destinataires: grands, messages: lignes(150), id: C.idCampagne("offre_image", "Noël 2026"), jour: "2026-12-25" });
+  test("★★★ UN AUTRE MESSAGE = UNE AUTRE CAMPAGNE (Timo, 25/12/2026 : « si je prends le modèle offres, ça devrait rester 233 ») : 150 vœux déjà partis ne retirent personne de la liste de l'offre, même sous le même nom ; seule la limite du JOUR est commune",
+    pOffre.dejaEnvoyes === 0 && pOffre.restants.length === 500 && pOffre.resteAujourdhui === 50 && p1.restants.length === 350);
   test("★★ le lot demandé est borné : au plus ce qui reste aujourd'hui, au plus ce qu'il reste à envoyer, au moins 1",
     C.critiqueLot(p1, 60) !== "" && C.critiqueLot(p1, 50) === "" && C.critiqueLot(p1, 0) !== "" && C.critiqueLot(p2, 201) !== ""
     && C.critiqueLot(C.planCampagne({ destinataires: grands.slice(0, 3), messages: [], id, jour: "2026-12-25" }), 5) !== "");
@@ -8475,12 +8478,12 @@ titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de Y
       const RS = await import("react-dom/server"), Re = (await import("react")).default;
       const principalR = { id: "u-timo", nom: "TIMO", role: "admin", admin_principal: true };
       const dbG = { users: [principalR, { id: "c1", role: "client", nom: "AMA", nom_base: "AMA", tel: "90112233" }, { id: "e1", role: "vendeur", nom: "KOSSI", tel: "90000003" }], boutiques: [{ nom: "BMI DEMAKPOE" }], ventes: [{ boutique: "BMI DEMAKPOE", tel: "90000004", client: "ACHETEUR" }], prospects: [], messages: [] };
-      const htmlG = RS.renderToString(Re.createElement(CM.CampagneMasse, { db: dbG, profile: principalR, save() {}, onFermer() {} }));
-      const htmlN = RS.renderToString(Re.createElement(CM.CampagneMasse, { db: { users: [principalR], boutiques: [], messages: [] }, profile: principalR, save() {}, onFermer() {} }));
-      const sg = htmlG.replace(/<!-- -->/g, ""), sn = htmlN.replace(/<!-- -->/g, "");
-      test("★★★ L'ÉCRAN RENDU : l'aperçu dit le nombre de personnes (l'employé écarté), le reste, le coût et le petit lot d'essai ; une base nue ne le fait pas tomber en écran blanc",
-        /data-campagne-masse/.test(sg) && /data-apercu-campagne/.test(sg) && /<b>2<\/b> personnes/.test(sg) && /Reste : <b>2<\/b>/.test(sg) && /<b>28 F<\/b>/.test(sg) && /Premier lot : 20 personnes/.test(sg) && /data-envoyer-campagne/.test(sg) && /data-type-campagne="voeux_image"/.test(sg)
-        && /<b>0<\/b> personne/.test(sn) && /data-envoyer-campagne/.test(sn));
+      const rendre = (db, modeleInitial) => RS.renderToString(Re.createElement(CM.CampagneMasse, { db, profile: principalR, save() {}, onFermer() {}, ...(modeleInitial ? { modeleInitial } : {}) })).replace(/<!-- -->/g, "");
+      const sv = rendre(dbG, "voeux_image"), so = rendre(dbG, "offre_image"), sr = rendre(dbG, ""), sn = rendre({ users: [principalR], boutiques: [], messages: [] }, "offre_image");
+      test("★★★ L'ÉCRAN RENDU (RETOURNÉ le 25/12/2026 : AUCUN message choisi d'office, « cette sélection par défaut va toujours tromper ») : sans choix, ni nombre, ni coût, ni bouton d'envoi — seulement la consigne ; le message choisi montre son TEXTE et son aperçu (l'employé écarté, le reste, le coût, le lot d'essai de 20) ; une base nue ne tombe pas en écran blanc",
+        /data-campagne-masse/.test(sr) && /data-choisir-message/.test(sr) && !/data-apercu-campagne/.test(sr) && !/data-envoyer-campagne/.test(sr) && /<option value="" selected="">— Choisir le message —/.test(sr)
+        && /data-apercu-campagne/.test(sv) && /<b>2<\/b> personnes/.test(sv) && /Reste : <b>2<\/b>/.test(sv) && /<b>28 F<\/b>/.test(sv) && /Premier lot : 20 personnes/.test(sv) && /data-envoyer-campagne/.test(sv) && /toute l(?:'|&#x27;)équipe de BMI TOGO vous souhaite/.test(sv) && /à tous vos besoins/.test(sv)
+        && /BMI TOGO a une nouveauté à vous présenter/.test(so) && !/vous souhaite/.test(so) && /<b>0<\/b> personne/.test(sn) && /data-envoyer-campagne/.test(sn));
     } catch (e) { test("★★★ L'écran CampagneMasse se rend dans le banc", false, String(e?.message || e)); }
     try { rmSync(dossierR, { recursive: true, force: true }); } catch {}
   }

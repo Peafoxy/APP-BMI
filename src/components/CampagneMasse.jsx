@@ -5,16 +5,17 @@ import { utilisateursDeLEspace, filtreEspaceAffichage, estAdminPrincipal, espace
 import { today, fmt } from "../lib/core";
 import { preparerFichier, deposerImageCampagne } from "../whatsapp";
 import { lireCampagne, suivreCampagne, lancerCampagne, arreterCampagne, fermerFenetreCampagne } from "../campagneFond";
-import { envoiOffreImage, envoiVoeuxImage } from "../lib/whatsappModeles";
+import { envoiOffreImage, envoiVoeuxImage, TEXTE_OFFRE_IMAGE, TEXTE_VOEUX_IMAGE } from "../lib/whatsappModeles";
 import { TYPES_CAMPAGNE, LIMITE_PAR_JOUR, COUT_MARKETING_F, LOT_ESSAI, destinatairesCampagne, planCampagne, idCampagne, critiqueNomCampagne, critiqueImageCampagne, critiqueLot } from "../lib/campagneMasse";
 
 // 📣 LA CAMPAGNE DE MASSE (25/12/2026, Timo : « un message de masse avec image
 // pour toute personne ayant son numéro dans BMI » → « comme tu proposes »).
 // Tout se règle dans lib/campagneMasse.js : ici, l'écran seulement. Il ne range
 // RIEN : la liste se recalcule, « déjà envoyé » se lit dans 📲 WhatsApp.
-export function CampagneMasse({ db, profile, save, onFermer }) {
+export function CampagneMasse({ db, profile, save, onFermer, modeleInitial = "" }) {
   const annee = String(Number(today().slice(0, 4)) + (today().slice(5, 7) >= "11" ? 1 : 0));
-  const [modele, setModele] = useState(TYPES_CAMPAGNE[0].modele);
+  // ⚠ AUCUN message d'office (Timo, 25/12/2026 : « cette sélection par défaut va toujours tromper ») : on le CHOISIT, et rien ne s'affiche avant.
+  const [modele, setModele] = useState(modeleInitial);
   const [nom, setNom] = useState("");
   const [occasion, setOccasion] = useState("un joyeux Noël et de belles fêtes de fin d'année");
   const [anneeV, setAnneeV] = useState(annee);
@@ -29,7 +30,9 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
   const [erreur, setErreur] = useState("");
   const mediaRef = useRef({ cle: "", id: "" });
 
-  const type = TYPES_CAMPAGNE.find((t) => t.modele === modele);
+  const type = TYPES_CAMPAGNE.find((t) => t.modele === modele) || null;
+  const texteApercu = !type ? "" : (modele === "voeux_image" ? TEXTE_VOEUX_IMAGE : TEXTE_OFFRE_IMAGE)
+    .replace("{{1}}", "(prénom du client)").replace("{{2}}", occasion.trim() || "…").replace("{{3}}", String(anneeV).trim() || "…");
   // ⚠ LE MUR : les listes de l'espace REGARDÉ, jamais `db` en entier.
   const dansEspace = utilisateursDeLEspace(db, profile);
   const destinataires = destinatairesCampagne({
@@ -66,13 +69,14 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
     // version était au même niveau et cachait la question : « le bouton ne réagit pas » (25/12/2026).
     // Chaque refus s'écrit AUSSI dans l'écran, sous le bouton.
     setErreur("");
+    if (!type) { refuser("Choisissez d'abord le message à envoyer."); return; }
     const refusNom = critiqueNomCampagne(nom);
     if (refusNom) { refuser(refusNom); return; }
     if (!fichier) { refuser("Choisissez d'abord l'image de la campagne."); return; }
     if (modele === "voeux_image" && (!occasion.trim() || !String(anneeV).trim())) { refuser("Indiquez l'occasion et l'année."); return; }
     const refusLot = critiqueLot(plan, n);
     if (refusLot) { refuser(refusLot); return; }
-    if (!await uConfirm(`📣 Envoyer « ${nom.trim()} » à ${n} personne${n > 1 ? "s" : ""} ?\n\nIls partent du numéro WhatsApp BMI, un par un. Coût d'environ ${fmt(n * COUT_MARKETING_F)} (${COUT_MARKETING_F} F par message). Ceux qui ont dit STOP, les employés et les doublons sont déjà écartés.\n\nIl restera ${plan.restants.length - n} personne(s) pour les jours suivants.`)) return;
+    if (!await uConfirm(`📣 ${type.libelle}\n« ${nom.trim()} »\n\nEnvoyer à ${n} personne${n > 1 ? "s" : ""} ?\n\nIls partent du numéro WhatsApp BMI, un par un. Coût d'environ ${fmt(n * COUT_MARKETING_F)} (${COUT_MARKETING_F} F par message). Ceux qui ont dit STOP, les employés et les doublons sont déjà écartés.\n\nIl restera ${plan.restants.length - n} personne(s) pour les jours suivants.`)) return;
     // L'image se dépose UNE fois (le numéro vit 30 jours chez WhatsApp), puis l'envoi part
     // en arrière-plan : cette fonction rend tout de suite, on peut fermer la fenêtre.
     const cle = `${fichier.nom}|${fichier.taille}`;
@@ -81,7 +85,7 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
       if (!r.mediaId) { refuser(`L'image n'a pas pu être préparée : ${r.motif}`); return; }
       mediaRef.current = { cle, id: r.mediaId };
     }
-    if (!lancerCampagne({ lot: plan.restants.slice(0, n), construire, mediaId: mediaRef.current.id, campagne: id, nom: nom.trim() })) { refuser("Une campagne est déjà en cours d'envoi."); return; }
+    if (!lancerCampagne({ lot: plan.restants.slice(0, n), construire, mediaId: mediaRef.current.id, campagne: id, nom: `${type.libelle} — ${nom.trim()}` })) { refuser("Une campagne est déjà en cours d'envoi."); return; }
     setLot("");
   };
 
@@ -92,12 +96,14 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
           <div className="text-lg font-bold">📣 Campagne WhatsApp avec image</div>
           <button onClick={onFermer} className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50">Fermer</button>
         </div>
-        <div className="flex flex-wrap gap-2" data-rangee-boutons>
-          {TYPES_CAMPAGNE.map((t) => (
-            <button key={t.modele} onClick={() => setModele(t.modele)} disabled={enCours} data-type-campagne={t.modele}
-              className={`px-3 py-1.5 rounded-lg border text-sm font-semibold ${modele === t.modele ? "bg-green-100 border-green-800 text-green-900" : "bg-white border-slate-300 text-slate-600"}`}>{t.libelle}</button>
-          ))}
-        </div>
+        <Field label="Quel message envoyer ?">
+          <select className={inputCls} value={modele} onChange={(e) => { setModele(e.target.value); setLot(""); }} disabled={enCours} data-type-campagne-liste>
+            <option value="">— Choisir le message —</option>
+            {TYPES_CAMPAGNE.map((t) => <option key={t.modele} value={t.modele}>{t.libelle}</option>)}
+          </select>
+        </Field>
+        {!type && <div className="rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm p-2" data-choisir-message>Choisissez d'abord le message : le nombre de personnes, ce qui reste et le coût se calculent pour CE message (une offre et des vœux sont deux campagnes séparées).</div>}
+        {type && (<>
         <Field label="Nom de la campagne (il sert à ne pas écrire deux fois à la même personne)">
           <input className={inputCls} value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Noël 2026" disabled={enCours} data-nom-campagne />
         </Field>
@@ -111,6 +117,7 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
           <input type="file" accept="image/jpeg,image/png" onChange={choisirImage} disabled={enCours} data-image-campagne />
         </Field>
         {apercu && <img src={apercu} alt="Aperçu de la campagne" className="max-h-48 rounded-lg border border-slate-200" />}
+        <div className="rounded-lg border border-slate-200 bg-white p-2 text-xs whitespace-pre-line text-slate-700" data-apercu-message><b>Le message qui part avec l'image :</b>{"\n"}{texteApercu}</div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm space-y-1" data-apercu-campagne>
           <div><b>{plan.total}</b> personne{plan.total > 1 ? "s" : ""} avec un numéro (clients, acheteurs, prospects, ceux qui ont écrit), sans les employés, les comptes bloqués, les STOP ni les doublons.</div>
@@ -124,6 +131,7 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
           <input className={inputCls} type="number" min="1" value={enCours ? prog.total : (lot === "" ? plan.lotConseille : lot)} onChange={(e) => setLot(e.target.value)} disabled={enCours} data-lot-campagne />
         </Field>
 
+        </>)}
         {enCours && prog && (
           <div className="rounded-lg bg-green-100 p-3 text-sm" data-progression-campagne>
             ⏳ « {prog.nom} » : {prog.fait} / {prog.total} — {prog.envoyes} envoyé(s), {prog.refus} refusé(s). <span className="text-slate-600">Vous pouvez fermer cette fenêtre : l'envoi continue (pastille 📣 en haut).</span>
@@ -141,10 +149,10 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
 
         {erreur && <div className="rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm p-2" data-erreur-campagne>{erreur}</div>}
         {/* ⏳ Grisé dès l'APPUI (question comprise), pas seulement pendant l'envoi : un double appui n'ouvre pas deux envois (BoutonEnvoi, la règle des boutons qui envoient). */}
-        <BoutonEnvoi onClick={() => envoyer()} disabled={enCours} data-envoyer-campagne libelleEnvoi="⏳ Envoi en cours…"
-          className="w-full px-4 py-2.5 rounded-lg bg-green-700 text-white font-bold hover:bg-green-800 disabled:opacity-50">
-          {`📣 Envoyer à ${Number.isFinite(n) ? n : 0} personne${n > 1 ? "s" : ""}`}
-        </BoutonEnvoi>
+        {type && (        <BoutonEnvoi onClick={() => envoyer()} disabled={enCours} data-envoyer-campagne libelleEnvoi="⏳ Envoi en cours…"
+            className="w-full px-4 py-2.5 rounded-lg bg-green-700 text-white font-bold hover:bg-green-800 disabled:opacity-50">
+            {`📣 Envoyer à ${Number.isFinite(n) ? n : 0} personne${n > 1 ? "s" : ""}`}
+          </BoutonEnvoi>)}
       </div>
     </div>
   );
