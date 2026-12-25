@@ -21513,6 +21513,12 @@ titre("Les avis « à valider et à payer » et « sortie validée, à remettre 
     && /correspond\([^\n]*numeroDuDevis\(d\)[^\n]*, q\)/.test(rg) && /N° \{numeroDuDevis\(d\)\}/.test(rg));
 }
 
+{
+  const sy = readFileSync("src/sync.js", "utf8");
+  test("★★ un refus du serveur sur une ligne de 📲 WhatsApp DIT quelle ligne (canal, de qui, modèle, conversation, début du texte) — seulement pour la table des messages",
+    /function resumeLigneRefusee\(op\)/.test(sy) && /op\?\.table !== "messages"/.test(sy) && /Prévenez l'administrateur principal en lui montrant ce message :\\n\$\{msg\.slice\(0, 200\)\}\$\{resumeLigneRefusee\(op\)\}/.test(sy));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 
 process.exit(ko === 0 ? 0 : 1);

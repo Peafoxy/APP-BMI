@@ -38,6 +38,17 @@ let serveurJoignable = true;
 // de la file. Remis à null à chaque cycle d'envoi qui n'en rencontre pas.
 let refusEnCours = null;
 
+// 🔎 25/12/2026 (DJEDJE : « new row violates … wa_conversations_visibles » sans qu'on sache QUELLE ligne) :
+// une ligne de 📲 WhatsApp refusée dit CE QU'ELLE EST (de qui, quel modèle, début du texte, conversation),
+// pour retrouver la cause au lieu de deviner. Rien d'autre qu'une phrase en plus ; jamais pour les autres tables.
+function resumeLigneRefusee(op) {
+  try {
+    if (op?.table !== "messages" || !op.data) return "";
+    const d = op.data;
+    return `\n\n🔎 Ligne refusée : canal « ${d.canal || "?"} » · de « ${d.de_id || "?"} » · modèle « ${d.wa_modele || (d.wa_acces ? "accès" : "aucun")} » · conversation « ${d.wa_tel || "?"} » · « ${String(d.texte || "").slice(0, 60)} »`;
+  } catch { return ""; }
+}
+
 async function notifier(rafraichir = false, erreur = "") {
   if (!rappel) return;
   rappel({
@@ -685,7 +696,7 @@ export async function synchroniser(options = {}) {
             ? `⛔ Le serveur REFUSE cet enregistrement (${op.table}) — se reconnecter n'y changera rien.\n\n`
               + `Une règle de sécurité du serveur refuse cette écriture. `
               + `L'enregistrement reste sur cet appareil, rien n'est perdu, mais il ne partira pas tant que la situation n'aura pas été corrigée.\n\n`
-              + `Prévenez l'administrateur principal en lui montrant ce message :\n${msg.slice(0, 200)}`
+              + `Prévenez l'administrateur principal en lui montrant ce message :\n${msg.slice(0, 200)}${resumeLigneRefusee(op)}`
             : refusRLS
               ? `⚠ ${etatAuth.ok ? `Écriture refusée par Supabase (${op.table}) : ${msg}` : `Session sécurisée expirée — appuyez sur « Rétablir » en haut de l'écran et tapez votre mot de passe : les opérations en attente partiront aussitôt.`}`
               : `Envoi (${op.table}) : ${msg}`;
