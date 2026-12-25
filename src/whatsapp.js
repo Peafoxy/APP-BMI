@@ -203,7 +203,7 @@ export async function relancerEnvoisGardes() {
 // 📎 `fichier` (17/10/2026) : le PDF d'un modèle à en-tête document
 // (`devis_pdf`) — { nom, mime, donnees } en base64. Sans lui, ce modèle est
 // refusé ici même, avant tout appel (critiqueEnvoiAuto).
-export async function envoyerModele({ tel, modele, variables, espaceFormation, premierContact, texteRepli, demanderConfirmation, sansRepli = false, prevenir, annonceRepli, fichier = null, ligne = null }) {
+export async function envoyerModele({ tel, modele, variables, espaceFormation, premierContact, texteRepli, demanderConfirmation, sansRepli = false, prevenir, annonceRepli, fichier = null, ligne = null, mediaId = "" }) {
   // `reseau` : la connexion est tombée AVANT la réponse du serveur — on ne
   // sait pas si le message est parti (18/10/2026). L'écran peut le dire.
   // 📶 `reessayable` : pas de réseau, ou session tombée — le message peut
@@ -274,7 +274,7 @@ export async function envoyerModele({ tel, modele, variables, espaceFormation, p
     return { auto: false, parti: false, motif: stop, stop: true, annonce: dire, reseau: false };
   }
 
-  const refus = critiqueEnvoiAuto({ modele, variables, tel, espaceFormation, premierContact, enLigne: enLigne(), avecDocument: !!fichier });
+  const refus = critiqueEnvoiAuto({ modele, variables, tel, espaceFormation, premierContact, enLigne: enLigne(), avecDocument: !!fichier || !!mediaId });
   if (refus) return repli(refus, false, !enLigne() && !premierContact && !espaceFormation);
 
   // 🔁 LE FILET ANTI-DOUBLON (18/10/2026) : le MÊME message (même modèle,
@@ -301,7 +301,7 @@ export async function envoyerModele({ tel, modele, variables, espaceFormation, p
     // est un écran blanc en puissance (leçon du 19/09/2026). Le message
     // n'en part pas moins vite : personne ne clique en moins d'une seconde.
     const { whatsappEnLigne } = await import("./supabaseClient");
-    reponse = await whatsappEnLigne({ tel, modele, variables, ...(fichier ? { fichier: { nom: fichier.nom, mime: fichier.mime, donnees: fichier.donnees } } : {}) });
+    reponse = await whatsappEnLigne({ tel, modele, variables, ...(mediaId ? { media_id: mediaId } : {}), ...(fichier ? { fichier: { nom: fichier.nom, mime: fichier.mime, donnees: fichier.donnees } } : {}) });
   } catch (e) {
     oublierEnvoi(registreEnvois, cle);
     return repli(motifEchecWhatsApp({ erreur: e?.message }), false, true);
@@ -321,6 +321,65 @@ export async function envoyerModele({ tel, modele, variables, espaceFormation, p
   }
   marquerParti(registreEnvois, cle, Date.now());
   return { auto: true, parti: true, motif: "", id: reponse.id || "", wamid: reponse.wamid || "" };
+}
+
+// ---------------------------------------------------------------
+// 📣 LES CAMPAGNES DE MASSE (25/12/2026) — UN chemin, comme tout le reste
+// ---------------------------------------------------------------
+// Dépose l'IMAGE une fois chez WhatsApp (administrateur principal : le serveur
+// le revérifie) et rend son numéro. Rien n'est rangé chez nous.
+export async function deposerImageCampagne(fichier) {
+  if (!fichier) return { motif: "Choisissez d'abord une image." };
+  if (!enLigne()) return { motif: "Pas de connexion : l'image ne peut pas être préparée maintenant." };
+  try {
+    const { imageCampagneEnLigne } = await import("./supabaseClient");
+    const r = await imageCampagneEnLigne({ nom: fichier.nom, mime: fichier.mime, donnees: fichier.donnees });
+    if (!r || r.error) return { motif: motifEchecWhatsApp({ statut: r?.statut, erreur: r?.error, code: r?.code_whatsapp }) };
+    return { mediaId: r.media_id };
+  } catch (e) {
+    return { motif: motifReseau(e) };
+  }
+}
+
+// Envoie UN lot, une personne après l'autre (jamais en parallèle : on ménage le
+// numéro). Chaque message parti laisse sa ligne dans 📲 WhatsApp, marquée de la
+// campagne — c'est ELLE qui dit « déjà envoyé » au prochain lot. Les lignes
+// s'écrivent par paquets de 40 (le serveur refuse plus de 200 opérations d'un
+// coup : une ligne de message et sa fiche légère font deux opérations).
+// ⚠ AUCUN REPLI : une campagne ne s'ouvre jamais sur l'appareil de quelqu'un.
+// ⚠ Cinq refus d'affilée arrêtent tout (quelque chose ne va pas : modèle pas
+// approuvé, limite de Meta, session tombée) — insister abîmerait le numéro.
+export const REFUS_D_AFFILEE_MAX = 5;
+const PAUSE_ENTRE_ENVOIS_MS = 250;
+export async function envoyerLotCampagne({ lot, construire, mediaId, campagne, profile, save, progression, doitArreter }) {
+  let envoyes = 0, tampon = [], affilee = 0;
+  const refus = [];
+  const vider = () => {
+    if (!tampon.length) return;
+    const l = tampon; tampon = [];
+    save((etat) => ({ ...etat, messages: l.reduce((m, x) => messagesAvecLigneEnvoi(m, x), etat.messages || []) }));
+  };
+  let arret = "";
+  for (let i = 0; i < lot.length; i++) {
+    if (typeof doitArreter === "function" && doitArreter()) { arret = "demande"; break; }
+    const d = lot[i];
+    const envoi = construire(d);
+    if (!envoi) { refus.push({ d, motif: "Message impossible à composer." }); continue; }
+    const r = await envoyerModele({ tel: d.tel, modele: envoi.modele, variables: envoi.variables, espaceFormation: false, sansRepli: true, mediaId });
+    if (r && r.auto && r.parti) {
+      envoyes++; affilee = 0;
+      tampon.push({ profile, tel: d.tel, nom: d.nom, modele: envoi.modele, variables: envoi.variables, ref: { campagne }, envoi: r });
+      if (tampon.length >= 40) vider();
+    } else {
+      refus.push({ d, motif: (r && r.motif) || "Refusé." });
+      if (!(r && r.stop)) affilee++;
+      if (affilee >= REFUS_D_AFFILEE_MAX) { arret = "refus"; break; }
+    }
+    if (typeof progression === "function") progression({ fait: i + 1, total: lot.length, envoyes, refus: refus.length });
+    await new Promise((ok) => setTimeout(ok, PAUSE_ENTRE_ENVOIS_MS));
+  }
+  vider();
+  return { envoyes, refus, arret };
 }
 
 // ---------------------------------------------------------------
@@ -463,6 +522,8 @@ export function messagesAvecLigneEnvoi(messages, { profile, tel, nom, modele, va
     // 🏗 07/11/2026 : le lien du PV, l'avenant… gardent leur chantier — la
     // fiche sait ainsi si son lien est vraiment parti du numéro BMI.
     ...(ref && ref.chantier_id && !ref.prime_user_id ? { chantier_id: ref.chantier_id } : {}),
+    // 📣 25/12/2026 : le message d'une campagne garde son identifiant — c'est lui qui dit « déjà envoyé » (lib/campagneMasse.js).
+    ...(ref && ref.campagne ? { wa_campagne: ref.campagne } : {}),
     ...(ref && ref.attestation_user_id ? { attestation_user_id: ref.attestation_user_id } : {}),
     ...(prive ? { wa_prive: true } : {}),
     // 📎 Un reçu ou une proforma en PDF garde le message TEXTE qui le

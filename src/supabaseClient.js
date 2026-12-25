@@ -201,7 +201,10 @@ const URL_WHATSAPP = BASE ? `${BASE}/api/whatsapp` : "/api/whatsapp";
 // ⚠ DEUX FORMES, UNE SEULE PORTE : un MODÈLE approuvé, ou une RÉPONSE
 // LIBRE (`texte`) dans la fenêtre de 24 h — c'est le serveur qui revérifie
 // la fenêtre sur la base, jamais l'écran.
-export const whatsappEnLigne = ({ tel, modele, variables, texte, fichier }) => appelAvecJeton(URL_WHATSAPP, { tel, modele, variables, texte, ...(fichier ? { fichier } : {}) });
+export const whatsappEnLigne = ({ tel, modele, variables, texte, fichier, media_id }) => appelAvecJeton(URL_WHATSAPP, { tel, modele, variables, texte, ...(fichier ? { fichier } : {}), ...(media_id ? { media_id } : {}) });
+// 📣 L'image d'une campagne (25/12/2026) : déposée UNE fois chez WhatsApp, son
+// numéro est cité par chaque message. Administrateur principal seul (le serveur).
+export const imageCampagneEnLigne = (image) => appelAvecJeton(URL_WHATSAPP, { action: "media_campagne", image });
 
 // ---- 📇 UN CLIENT WHATSAPP DANS LES CONTACTS GOOGLE DE BMI (09/10/2026) ----
 // L'accès Google ne vit que côté serveur (api/_contactGoogle.js, appelé par

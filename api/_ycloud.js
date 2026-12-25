@@ -86,6 +86,11 @@ export async function televerserYCloud(cle, expediteur, { octets, mime, nom }) {
 // Forme de Meta (template « header » → « document » { id, filename }),
 // CONFIRMÉE par un vrai devis le 17/10/2026 (Timo : « le PDF est bien
 // arrivé »). Un refus revient tel quel (le devis repart alors sans PDF).
+// 📣 L'EN-TÊTE IMAGE d'un modèle de campagne (25/12/2026) : l'image déjà
+// déposée, citée par son numéro. ⚠ Forme de Meta (header → image { id }), pas
+// encore éprouvée sur le vrai service : le premier envoi dira si elle est juste.
+export const composantImage = (id) =>
+  ({ type: "header", parameters: [{ type: "image", image: { id } }] });
 export const composantDocument = (id, nom) =>
   ({ type: "header", parameters: [{ type: "document", document: { id, ...(nom ? { filename: nom } : {}) } }] });
 

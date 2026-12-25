@@ -388,6 +388,12 @@ export const MODELES = {
   // MARKETING (une invitation à acheter). SERVEUR SEUL (la règle de l'attente
   // vit dans lib/attenteArticle.js) : pas dans MODELES_EN_SERVICE.
   article_disponible: { categorie: "marketing", variables: ["client", "article", "boutique", "telephone"] },
+  // 📣 25/12/2026 (Timo, « message de masse avec image ») : DEUX modèles à
+  // EN-TÊTE IMAGE, créés par lui chez YCloud. Le texte est fixe chez Meta ;
+  // l'image change à chaque campagne, et `voeux_image` porte l'occasion et
+  // l'année dans ses trous (un seul modèle pour toutes les fêtes).
+  offre_image: { categorie: "marketing", variables: ["client"], entete: "image" },
+  voeux_image: { categorie: "marketing", variables: ["client", "occasion", "annee"], entete: "image" },
 };
 
 export const NOMS_MODELES = Object.keys(MODELES);
@@ -398,6 +404,8 @@ export const NOMS_MODELES = Object.keys(MODELES);
 // WhatsApp ou garder », et WhatsApp ne s'ouvre pas chez lui.
 export const MODELES_FILE_SEULE = ["rappel_dette", "rappel_echeance", "rappel_dettes_total"];
 export const MODELES_EN_SERVICE = [
+  // 📣 25/12/2026 : les deux modèles de campagne (offre / vœux), en-tête image.
+  "offre_image", "voeux_image",
   "devis_disponible", "relance_devis", "devis_valide_paiement", "prise_de_contact",
   // 📎 17/10/2026 : le devis avec son PDF. En service AVANT l'accord de Meta :
   // d'ici là il est refusé, et le devis part par `devis_disponible` (« B a »).
@@ -712,6 +720,7 @@ export function critiqueEnvoiAuto({ modele, variables, tel, espaceFormation, pre
   if (!String(tel || "").replace(/\D/g, "")) return "Ce client n'a pas de numéro de téléphone enregistré.";
   if (!enLigne) return "Pas de connexion : le message ne peut pas partir du numéro BMI.";
   if (modeleAvecDocument(modele) && !avecDocument) return MOTIF_PDF_MANQUANT;
+  if (modeleAvecImage(modele) && !avecDocument) return MOTIF_IMAGE_MANQUANTE;
   return critiqueModele(modele, variables);
 }
 
@@ -719,6 +728,10 @@ export function critiqueEnvoiAuto({ modele, variables, tel, espaceFormation, pre
 // sans son fichier : Meta le refuserait, et le client recevrait « en pièce
 // jointe » sans pièce jointe. Le serveur le revérifie lui aussi.
 export const modeleAvecDocument = (nom) => (MODELES[String(nom || "")] || {}).entete === "document";
+// 📣 Un modèle à EN-TÊTE IMAGE (25/12/2026, campagnes) ne part jamais sans le
+// numéro de son image, déposée UNE fois chez WhatsApp pour toute la campagne.
+export const modeleAvecImage = (nom) => (MODELES[String(nom || "")] || {}).entete === "image";
+export const MOTIF_IMAGE_MANQUANTE = "L'image de la campagne n'a pas été préparée : choisissez-la d'abord.";
 export const MOTIF_PDF_MANQUANT = "Le PDF du devis n'a pas pu être préparé sur cet appareil.";
 
 // ---------------------------------------------------------------
@@ -1124,6 +1137,8 @@ const LIGNES_ENVOI = {
   rappel_entretien_technicien: ([client, installation, date, technicien]) => `Rappel automatique de l'entretien de l'installation ${installation} de ${client}, prévu le ${date} (technicien : ${technicien}).`,
   intervention_ouverte: ([client, installation, panne, technicien]) => `Intervention prise en charge sur l'installation ${installation} de ${client} : ${panne} (${technicien}).`,
   intervention_resolue: ([client, installation, date, solution]) => `Intervention résolue le ${date} sur l'installation ${installation} de ${client} : ${solution}`,
+  offre_image: ([client]) => `📣 Campagne : offre avec image envoyée à ${client}.`,
+  voeux_image: ([client, occasion]) => `📣 Campagne : vœux avec image envoyés à ${client} (${occasion}).`,
   article_disponible: ([client, article, boutique, tel]) => `Article disponible : ${client} prévenu que ${article} est disponible à ${boutique}${tel ? ` (tél. ${tel})` : ""}.`,
   rappel_proforma_expiration: ([client, numero, date, montant, fin]) => `Rappel automatique : la proforma N° ${numero} du ${date} (${montant}) de ${client} expire le ${fin}, 📎 PDF joint.`,
   relance_devis_expiration: ([client, domaine, montant, date, fin]) => `Relance automatique du devis ${domaine} de ${montant} (établi le ${date}) à ${client} : offre valable jusqu'au ${fin}.`,
@@ -1677,6 +1692,37 @@ export function envoiArticleDisponible({ client, articles, boutique, telBoutique
   if (!liste || !texteVariable(boutique)) return null;
   const phrase = liste.length > 200 ? `${liste.slice(0, 197)}…` : liste;
   return { modele: "article_disponible", variables: [texteVariable(client) || "cher client", phrase, texteVariable(boutique), texteVariable(telBoutique) || NUMERO_BMI_PRINCIPAL] };
+}
+
+// 📣 LES DEUX MODÈLES DE CAMPAGNE (25/12/2026) — les textes que Timo a créés chez
+// YCloud (en-tête IMAGE). {{1}} = le prénom (ou le nom, sinon « cher client »),
+// {{2}} = l'occasion, {{3}} = l'année (vœux seulement). Le repli n'existe pas :
+// une campagne ne s'ouvre JAMAIS sur l'appareil de quelqu'un.
+export const TEXTE_OFFRE_IMAGE = [
+  "Bonjour {{1}}, BMI TOGO a une nouveauté à vous présenter. 👆",
+  "",
+  "Pour en savoir plus ou demander un devis gratuit, répondez simplement à ce message : un conseiller vous répond.",
+  "",
+  "Pour ne plus recevoir nos offres, répondez STOP.",
+  "",
+  ...BLOC_CONTACT_COURT,
+].join("\n");
+export const TEXTE_VOEUX_IMAGE = [
+  "Bonjour {{1}}, toute l'équipe de BMI TOGO vous souhaite {{2}}. 🎉",
+  "",
+  "Merci de votre confiance. Nous restons à votre disposition en {{3}} pour répondre à tous vos besoins.",
+  "",
+  "Pour ne plus recevoir nos messages, répondez STOP.",
+  "",
+  ...BLOC_CONTACT_COURT,
+].join("\n");
+export function envoiOffreImage({ client }) {
+  return { modele: "offre_image", variables: [texteVariable(client) || "cher client"] };
+}
+export function envoiVoeuxImage({ client, occasion, annee }) {
+  const o = texteVariable(occasion), a = texteVariable(annee);
+  if (!o || !a) return null;
+  return { modele: "voeux_image", variables: [texteVariable(client) || "cher client", o, a] };
 }
 
 // 📎 Le texte de `devis_pdf` (17/10/2026), à créer chez YCloud mot pour mot.

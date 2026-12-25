@@ -1,0 +1,119 @@
+// ============================================================
+// lib/campagneMasse.js — 📣 LES CAMPAGNES DE MASSE (25/12/2026)
+//
+// Timo : « un message de masse avec image pour toute personne ayant son
+// numéro dans le système de BMI » → « comme tu proposes, lance ». Deux modèles
+// à en-tête image, créés chez YCloud : `offre_image` (une offre, une
+// nouveauté) et `voeux_image` (Noël, Nouvel an… : l'occasion et l'année sont
+// des trous). Les décisions :
+//   • QUI REÇOIT : les clients (comptes), les acheteurs (ventes), les
+//     prospects et ceux qui ont déjà écrit au numéro BMI ; JAMAIS un employé,
+//     un compte bloqué ou désactivé, un numéro 🔕 STOP, ni un doublon
+//     (les 8 derniers chiffres) ;
+//   • QUI LANCE : l'administrateur PRINCIPAL seul (revérifié par le serveur) ;
+//   • LE RYTHME : 200 par jour au plus (le numéro BMI est en coexistence,
+//     Meta limite les personnes NOUVELLES par jour), avec l'aperçu du nombre
+//     et du coût AVANT d'envoyer, et un petit lot d'essai la première fois ;
+//   • RIEN N'EST RANGÉ : la liste se RECALCULE à chaque lot, et « déjà envoyé »
+//     se lit sur la ligne que chaque envoi laisse dans 📲 WhatsApp
+//     (`wa_campagne` = l'identifiant de la campagne). L'image n'est pas gardée :
+//     on la rechoisit chaque jour (le numéro déposé chez WhatsApp meurt à 30 j).
+// Règle pure, lue par le serveur : un seul import, écrit avec `.js`.
+// ⚠ Les listes arrivent DÉJÀ filtrées par l'espace regardé (le mur) : cette
+// règle ne reçoit jamais `db` en entier.
+// ============================================================
+import { cleStop, numerosStop } from "./stopCommercial.js";
+
+export const LIMITE_PAR_JOUR = 200;
+export const LOT_ESSAI = 20;
+export const COUT_MARKETING_F = 14;
+export const TAILLE_MAX_IMAGE_CAMPAGNE = 3 * 1024 * 1024;
+
+export const TYPES_CAMPAGNE = [
+  { modele: "offre_image", libelle: "📣 Offre / nouveauté", champs: [] },
+  { modele: "voeux_image", libelle: "🎉 Vœux (Noël, Nouvel an…)", champs: ["occasion", "annee"] },
+];
+
+// WhatsApp n'accepte en en-tête que du JPEG ou du PNG.
+export function critiqueImageCampagne({ mime, nom, taille } = {}) {
+  if (!/^image\/(jpeg|png)$/i.test(String(mime || ""))) return "Choisissez une image JPEG ou PNG.";
+  if (!/\.(jpe?g|png)$/i.test(String(nom || ""))) return "Le nom du fichier doit finir par .jpg, .jpeg ou .png.";
+  if (Number(taille) > TAILLE_MAX_IMAGE_CAMPAGNE) return "Image trop lourde (3 Mo au plus).";
+  if (!(Number(taille) > 0)) return "L'image est vide.";
+  return "";
+}
+
+const sansAccents = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+export const critiqueNomCampagne = (nom) => (sansAccents(nom).replace(/[^a-zA-Z0-9]/g, "").length >= 3 ? "" : "Donnez un nom à la campagne (au moins 3 lettres), par exemple « Noël 2026 ».");
+export const idCampagne = (modele, nom) =>
+  `camp-${modele}-${sansAccents(nom).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40)}`;
+
+const cle8 = (tel) => {
+  const k = cleStop(tel);
+  return k.length === 8 && !/^(\d)\1{7}$/.test(k) ? k : "";
+};
+const nomPropre = (t) => String(t || "").replace(/\s+/g, " ").trim();
+
+// Qui reçoit. `employes` = les comptes du PERSONNEL de l'espace (leurs numéros
+// sont exclus, même s'ils figurent aussi comme client d'une vente) ; les
+// comptes clients bloqués ou désactivés sont exclus de TOUTES les sources.
+export function destinatairesCampagne({ comptes = [], employes = [], ventes = [], prospects = [], messages = [] } = {}) {
+  const exclus = new Set();
+  for (const u of employes) { const k = cle8(u && u.tel); if (k) exclus.add(k); }
+  for (const u of comptes) if (u && (u.bloque || u.actif === false)) { const k = cle8(u.tel); if (k) exclus.add(k); }
+  for (const k of numerosStop(messages)) exclus.add(k);
+
+  const parCle = new Map();
+  const ajouter = (tel, nom, source) => {
+    const k = cle8(tel);
+    if (!k || exclus.has(k)) return;
+    const n = nomPropre(nom);
+    const ancien = parCle.get(k);
+    if (!ancien) parCle.set(k, { cle: k, tel: String(tel).trim(), nom: n, source });
+    else if (!ancien.nom && n) ancien.nom = n;
+  };
+  for (const u of comptes) if (u && !u.bloque && u.actif !== false) ajouter(u.tel, u.prenom || u.nom_base || u.nom, "compte");
+  for (const v of ventes) if (v) ajouter(v.tel, v.client, "vente");
+  for (const p of prospects) if (p) ajouter(p.tel, p.prenom || p.nom, "prospect");
+  for (const m of messages) if (m && m.wa_entrant && m.wa_tel) ajouter(m.wa_numero || m.wa_tel, m.wa_nom, "whatsapp");
+  return [...parCle.values()].sort((a, b) => a.cle.localeCompare(b.cle));
+}
+
+// Les numéros (8 chiffres) qui ont déjà reçu CETTE campagne.
+export const dejaEnvoyes = (messages, id) => {
+  const s = new Set();
+  for (const m of Array.isArray(messages) ? messages : []) if (m && m.wa_campagne === id && m.wa_tel) s.add(cleStop(m.wa_tel));
+  return s;
+};
+// Combien de messages de campagne sont partis AUJOURD'HUI (toutes campagnes) :
+// la limite de Meta porte sur le numéro, pas sur la campagne.
+export const envoyesAujourdhui = (messages, jour) =>
+  (Array.isArray(messages) ? messages : []).filter((m) => m && m.wa_campagne && String(m.ts || "").slice(0, 10) === jour).length;
+
+export function planCampagne({ destinataires = [], messages = [], id = "", jour = "" } = {}) {
+  const faits = dejaEnvoyes(messages, id);
+  const restants = destinataires.filter((d) => !faits.has(d.cle));
+  const aujourdhui = envoyesAujourdhui(messages, jour);
+  const resteAujourdhui = Math.max(0, LIMITE_PAR_JOUR - aujourdhui);
+  return {
+    total: destinataires.length,
+    dejaEnvoyes: destinataires.length - restants.length,
+    restants,
+    aujourdhui,
+    resteAujourdhui,
+    coutRestant: restants.length * COUT_MARKETING_F,
+    joursRestants: Math.ceil(restants.length / LIMITE_PAR_JOUR),
+    // Le premier lot d'une campagne est un petit ESSAI (la qualité du numéro chez Meta).
+    lotConseille: Math.min(restants.length, resteAujourdhui, faits.size === 0 ? LOT_ESSAI : LIMITE_PAR_JOUR),
+  };
+}
+
+// Le nombre demandé, borné par ce qui reste ET par la limite du jour.
+export function critiqueLot(plan, n) {
+  const k = Math.floor(Number(n));
+  if (!(k >= 1)) return "Indiquez combien de personnes (au moins 1).";
+  if (plan.resteAujourdhui <= 0) return `La limite du jour est atteinte (${LIMITE_PAR_JOUR} par jour) : reprenez demain.`;
+  if (k > plan.resteAujourdhui) return `Au plus ${plan.resteAujourdhui} aujourd'hui (limite de ${LIMITE_PAR_JOUR} par jour).`;
+  if (k > plan.restants.length) return `Il n'en reste que ${plan.restants.length} à qui envoyer.`;
+  return "";
+}

@@ -177,10 +177,12 @@ const ATTENDU = {
   intervention_ouverte: { categorie: "utility", n: 4 },
   intervention_resolue: { categorie: "utility", n: 4 },
   article_disponible: { categorie: "marketing", n: 4 },
+  offre_image: { categorie: "marketing", n: 1 },
+  voeux_image: { categorie: "marketing", n: 3 },
 };
 // ⚠ RETOURNÉ le 23/09/2026 : DIX modèles — les trois de Timo (mot de fidélité
 // avec et sans espace, reçu de vente) s'ajoutent aux sept.
-test("les soixante-quinze modèles sont là, et eux seuls (RETOURNÉ le 21/12/2026 : + `rappel_entretien_technicien`, le rappel d'entretien avec le technicien nommé ; puis + `paiement_a_valider` et `sortie_a_remettre`, les deux avis au gérant ou au comptable ; le 20/12/2026 : + `rappel_dettes_total`, le total des dettes d'un client ; le 12/12/2026 : + `intervention_client`, l'intervention annoncée au client avec son objet ; le 05/12/2026 : + `article_disponible`, l'article attendu est disponible ; le 30/11/2026 : + `reservation_annulee`, l'annulation d'une réservation ; le 17/11/2026 : + `intervention_ouverte` et `intervention_resolue`, les deux avis d'une intervention ; le 15/11/2026, tard : + `suivi_installation`, le mot aux clients d'installation ; le 15/11/2026 au soir : + `nouveau_contact`, l'avis d'un nouveau prospect / client ; le 15/11/2026 : + `rappel_proforma_expiration`, le rappel d'expiration d'une proforma ; le 13/11/2026 au soir : + `proforma_modifiee_pdf`, la proforma modifiée renvoyée avec son PDF ; le 13/11/2026 : + `commission_payee`, la commission payée ; le 10/11/2026 : + `dotation_caisse` et `dotation_caisse_recue`, la dotation de caisse ; le 31/10/2026 : + `rappel_loyer_disponible`, le rappel au propriétaire ; + `rappel_confirmation_salaire`, la relance d'un salaire pas confirmé reçu ; le 29/10/2026 : + `remise_apres_vente`, la remise accordée après l'encaissement ; le 22/10/2026 : + `fonds_remis`, l'argent remis directement à quelqu'un ; le 19/10/2026 : + `recu_pdf` et `proforma_pdf`, le reçu et la proforma avec leur PDF ; le 17/10/2026 : + `devis_pdf`, le devis avec son PDF ; le 14/10/2026 : + `espace_portail`, puis + l'avis d'une tâche assignée et validée, puis + l'attestation de fin de contrat disponible ; le 13/10/2026 : + les deux avis de décision du DG sur une dépense, puis + l'avis et le rappel du chef d'une visite, puis + le reçu de dépôt chantier ; le 12/10/2026 au soir : + les cinq des rendez-vous ; le 12/10/2026 : + l'affectation à un chantier, son changement, le rappel de la veille au chef, puis l'avis au client et son changement de date ; le 10/10/2026 : + le loyer disponible ; le 07/10/2026 : + la part d'installation payée ; le 03/10/2026 : + l'avis de salaire, puis sa version avec crédit, puis la commission due, puis l'avis d'avancement, puis les vœux d'anniversaire, puis le rappel de la veille à l'administrateur ; le 01/10/2026 : + PV, avenant, accueil et relance d'un prospect ; le 30/09/2026 : + la proforma ; le 29/09/2026 : + le rappel du solde de pose ; le 26/09/2026 : + la relance automatique du 8e jour, puis + le rappel d'entretien, puis + la demande d'avis ; avant : dix + l'alerte + les deux reçus de dette et de réservation, le reçu de vente détaillé, les deux bons ; `devis_premier` RETIRÉ, refusé par Meta)", M.NOMS_MODELES.join(",") === Object.keys(ATTENDU).join(","));
+test("les soixante-dix-sept modèles sont là, et eux seuls (RETOURNÉ le 25/12/2026 : + `offre_image` et `voeux_image`, les deux campagnes de masse à en-tête image ; le 21/12/2026 : + `rappel_entretien_technicien`, le rappel d'entretien avec le technicien nommé ; puis + `paiement_a_valider` et `sortie_a_remettre`, les deux avis au gérant ou au comptable ; le 20/12/2026 : + `rappel_dettes_total`, le total des dettes d'un client ; le 12/12/2026 : + `intervention_client`, l'intervention annoncée au client avec son objet ; le 05/12/2026 : + `article_disponible`, l'article attendu est disponible ; le 30/11/2026 : + `reservation_annulee`, l'annulation d'une réservation ; le 17/11/2026 : + `intervention_ouverte` et `intervention_resolue`, les deux avis d'une intervention ; le 15/11/2026, tard : + `suivi_installation`, le mot aux clients d'installation ; le 15/11/2026 au soir : + `nouveau_contact`, l'avis d'un nouveau prospect / client ; le 15/11/2026 : + `rappel_proforma_expiration`, le rappel d'expiration d'une proforma ; le 13/11/2026 au soir : + `proforma_modifiee_pdf`, la proforma modifiée renvoyée avec son PDF ; le 13/11/2026 : + `commission_payee`, la commission payée ; le 10/11/2026 : + `dotation_caisse` et `dotation_caisse_recue`, la dotation de caisse ; le 31/10/2026 : + `rappel_loyer_disponible`, le rappel au propriétaire ; + `rappel_confirmation_salaire`, la relance d'un salaire pas confirmé reçu ; le 29/10/2026 : + `remise_apres_vente`, la remise accordée après l'encaissement ; le 22/10/2026 : + `fonds_remis`, l'argent remis directement à quelqu'un ; le 19/10/2026 : + `recu_pdf` et `proforma_pdf`, le reçu et la proforma avec leur PDF ; le 17/10/2026 : + `devis_pdf`, le devis avec son PDF ; le 14/10/2026 : + `espace_portail`, puis + l'avis d'une tâche assignée et validée, puis + l'attestation de fin de contrat disponible ; le 13/10/2026 : + les deux avis de décision du DG sur une dépense, puis + l'avis et le rappel du chef d'une visite, puis + le reçu de dépôt chantier ; le 12/10/2026 au soir : + les cinq des rendez-vous ; le 12/10/2026 : + l'affectation à un chantier, son changement, le rappel de la veille au chef, puis l'avis au client et son changement de date ; le 10/10/2026 : + le loyer disponible ; le 07/10/2026 : + la part d'installation payée ; le 03/10/2026 : + l'avis de salaire, puis sa version avec crédit, puis la commission due, puis l'avis d'avancement, puis les vœux d'anniversaire, puis le rappel de la veille à l'administrateur ; le 01/10/2026 : + PV, avenant, accueil et relance d'un prospect ; le 30/09/2026 : + la proforma ; le 29/09/2026 : + le rappel du solde de pose ; le 26/09/2026 : + la relance automatique du 8e jour, puis + le rappel d'entretien, puis + la demande d'avis ; avant : dix + l'alerte + les deux reçus de dette et de réservation, le reçu de vente détaillé, les deux bons ; `devis_premier` RETIRÉ, refusé par Meta)", M.NOMS_MODELES.join(",") === Object.keys(ATTENDU).join(","));
 for (const [nom, a] of Object.entries(ATTENDU)) {
   test(`★ « ${nom} » : ${a.n} trous, catégorie ${a.categorie}`,
     M.MODELES[nom]?.variables.length === a.n && M.MODELES[nom]?.categorie === a.categorie);
@@ -406,9 +408,9 @@ test("★ une réponse en erreur aussi", /reponse\.error[\s\S]*return repli\(/.t
 // celle des messages d'un EMPLOYÉ gardés faute de réseau, qui repartent du
 // numéro BMI au retour de la connexion (24 h au plus). Le navigateur n'est
 // lu QUE par elle (sa clé `bmi_file_wa:`), et le seul minuteur reste celui du PDF.
-test("★ la seule file d'attente est celle des messages gardés d'un employé (clé bmi_file_wa:) ; le seul minuteur est celui qui abandonne un PDF trop lent",
+test("★ la seule file d'attente est celle des messages gardés d'un employé (clé bmi_file_wa:) ; les seuls minuteurs : celui qui abandonne un PDF trop lent, et la petite pause entre deux envois d'une campagne (RETOURNÉ le 25/12/2026)",
   (srcWhatsapp.match(/localStorage\./g) || []).length === 3 && /const cleFile = \(id\) => `bmi_file_wa:\$\{id\}`;/.test(srcWhatsapp)
-  && (srcWhatsapp.match(/setTimeout/g) || []).length === 1
+  && (srcWhatsapp.match(/setTimeout/g) || []).length === 2
   && /export function avecDelai\(promesse, ms\) \{\n  let minuteur;\n  const delai = new Promise\(\(resoudre\) => \{ minuteur = setTimeout\(\(\) => resoudre\(\{ hors_delai: true \}\), ms\); \}\);/.test(srcWhatsapp));
 // ⚠ RETOURNÉ le 25/09/2026 : Partages envoie aussi `espace` AVANT le premier
 // devis, SANS repli (sinon WhatsApp s'ouvrirait deux fois) — c'est le repli
@@ -1459,7 +1461,7 @@ titre("⑱ 📲 UN ENVOI PAR MODÈLE S'ÉCRIT DANS LA CONVERSATION, QUI REMONTE 
   // ⚠ RETOURNÉ le 25/09/2026 : quatorze — le premier devis ; puis treize à nouveau, il a été retiré (refusé par Meta).
   // RETOURNÉ le 26/09/2026 : quatorze, avec la relance automatique.
   test("★ les modèles à ligne (RETOURNÉ le 12/12/2026 : + `intervention_client` ; le 30/11/2026 : + l'annulation d'une réservation ; le 13/11/2026 au soir : + la proforma modifiée renvoyée avec son PDF ; le 13/11/2026 : + l'avis de commission payée ; le 10/11/2026 : + les deux avis de la dotation de caisse ; le 31/10/2026 : + le rappel du loyer disponible ; + la relance de confirmation d'un salaire ; le 29/10/2026 : + la remise après-vente ; le 22/10/2026 : + l'argent remis directement ; le 01/10/2026 : + PV, avenant, accueil et relance prospect ; le 30/09/2026 : + la proforma) : devis, relance automatique, dette, mot de fidélité, les quatre reçus, les deux bons, le rappel d'entretien, la demande d'avis (RETOURNÉ le 26/09/2026) — jamais espace ni prise_de_contact",
-    M.MODELES_AVEC_LIGNE.slice().sort().join(",") === "accueil_prospect,affectation_chantier,anniversaire_employe,article_disponible,attestation_disponible,avancement_employe,avenant_reserves,bon_reprise,bon_retour,changement_affectation,commission_due,commission_payee,demande_avis,depense_rejetee4,depense_validee,devis_disponible,devis_pdf,devis_valide_paiement,dotation_caisse,dotation_caisse_recue,fonds_remis,installation_deplacee,installation_programmee,intervention_client,intervention_ouverte,intervention_resolue,lien_signature_pv,loyer_disponible,mot_fidelite,mot_fidelite_simple,nouveau_contact,paiement_a_valider,prime_installation_payee,proforma,proforma_modifiee_pdf,proforma_pdf,rappel_confirmation_salaire,rappel_dette,rappel_dettes_total,rappel_echeance,rappel_entretien,rappel_entretien_technicien,rappel_loyer_disponible,rappel_proforma_expiration,rappel_solde_pose,recu_depot_chantier,recu_pdf,recu_reglement,recu_reservation,recu_vente,recu_vente_detail,relance_devis,relance_devis_expiration,relance_prospect,remise_apres_vente,rendez_vous_equipe,rendez_vous_modifie,reservation_annulee,sortie_a_remettre,suivi_installation,tache_assignee,tache_validee,virement_salaire,virement_salaire_credit,visite_chef,visite_client"); /* RETOURNÉ le 19/10/2026 : + recu_pdf, proforma_pdf ; le 17/10/2026 : + devis_pdf ; le 14/10/2026 : + les deux avis d'une tâche, + l'attestation de fin de contrat ; le 13/10/2026 : + les deux avis de décision du DG sur une dépense, + l'avis au chef d'une visite (son rappel, serveur, n'écrit rien), + le reçu de dépôt chantier ; le 12/10/2026 au soir : + les trois avis de rendez-vous envoyés par l'écran (les deux rappels du serveur n'écrivent rien) ; le 12/10/2026 : + l'affectation et son changement (le rappel de la veille n'écrit rien) ; le 10/10/2026 : + le loyer disponible ; le 07/10/2026 : + la part d'installation payée ; le 03/10/2026 : + l'avis de salaire (avec et sans crédit), + la commission due, + les vœux d'anniversaire, + l'avancement */
+    M.MODELES_AVEC_LIGNE.slice().sort().join(",") === "accueil_prospect,affectation_chantier,anniversaire_employe,article_disponible,attestation_disponible,avancement_employe,avenant_reserves,bon_reprise,bon_retour,changement_affectation,commission_due,commission_payee,demande_avis,depense_rejetee4,depense_validee,devis_disponible,devis_pdf,devis_valide_paiement,dotation_caisse,dotation_caisse_recue,fonds_remis,installation_deplacee,installation_programmee,intervention_client,intervention_ouverte,intervention_resolue,lien_signature_pv,loyer_disponible,mot_fidelite,mot_fidelite_simple,nouveau_contact,offre_image,paiement_a_valider,prime_installation_payee,proforma,proforma_modifiee_pdf,proforma_pdf,rappel_confirmation_salaire,rappel_dette,rappel_dettes_total,rappel_echeance,rappel_entretien,rappel_entretien_technicien,rappel_loyer_disponible,rappel_proforma_expiration,rappel_solde_pose,recu_depot_chantier,recu_pdf,recu_reglement,recu_reservation,recu_vente,recu_vente_detail,relance_devis,relance_devis_expiration,relance_prospect,remise_apres_vente,rendez_vous_equipe,rendez_vous_modifie,reservation_annulee,sortie_a_remettre,suivi_installation,tache_assignee,tache_validee,virement_salaire,virement_salaire_credit,visite_chef,visite_client,voeux_image"); /* RETOURNÉ le 19/10/2026 : + recu_pdf, proforma_pdf ; le 17/10/2026 : + devis_pdf ; le 14/10/2026 : + les deux avis d'une tâche, + l'attestation de fin de contrat ; le 13/10/2026 : + les deux avis de décision du DG sur une dépense, + l'avis au chef d'une visite (son rappel, serveur, n'écrit rien), + le reçu de dépôt chantier ; le 12/10/2026 au soir : + les trois avis de rendez-vous envoyés par l'écran (les deux rappels du serveur n'écrivent rien) ; le 12/10/2026 : + l'affectation et son changement (le rappel de la veille n'écrit rien) ; le 10/10/2026 : + le loyer disponible ; le 07/10/2026 : + la part d'installation payée ; le 03/10/2026 : + l'avis de salaire (avec et sans crédit), + la commission due, + les vœux d'anniversaire, + l'avancement */
 
   // LA VRAIE CHAÎNE : la ligne dans le fil, la conversation qui remonte,
   // le propriétaire qui ne bouge pas.
@@ -8374,6 +8376,126 @@ titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de Y
     NC.critiqueReponse({ profile: adm, conv: { ...ouvertC, fenetre: NC.fenetre(ouvertC.fil) }, texte: txt, enLigne: true }) === ""
     && !!NC.critiqueReponse({ profile: adm, conv: { ...fermeeC, fenetre: NC.fenetre(fermeeC.fil) }, texte: txt, enLigne: true })
     && /YVON et\n499461/.test(txt) && /gestion\.bmitogo\.com/.test(txt));
+}
+
+// ── ㊿1 📣 LES CAMPAGNES DE MASSE AVEC IMAGE (25/12/2026) ──
+{
+  const S = await import(pathToFileURL(join(process.cwd(), "src/lib/stopCommercial.js")).href);
+  const C = await import(pathToFileURL(join(process.cwd(), "src/lib/campagneMasse.js")).href);
+  const MM = await import(pathToFileURL(join(process.cwd(), "src/lib/whatsappModeles.js")).href);
+  const stopMsg = S.ligneStop({ tel: "90000005", actif: true, profile: { id: "u1", nom: "TIMO" }, maintenant: "2026-12-25T08:00:00Z" });
+  const dest = C.destinatairesCampagne({
+    comptes: [{ role: "client", tel: "+228 90 11 22 33", prenom: "Ama", nom_base: "AMA X" }, { role: "client", tel: "90000001", nom_base: "BLOQUE", bloque: true }, { role: "client", tel: "90000002", nom_base: "PARTI", actif: false }],
+    employes: [{ role: "vendeur", tel: "90000003", nom: "KOSSI" }],
+    ventes: [{ tel: "90112233", client: "DOUBLON" }, { tel: "90000001", client: "BLOQUE VENTE" }, { tel: "90000003", client: "EMPLOYE ACHETEUR" }, { tel: "90000004", client: "ACHETEUR" }, { tel: "12", client: "COURT" }, { tel: "00000000", client: "BIDON" }],
+    prospects: [{ tel: "90000005", nom: "STOPPE" }, { tel: "90000006", nom: "PROSPECT" }],
+    messages: [stopMsg, { id: "m1", wa_entrant: true, wa_tel: "90000007", wa_numero: "+22890000007", wa_nom: "ECRIT AU BMI" }, { id: "m2", wa_tel: "90000008", wa_nom: "SORTANT SEUL" }],
+  });
+  const noms = dest.map((d) => d.nom).sort().join("|");
+  test("★★ qui reçoit : comptes, acheteurs, prospects, ceux qui ont écrit — JAMAIS un employé (même acheteur), un compte bloqué ou désactivé (même par une vente), un 🔕 STOP, un numéro trop court ou bidon ; un numéro une seule fois, le prénom d'abord",
+    noms === "ACHETEUR|Ama|ECRIT AU BMI|PROSPECT" && dest.length === 4 && dest.find((d) => d.cle === "90112233").nom === "Ama");
+  const id = C.idCampagne("voeux_image", "Noël 2026");
+  test("★ l'identifiant d'une campagne vient de son modèle et de son nom (sans accents) : le même nom reprend la même campagne, un autre modèle en est une autre",
+    id === "camp-voeux_image-noel-2026" && C.idCampagne("voeux_image", "NOEL 2026") === id && C.idCampagne("offre_image", "Noël 2026") !== id && C.critiqueNomCampagne("ab") !== "" && C.critiqueNomCampagne("Noël") === "");
+  const lignes = (k) => Array.from({ length: k }, (_, i) => ({ id: `l${i}`, wa_campagne: id, wa_tel: `9100${String(1000 + i)}`, ts: "2026-12-25T08:00:00Z" }));
+  const grands = Array.from({ length: 500 }, (_, i) => ({ cle: `9100${String(1000 + i)}`, tel: `9100${String(1000 + i)}`, nom: `C${i}`, source: "compte" }));
+  const p0 = C.planCampagne({ destinataires: grands, messages: [], id, jour: "2026-12-25" });
+  const p1 = C.planCampagne({ destinataires: grands, messages: lignes(150), id, jour: "2026-12-25" });
+  const p2 = C.planCampagne({ destinataires: grands, messages: lignes(150), id, jour: "2026-12-26" });
+  test("★★ le plan : au PREMIER lot, un petit essai (20) ; « déjà envoyé » se lit sur les lignes de la campagne ; 200 par jour toutes campagnes confondues ; le lendemain la limite repart ; coût 14 F par personne",
+    p0.lotConseille === 20 && p0.restants.length === 500 && p0.coutRestant === 7000 && p0.joursRestants === 3
+    && p1.dejaEnvoyes === 150 && p1.restants.length === 350 && p1.resteAujourdhui === 50 && p1.lotConseille === 50
+    && p2.resteAujourdhui === 200 && p2.lotConseille === 200);
+  test("★★ le lot demandé est borné : au plus ce qui reste aujourd'hui, au plus ce qu'il reste à envoyer, au moins 1",
+    C.critiqueLot(p1, 60) !== "" && C.critiqueLot(p1, 50) === "" && C.critiqueLot(p1, 0) !== "" && C.critiqueLot(p2, 201) !== ""
+    && C.critiqueLot(C.planCampagne({ destinataires: grands.slice(0, 3), messages: [], id, jour: "2026-12-25" }), 5) !== "");
+  test("★ l'image : JPEG ou PNG seulement, 3 Mo au plus, jamais vide",
+    C.critiqueImageCampagne({ mime: "image/jpeg", nom: "a.jpg", taille: 1000 }) === "" && C.critiqueImageCampagne({ mime: "image/png", nom: "a.PNG", taille: 1000 }) === ""
+    && !!C.critiqueImageCampagne({ mime: "image/gif", nom: "a.gif", taille: 1000 }) && !!C.critiqueImageCampagne({ mime: "image/jpeg", nom: "a.jpg", taille: 4 * 1024 * 1024 }) && !!C.critiqueImageCampagne({ mime: "image/jpeg", nom: "a.jpg", taille: 0 }));
+  const ov = MM.envoiVoeuxImage({ client: "Kossi", occasion: "un joyeux Noël", annee: "2027" });
+  test("★★ les deux modèles : offre (1 trou), vœux (3 trous : prénom, occasion, année) — sans occasion ni année, pas de message ; EN-TÊTE IMAGE (jamais partis sans leur image) ; commerciaux (le STOP les arrête) ; les textes sont ceux de Timo avec la ligne STOP",
+    MM.envoiOffreImage({ client: "" }).variables.join("|") === "cher client" && ov.variables.join("|") === "Kossi|un joyeux Noël|2027" && MM.envoiVoeuxImage({ client: "K", occasion: "", annee: "2027" }) === null
+    && MM.modeleAvecImage("offre_image") && MM.modeleAvecImage("voeux_image") && !MM.modeleAvecImage("devis_pdf") && !MM.modeleAvecDocument("offre_image")
+    && MM.critiqueEnvoiAuto({ modele: "voeux_image", variables: ov.variables, tel: "90112233", enLigne: true, avecDocument: false }) === MM.MOTIF_IMAGE_MANQUANTE
+    && MM.critiqueEnvoiAuto({ modele: "voeux_image", variables: ov.variables, tel: "90112233", enLigne: true, avecDocument: true }) === ""
+    && S.estModeleCommercial("offre_image") && S.estModeleCommercial("voeux_image")
+    && /répondez STOP/.test(MM.TEXTE_OFFRE_IMAGE) && /répondez STOP/.test(MM.TEXTE_VOEUX_IMAGE) && /\{\{3\}\}/.test(MM.TEXTE_VOEUX_IMAGE) && /à tous vos besoins\./.test(MM.TEXTE_VOEUX_IMAGE));
+
+  // LA VRAIE CHAÎNE D'ENVOI, jouée avec un faux serveur : un refus par numéro « 9099… », le reste part.
+  const dossier89 = mkdtempSync(join(tmpdir(), "bmi-camp-"));
+  const faux89 = join(dossier89, "fauxClient.mjs");
+  writeFileSync(faux89, `export async function whatsappEnLigne(c) { (globalThis.__appels89 = globalThis.__appels89 || []).push({ tel: c.tel, modele: c.modele, media: c.media_id }); if (String(c.tel).startsWith("9099")) return { error: "Message non reçu", statut: 502, code_whatsapp: 131049 }; return { id: "Y" + c.tel, wamid: "W" + c.tel }; }\nexport async function appelAvecJeton() { return {}; }\nexport async function imageCampagneEnLigne() { return { media_id: "MEDIA123" }; }\n`);
+  const sortie89 = join(dossier89, "wa.mjs");
+  let W89 = null;
+  try {
+    await build({ entryPoints: [join(process.cwd(), "src/whatsapp.js")], bundle: true, format: "esm", platform: "node", outfile: sortie89, logLevel: "silent",
+      plugins: [{ name: "faux-client", setup(b) { b.onResolve({ filter: /supabaseClient$/ }, () => ({ path: faux89 })); } }] });
+    W89 = await import(pathToFileURL(sortie89).href);
+  } catch (e) { console.log("   (build de whatsapp.js : " + (e?.message || e) + ")"); }
+  if (W89) {
+    const principal = { id: "u-timo", nom: "TIMO", role: "admin", admin_principal: true };
+    W89.poserContexteEnvoi({ profile: principal, save: () => {} });
+    let etat = { messages: [] };
+    const saves = [];
+    const save = (f) => { etat = f(etat); saves.push(etat.messages.length); };
+    globalThis.__appels89 = [];
+    const lot = [{ cle: "91000001", tel: "91000001", nom: "Ama" }, { cle: "91000002", tel: "91000002", nom: "Kossi" }, { cle: "91000003", tel: "91000003", nom: "Efua" }];
+    const r = await W89.envoyerLotCampagne({ lot, construire: (d) => MM.envoiVoeuxImage({ client: d.nom, occasion: "un joyeux Noël", annee: "2027" }), mediaId: "MEDIA123", campagne: id, profile: principal, save });
+    const parCampagne = etat.messages.filter((m) => m.wa_campagne === id && m.wa_modele === "voeux_image");
+    test("★★★ JOUÉ : un lot part un par un, chaque envoi cite le NUMÉRO DE L'IMAGE, laisse sa ligne marquée de la campagne dans 📲 WhatsApp (c'est elle qui dit « déjà envoyé »), et le lot suivant n'y reviendra pas",
+      r.envoyes === 3 && r.refus.length === 0 && globalThis.__appels89.length === 3 && globalThis.__appels89.every((a) => a.media === "MEDIA123" && a.modele === "voeux_image")
+      && parCampagne.length === 3 && C.dejaEnvoyes(etat.messages, id).size === 3 && C.planCampagne({ destinataires: lot, messages: etat.messages, id, jour: today89() }).restants.length === 0);
+    const mauvais = Array.from({ length: 8 }, (_, i) => ({ cle: `9099000${i}`, tel: `9099000${i}`, nom: `R${i}` }));
+    globalThis.__appels89 = [];
+    const r2 = await W89.envoyerLotCampagne({ lot: mauvais, construire: (d) => MM.envoiOffreImage({ client: d.nom }), mediaId: "MEDIA123", campagne: id, profile: principal, save });
+    test("★★★ JOUÉ : cinq refus d'AFFILÉE arrêtent tout (le numéro est ménagé) — le sixième numéro n'est jamais appelé, rien n'est écrit pour un refus, l'arrêt est dit",
+      r2.arret === "refus" && r2.envoyes === 0 && r2.refus.length === 5 && globalThis.__appels89.length === 5 && !etat.messages.some((m) => String(m.wa_tel || "").startsWith("9099")));
+    let arretDemande = 0;
+    globalThis.__appels89 = [];
+    const r3 = await W89.envoyerLotCampagne({ lot, construire: (d) => MM.envoiOffreImage({ client: d.nom }), mediaId: "MEDIA123", campagne: "camp-offre_image-x", profile: principal, save, doitArreter: () => ++arretDemande > 1 });
+    test("★★ JOUÉ : « ⏹ Arrêter » s'arrête entre deux envois, ce qui est parti reste compté", r3.arret === "demande" && r3.envoyes === 1 && globalThis.__appels89.length === 1);
+    const grandLot = Array.from({ length: 90 }, (_, i) => ({ cle: `9200${String(1000 + i)}`, tel: `9200${String(1000 + i)}`, nom: `G${i}` }));
+    saves.length = 0;
+    await W89.envoyerLotCampagne({ lot: grandLot, construire: (d) => MM.envoiOffreImage({ client: d.nom }), mediaId: "MEDIA123", campagne: "camp-offre_image-gros", profile: principal, save });
+    test("★★★ JOUÉ : 90 envois s'écrivent PAR PAQUETS de 40 (le serveur refuse plus de 200 opérations d'un coup : une ligne et sa fiche légère font deux opérations)", saves.length === 3);
+  } else test("★★★ src/whatsapp.js se construit pour le banc (campagnes)", false);
+  try { rmSync(dossier89, { recursive: true, force: true }); } catch {}
+  delete globalThis.__appels89;
+  function today89() { return new Date().toISOString().slice(0, 10); }
+
+  // L'ÉCRAN RENDU (la leçon du 19/09 : seul le rendu attrape un écran blanc) — sur une base garnie ET sur une base nue.
+  {
+    const dossierR = mkdtempSync(join(process.cwd(), "node_modules", ".cache", "bmi-camp-rendu-"));
+    try {
+      const sortieR = join(dossierR, "camp.mjs");
+      writeFileSync(join(dossierR, "f.mjs"), "export const whatsappEnLigne=async()=>({});export const appelAvecJeton=async()=>({});export const imageCampagneEnLigne=async()=>({});\n");
+      await build({ entryPoints: [join(process.cwd(), "src/components/CampagneMasse.jsx")], bundle: true, format: "esm", platform: "node", outfile: sortieR, logLevel: "silent", loader: { ".js": "jsx" }, jsx: "automatic", external: ["react", "react-dom"],
+        plugins: [{ name: "faux", setup(b) { b.onResolve({ filter: /supabaseClient$/ }, () => ({ path: join(dossierR, "f.mjs") })); } }] });
+      const CM = await import(pathToFileURL(sortieR).href);
+      const RS = await import("react-dom/server"), Re = (await import("react")).default;
+      const principalR = { id: "u-timo", nom: "TIMO", role: "admin", admin_principal: true };
+      const dbG = { users: [principalR, { id: "c1", role: "client", nom: "AMA", nom_base: "AMA", tel: "90112233" }, { id: "e1", role: "vendeur", nom: "KOSSI", tel: "90000003" }], boutiques: [{ nom: "BMI DEMAKPOE" }], ventes: [{ boutique: "BMI DEMAKPOE", tel: "90000004", client: "ACHETEUR" }], prospects: [], messages: [] };
+      const htmlG = RS.renderToString(Re.createElement(CM.CampagneMasse, { db: dbG, profile: principalR, save() {}, onFermer() {} }));
+      const htmlN = RS.renderToString(Re.createElement(CM.CampagneMasse, { db: { users: [principalR], boutiques: [], messages: [] }, profile: principalR, save() {}, onFermer() {} }));
+      const sg = htmlG.replace(/<!-- -->/g, ""), sn = htmlN.replace(/<!-- -->/g, "");
+      test("★★★ L'ÉCRAN RENDU : l'aperçu dit le nombre de personnes (l'employé écarté), le reste, le coût et le petit lot d'essai ; une base nue ne le fait pas tomber en écran blanc",
+        /data-campagne-masse/.test(sg) && /data-apercu-campagne/.test(sg) && /<b>2<\/b> personnes/.test(sg) && /Reste : <b>2<\/b>/.test(sg) && /<b>28 F<\/b>/.test(sg) && /Premier lot : 20 personnes/.test(sg) && /data-envoyer-campagne/.test(sg) && /data-type-campagne="voeux_image"/.test(sg)
+        && /<b>0<\/b> personne/.test(sn) && /data-envoyer-campagne/.test(sn));
+    } catch (e) { test("★★★ L'écran CampagneMasse se rend dans le banc", false, String(e?.message || e)); }
+    try { rmSync(dossierR, { recursive: true, force: true }); } catch {}
+  }
+
+  const apiW89 = sansCom2(lire("api/whatsapp.js")), apiMC = sansCom2(lire("api/_mediaCampagne.js")), ecranC = lire("src/components/CampagneMasse.jsx"), ecranW = lire("src/screens/Whatsapp.jsx");
+  function sansCom2(t) { return t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1"); }
+  test("★★★ LE SERVEUR : un modèle à en-tête image ne part QUE de l'administrateur principal, avec un numéro d'image de forme sûre, cité dans l'en-tête ; l'image se dépose par l'administrateur principal seul, jamais en formation, JPEG / PNG de 3 Mo ; aucune fonction de plus",
+    /const enteteImage = !!modele && modeleAvecImage\(modele\);/.test(apiW89) && /A-Za-z0-9_-\]\{5,120\}/.test(apiW89) && /if \(enteteImage && !estAdminPrincipalActif\(compte\)\) return res\.status\(403\)/.test(apiW89)
+    && /if \(enteteImage\) composants\.unshift\(composantImage\(String\(mediaId\)\)\);/.test(apiW89) && /action === "media_campagne"/.test(apiW89)
+    && /estAdminPrincipalActif\(compte\)/.test(apiMC) && /estCompteFormation\(/.test(apiMC) && /critiqueImageCampagne\(piece\)/.test(apiMC) && /televerserYCloud\(/.test(apiMC)
+    && readdirSync("api").filter((f) => f.endsWith(".js") && !f.startsWith("_")).length <= 12);
+  test("★★★ L'ÉCRAN : l'administrateur principal seul, jamais en formation (bouton ET fenêtre) ; les listes sont celles de l'espace REGARDÉ (jamais db.users ni db.ventes en entier) ; confirmation avec le coût AVANT l'envoi ; l'image se dépose une fois ; rien n'est rangé (aucun save direct)",
+    /estAdminPrincipal\(db, profile\) && !regardeFormation && \(\s*<button onClick=\{\(\) => setCampagneOuverte\(true\)\}/.test(ecranW) && /campagneOuverte && estAdminPrincipal\(db, profile\) && !regardeFormation && <CampagneMasse/.test(ecranW)
+    && /utilisateursDeLEspace\(db, profile\)/.test(ecranC) && /filtreEspaceAffichage\(db, profile\)/.test(ecranC) && !/db\.users/.test(ecranC) && !/\(db\.ventes \|\| \[\]\)\.map|db\.ventes\.map/.test(ecranC)
+    && ecranC.indexOf("uConfirm(") < ecranC.indexOf("deposerImageCampagne(fichier)") && ecranC.indexOf("deposerImageCampagne(fichier)") < ecranC.indexOf("envoyerLotCampagne(") && !/\bsave\(/.test(ecranC.replace(/save=\{/g, "").replace(/campagne: id, profile, save,/, "")));
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);

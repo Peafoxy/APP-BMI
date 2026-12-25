@@ -183,6 +183,7 @@ Si vous voyez une ligne fausse, c'est un défaut : on la corrige.
 | `lib/devisCfVisite.js` | 📋 Les éléments d'un devis « à compléter après la visite » (cf. visite) : sans prix, hors total, pas de validation ni d'acompte tant qu'il en reste ; qui complète (auteur, administrateur, resp. commercial), et la critique de la saisie |
 | `lib/rappelProforma.js` | ⌛ Le rappel d'expiration d'une proforma : le 13e jour (le 14e rattrape), une fois par version, jamais encaissée ni en formation ; la marque, la ligne du fil, la phrase à l'écran |
 | `lib/stopCommercial.js` | 🔕 « Ne plus envoyer de messages commerciaux » : la ligne par numéro (`wastop_…`), les modèles commerciaux arrêtés, qui coche et qui rouvre, le registre lu par l'envoi et par le serveur |
+| `lib/campagneMasse.js` | 📣 Les campagnes de masse avec image : qui reçoit (jamais employés, bloqués, STOP, doublons), le plan du jour (200 par jour, coût), le lot d'essai, « déjà envoyé » lu sur les lignes de 📲 WhatsApp |
 | `lib/infosLegales.js` | ⚖️ Les mots de la page « Informations légales et confidentialité » (éditeur, hébergeurs, données gardées, durée, droits, STOP, cookies, conditions) |
 | `lib/nomSurDocument.js` | 🪪 Le nom d'un employé sur un document imprimé : son nom complet (🆔 Identité) s'il est renseigné, sinon son identifiant (`nomSurDocument`, le registre posé par App.jsx) |
 | `lib/lignesDevis.js` | 📄 L'ordre des lignes « Équipement proposé » du PDF d'un devis (articles seuls d'abord, catégories titrées à partir de 2 lignes, frais en dernier) et la reconnaissance d'une ligne de frais (`estLigneFrais`, réexportée par devisCommun) |
@@ -225,6 +226,8 @@ Si vous voyez une ligne fausse, c'est un défaut : on la corrige.
 | `AchatsChantier.jsx` | 🏗 La case « Chantier » de 💰 Ventes et la liste des achats pour les chantiers |
 | `EcranVerrou.jsx` | La fenêtre du verrou d'inactivité |
 | `HeureServeur.jsx` | « 🕓 Heure serveur » dans la barre du haut (ordinateur), entre le nom de l'onglet et « Verrouiller » — son propre minuteur |
+| `CampagneMasse.jsx` | 📣 L'écran de la campagne WhatsApp avec image (administrateur principal) : type, nom, image, aperçu du nombre et du coût, lot du jour |
+| `CampagneMasse.jsx` | 📣 L'écran de la campagne WhatsApp avec image (administrateur principal) : type, nom, image, aperçu du nombre et du coût, lot du jour |
 | `PastilleAutresNotifs.jsx` | « 🔔 +N » à côté de « 💬 +N » dans les en-têtes : la somme des chiffres des autres onglets, et la liste qui ouvre l'onglet au clic |
 | `ZoneSignature.jsx` | LA zone de signature (les quatre emplacements) |
 | `CarteCaisse.jsx` | LA carte d'une caisse centrale (DG, BANQUE, comptable) |

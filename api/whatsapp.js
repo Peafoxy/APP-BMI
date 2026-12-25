@@ -30,14 +30,16 @@ import { poserCors } from "./_cors.js";
 import { lireConversation, numeroEnStopSurLaBase } from "./_tables.js";
 import { estModeleCommercial, MOTIF_STOP } from "../src/lib/stopCommercial.js";
 import { estCompteFormation } from "../src/lib/espace.js";
-import { MODELES, LANGUE_MODELES, critiqueModele, numeroWhatsApp, texteVariable, modeleAvecDocument, MOTIF_PDF_MANQUANT } from "../src/lib/whatsappModeles.js";
+import { MODELES, LANGUE_MODELES, critiqueModele, numeroWhatsApp, texteVariable, modeleAvecDocument, MOTIF_PDF_MANQUANT, modeleAvecImage, MOTIF_IMAGE_MANQUANTE } from "../src/lib/whatsappModeles.js";
 import { CANAL_WA, cleConversation, fenetre, filDeLaConversation, libelleFenetre, critiqueFichier, typeEnvoiFichier, TAILLE_MAX_ENVOI, estNoteVocale } from "../src/lib/whatsappConversations.js";
 // ⚠ La porte vers YCloud est écrite UNE fois (api/_ycloud.js) : l'assistant
 // du webhook envoie par la même — la clé et la lecture du refus y vivent.
-import { configYCloud, envoyerYCloud, corpsTexte, televerserYCloud, corpsMedia, composantDocument } from "./_ycloud.js";
+import { configYCloud, envoyerYCloud, corpsTexte, televerserYCloud, corpsMedia, composantDocument, composantImage } from "./_ycloud.js";
 import { rangerVocal } from "./_vocauxStockes.js";
 import { enregistrerContactGoogle } from "./_contactGoogle.js";
 import { rendreAssistant } from "./_rendreAssistant.js";
+import { deposerImageCampagne } from "./_mediaCampagne.js";
+import { estAdminPrincipalActif } from "../src/lib/espace.js";
 
 // Les rôles qui n'écrivent jamais au nom de BMI : un client (il a son fil
 // dans 💬 Messages) et un compte bloqué.
@@ -52,8 +54,10 @@ export default async function handler(req, res) {
   if (req.body?.action === "contact_google") return enregistrerContactGoogle(req, res);
   // 🤖 Rendre une conversation à l'assistant (21/10/2026), par la même fonction.
   if (req.body?.action === "rendre_assistant") return rendreAssistant(req, res);
+  // 📣 Déposer l'image d'une campagne (25/12/2026), par la même fonction.
+  if (req.body?.action === "media_campagne") return deposerImageCampagne(req, res);
 
-  const { jeton, tel, modele, variables, texte, fichier } = req.body || {};
+  const { jeton, tel, modele, variables, texte, fichier, media_id: mediaId } = req.body || {};
   if (!jeton) return res.status(401).json({ error: "Reconnectez-vous." });
 
   // 📎 UN FICHIER (03/10/2026) : c'est une RÉPONSE comme une autre — même
@@ -76,6 +80,11 @@ export default async function handler(req, res) {
     }
   }
   if (enteteDocument && !piece) return res.status(400).json({ error: MOTIF_PDF_MANQUANT });
+  // 📣 Un modèle de CAMPAGNE (en-tête image, 25/12/2026) cite le numéro d'une
+  // image déjà déposée (`action: "media_campagne"`). Ce numéro vient du dehors :
+  // on n'accepte que sa forme (lettres, chiffres, tirets), jamais autre chose.
+  const enteteImage = !!modele && modeleAvecImage(modele);
+  if (enteteImage && !/^[A-Za-z0-9_-]{5,120}$/.test(String(mediaId || ""))) return res.status(400).json({ error: MOTIF_IMAGE_MANQUANTE });
 
   // ⚠ DEUX FORMES, UNE SEULE PORTE (étape 2, 20/09/2026) : un MODÈLE
   // approuvé (le seul qui parte quand on veut), ou une RÉPONSE LIBRE dans
@@ -116,6 +125,10 @@ export default async function handler(req, res) {
     if (errFiche) throw errFiche;
     const compte = fiche && fiche[0] ? { ...(fiche[0].data || {}), id } : null;
     if (ROLE_INTERDIT(compte)) return res.status(403).json({ error: "Ce compte ne peut pas envoyer de message au nom de BMI." });
+
+    // 📣 Une campagne ne part que de l'administrateur PRINCIPAL (revérifié ici,
+    // l'écran ne fait que prévenir).
+    if (enteteImage && !estAdminPrincipalActif(compte)) return res.status(403).json({ error: "Les campagnes sont réservées à l'administrateur principal." });
 
     // Le mur, côté base : la boutique du compte dit son espace.
     const { data: bqs, error: errBq } = await admin.from("boutiques").select("data");
@@ -160,6 +173,7 @@ export default async function handler(req, res) {
     }
     const composants = [{ type: "body", parameters: valeurs.map((text) => ({ type: "text", text })) }];
     if (enteteDocument) composants.unshift(composantDocument(depot.id, piece.nom));
+    if (enteteImage) composants.unshift(composantImage(String(mediaId)));
     const corps = corpsFichier || (reponseLibre
       ? corpsTexte(expediteur, destinataire, motReponse)
       : {

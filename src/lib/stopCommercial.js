@@ -45,6 +45,8 @@ export const MODELES_COMMERCIAUX = [
   "rappel_proforma_expiration",
   // 🔔 05/12/2026 : l'article attendu est disponible (une invitation à acheter).
   "article_disponible",
+  // 📣 25/12/2026 : les campagnes de masse (offre, vœux) — de la publicité.
+  "offre_image", "voeux_image",
 ];
 export const estModeleCommercial = (modele) => MODELES_COMMERCIAUX.includes(String(modele || ""));
 
