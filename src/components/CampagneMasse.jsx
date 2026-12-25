@@ -1,9 +1,10 @@
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Field, inputCls, uAlert, uConfirm, BoutonEnvoi } from "./ui";
-import { utilisateursDeLEspace, filtreEspaceAffichage } from "../lib/calculs";
+import { utilisateursDeLEspace, filtreEspaceAffichage, estAdminPrincipal, espaceDuCompte } from "../lib/calculs";
 import { today, fmt } from "../lib/core";
-import { preparerFichier, deposerImageCampagne, envoyerLotCampagne } from "../whatsapp";
+import { preparerFichier, deposerImageCampagne } from "../whatsapp";
+import { lireCampagne, suivreCampagne, lancerCampagne, arreterCampagne, fermerFenetreCampagne } from "../campagneFond";
 import { envoiOffreImage, envoiVoeuxImage } from "../lib/whatsappModeles";
 import { TYPES_CAMPAGNE, LIMITE_PAR_JOUR, COUT_MARKETING_F, LOT_ESSAI, destinatairesCampagne, planCampagne, idCampagne, critiqueNomCampagne, critiqueImageCampagne, critiqueLot } from "../lib/campagneMasse";
 
@@ -20,12 +21,13 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
   const [fichier, setFichier] = useState(null);
   const [apercu, setApercu] = useState("");
   const [lot, setLot] = useState("");
-  const [enCours, setEnCours] = useState(false);
-  const [prog, setProg] = useState(null);
-  const [bilan, setBilan] = useState(null);
+  // 📣 L'envoi tourne en ARRIÈRE-PLAN (src/campagneFond.js) : cette fenêtre le regarde, elle ne le porte pas.
+  const fond = useSyncExternalStore(suivreCampagne, lireCampagne, lireCampagne);
+  const enCours = fond.actif;
+  const prog = fond.actif ? fond : null;
+  const bilan = fond.bilan;
   const [erreur, setErreur] = useState("");
   const mediaRef = useRef({ cle: "", id: "" });
-  const arretRef = useRef(false);
 
   const type = TYPES_CAMPAGNE.find((t) => t.modele === modele);
   // ⚠ LE MUR : les listes de l'espace REGARDÉ, jamais `db` en entier.
@@ -71,23 +73,16 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
     const refusLot = critiqueLot(plan, n);
     if (refusLot) { refuser(refusLot); return; }
     if (!await uConfirm(`📣 Envoyer « ${nom.trim()} » à ${n} personne${n > 1 ? "s" : ""} ?\n\nIls partent du numéro WhatsApp BMI, un par un. Coût d'environ ${fmt(n * COUT_MARKETING_F)} (${COUT_MARKETING_F} F par message). Ceux qui ont dit STOP, les employés et les doublons sont déjà écartés.\n\nIl restera ${plan.restants.length - n} personne(s) pour les jours suivants.`)) return;
-    setBilan(null); arretRef.current = false; setEnCours(true); setProg({ fait: 0, total: n, envoyes: 0, refus: 0 });
-    try {
-      // L'image se dépose UNE fois (le numéro vit 30 jours chez WhatsApp).
-      const cle = `${fichier.nom}|${fichier.taille}`;
-      if (mediaRef.current.cle !== cle) {
-        const r = await deposerImageCampagne(fichier);
-        if (!r.mediaId) { refuser(`L'image n'a pas pu être préparée : ${r.motif}`); return; }
-        mediaRef.current = { cle, id: r.mediaId };
-      }
-      const res = await envoyerLotCampagne({
-        lot: plan.restants.slice(0, n), construire, mediaId: mediaRef.current.id, campagne: id, profile, save,
-        progression: setProg, doitArreter: () => arretRef.current,
-      });
-      setBilan(res); setLot("");
-    } finally {
-      setEnCours(false);
+    // L'image se dépose UNE fois (le numéro vit 30 jours chez WhatsApp), puis l'envoi part
+    // en arrière-plan : cette fonction rend tout de suite, on peut fermer la fenêtre.
+    const cle = `${fichier.nom}|${fichier.taille}`;
+    if (mediaRef.current.cle !== cle) {
+      const r = await deposerImageCampagne(fichier);
+      if (!r.mediaId) { refuser(`L'image n'a pas pu être préparée : ${r.motif}`); return; }
+      mediaRef.current = { cle, id: r.mediaId };
     }
+    if (!lancerCampagne({ lot: plan.restants.slice(0, n), construire, mediaId: mediaRef.current.id, campagne: id, nom: nom.trim() })) { refuser("Une campagne est déjà en cours d'envoi."); return; }
+    setLot("");
   };
 
   const corps = (
@@ -95,7 +90,7 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
       <div className="mx-auto max-w-xl rounded-2xl bg-white text-slate-800 shadow-2xl p-4 space-y-3 my-4">
         <div className="flex items-center justify-between gap-3">
           <div className="text-lg font-bold">📣 Campagne WhatsApp avec image</div>
-          <button onClick={onFermer} disabled={enCours} className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50">Fermer</button>
+          <button onClick={onFermer} className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50">Fermer</button>
         </div>
         <div className="flex flex-wrap gap-2" data-rangee-boutons>
           {TYPES_CAMPAGNE.map((t) => (
@@ -131,8 +126,8 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
 
         {enCours && prog && (
           <div className="rounded-lg bg-[#d9fdd3] p-3 text-sm" data-progression-campagne>
-            ⏳ {prog.fait} / {prog.total} — {prog.envoyes} envoyé(s), {prog.refus} refusé(s).
-            <button onClick={() => { arretRef.current = true; }} className="ml-3 px-2 py-0.5 rounded border border-slate-400 font-semibold">⏹ Arrêter</button>
+            ⏳ « {prog.nom} » : {prog.fait} / {prog.total} — {prog.envoyes} envoyé(s), {prog.refus} refusé(s). <span className="text-slate-600">Vous pouvez fermer cette fenêtre : l'envoi continue (pastille 📣 en haut).</span>
+            <button onClick={arreterCampagne} className="ml-3 px-2 py-0.5 rounded border border-slate-400 font-semibold">⏹ Arrêter</button>
           </div>
         )}
         {bilan && (
@@ -154,4 +149,13 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
     </div>
   );
   return typeof document !== "undefined" ? createPortal(corps, document.body) : corps;
+}
+
+// 📣 La fenêtre est montée UNE fois, au niveau de l'application (App.jsx) : la
+// pastille de l'en-tête la rouvre depuis n'importe quel écran. Administrateur
+// principal seul, jamais en formation (revérifié ICI, comme le bouton).
+export function FenetreCampagne({ db, profile, save }) {
+  const c = useSyncExternalStore(suivreCampagne, lireCampagne, lireCampagne);
+  if (!c.fenetre || !profile || !estAdminPrincipal(db, profile) || espaceDuCompte(db, profile) === true) return null;
+  return <CampagneMasse db={db} profile={profile} save={save} onFermer={fermerFenetreCampagne} />;
 }

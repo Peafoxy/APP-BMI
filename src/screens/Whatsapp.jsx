@@ -24,7 +24,7 @@ import { useCible } from "../components/cibleEcran";
 import React, { useState, useEffect, useRef } from "react";
 import { maintenantISO } from "../lib/horloge";
 import { dFR, today, nouveauMessage } from "../lib/core";
-import { CampagneMasse } from "../components/CampagneMasse";
+import { ouvrirFenetreCampagne } from "../campagneFond";
 import { Field, inputCls, champRecherche, uAlert, uChoix, uConfirm, uPrompt, CochesEnvoi, PanneauQuiSeMontre, useFilSurSaFin, useAppuiLong, LIBELLE_ENVOI_EN_COURS, BoutonEnvoi, copierTexte } from "../components/ui";
 import { ChampSuggestions } from "../components/ChampSuggestions";
 import { HistoriqueArchive } from "../components/HistoriqueArchive";
@@ -174,7 +174,6 @@ export function Whatsapp({ db, save, profile, cleInitiale = null, rechercheIniti
   // second tri maison finirait par classer autrement que 💬 Messages), et
   // c'est le composant d'archivage qui range les deux ensemble par date.
   const [filtre, setFiltre] = useState("toutes");
-  const [campagneOuverte, setCampagneOuverte] = useState(false);
   const attend = (c) => !c.verrouillee && !!attenteConseiller(c.fil);
   const classer = (lesConvs) => separerNonLues(
     [{ cle: "whatsapp", items: lesConvs.map((c) => ({ cle: c.cle, conv: { type: "wa", id: c.cle }, wa: c })) }],
@@ -740,7 +739,6 @@ export function Whatsapp({ db, save, profile, cleInitiale = null, rechercheIniti
     // la liste prend tout l'écran ; une conversation ouverte la RECOUVRE, en
     // plein écran, avec la flèche ← pour revenir.
     <div className="grid lg:grid-cols-[380px_1fr] gap-0 lg:h-[calc(100vh-170px)] lg:min-h-[520px] lg:rounded-xl lg:overflow-hidden lg:border lg:border-slate-200 lg:shadow-sm bg-white" data-whatsapp="ecran">
-      {campagneOuverte && estAdminPrincipal(db, profile) && !regardeFormation && <CampagneMasse db={db} profile={profile} save={save} onFermer={() => setCampagneOuverte(false)} />}
       {/* ── LA LISTE ── */}
       <div className={`bg-white flex flex-col min-h-0 rounded-xl lg:rounded-none border border-slate-200 lg:border-0 lg:border-r shadow-sm lg:shadow-none ${ouverte ? "hidden lg:flex" : "flex"}`}>
         <div className="px-4 pt-3 pb-2 flex items-center justify-between gap-2">
@@ -788,7 +786,7 @@ export function Whatsapp({ db, save, profile, cleInitiale = null, rechercheIniti
               ))}
               {/* 📣 25/12/2026 : la campagne de masse avec image — l'administrateur PRINCIPAL seul, jamais en formation. */}
               {estAdminPrincipal(db, profile) && !regardeFormation && (
-                <button onClick={() => setCampagneOuverte(true)} data-ouvrir-campagne
+                <button onClick={ouvrirFenetreCampagne} data-ouvrir-campagne
                   className="px-3 py-1 rounded-full text-xs font-semibold border border-slate-300 text-slate-700 bg-white hover:bg-slate-50">📣 Campagne</button>
               )}
               {nonLusTotal > 0 && (

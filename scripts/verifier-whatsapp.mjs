@@ -8497,10 +8497,47 @@ titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de Y
     && /const refuser = \(t\) => \{ setErreur\(t\); uAlert\(t\); \};/.test(ecranC) && /data-erreur-campagne/.test(ecranC) && (ecranC.match(/uAlert\(/g) || []).length === 1);
   test("★★★ LE BOUTON D'ENVOI EST GRISÉ DÈS L'APPUI, question de confirmation comprise (BoutonEnvoi), et pendant tout l'envoi (disabled) : un double appui n'ouvre pas deux envois",
     /<BoutonEnvoi onClick=\{\(\) => envoyer\(\)\} disabled=\{enCours\} data-envoyer-campagne/.test(ecranC) && /import \{[^}]*BoutonEnvoi[^}]*\} from "\.\/ui"/.test(ecranC) && !/<button onClick=\{envoyer\}/.test(ecranC));
-  test("★★★ L'ÉCRAN : l'administrateur principal seul, jamais en formation (bouton ET fenêtre) ; les listes sont celles de l'espace REGARDÉ (jamais db.users ni db.ventes en entier) ; confirmation avec le coût AVANT l'envoi ; l'image se dépose une fois ; rien n'est rangé (aucun save direct)",
-    /estAdminPrincipal\(db, profile\) && !regardeFormation && \(\s*<button onClick=\{\(\) => setCampagneOuverte\(true\)\}/.test(ecranW) && /campagneOuverte && estAdminPrincipal\(db, profile\) && !regardeFormation && <CampagneMasse/.test(ecranW)
+  test("★★★ L'ÉCRAN (RETOURNÉ le 25/12/2026 : la fenêtre est montée UNE fois par l'application, l'envoi vit hors de la fenêtre) : l'administrateur principal seul, jamais en formation (bouton ET fenêtre globale) ; les listes sont celles de l'espace REGARDÉ (jamais db.users ni db.ventes en entier) ; confirmation avec le coût AVANT l'envoi ; l'image se dépose une fois ; rien n'est rangé par l'écran (aucun save direct)",
+    /estAdminPrincipal\(db, profile\) && !regardeFormation && \(\s*<button onClick=\{ouvrirFenetreCampagne\}/.test(ecranW) && !/<CampagneMasse/.test(ecranW)
+    && /export function FenetreCampagne/.test(ecranC) && /!c\.fenetre \|\| !profile \|\| !estAdminPrincipal\(db, profile\) \|\| espaceDuCompte\(db, profile\) === true/.test(ecranC)
+    && /<FenetreCampagne db=\{db\} profile=\{profile\} save=\{save\} \/>/.test(lire("src/App.jsx"))
     && /utilisateursDeLEspace\(db, profile\)/.test(ecranC) && /filtreEspaceAffichage\(db, profile\)/.test(ecranC) && !/db\.users/.test(ecranC) && !/\(db\.ventes \|\| \[\]\)\.map|db\.ventes\.map/.test(ecranC)
-    && ecranC.indexOf("uConfirm(") < ecranC.indexOf("deposerImageCampagne(fichier)") && ecranC.indexOf("deposerImageCampagne(fichier)") < ecranC.indexOf("envoyerLotCampagne(") && !/\bsave\(/.test(ecranC.replace(/save=\{/g, "").replace(/campagne: id, profile, save,/, "")));
+    && ecranC.indexOf("uConfirm(") < ecranC.indexOf("deposerImageCampagne(fichier)") && ecranC.indexOf("deposerImageCampagne(fichier)") < ecranC.indexOf("lancerCampagne(") && !/\bsave\(/.test(ecranC));
+  // 📣 L'ENVOI EN ARRIÈRE-PLAN (25/12/2026) : la boucle vit hors de la fenêtre, la pastille la montre.
+  {
+    const appB = lire("src/App.jsx"), fondSrc = lire("src/campagneFond.js"), pastSrc = lire("src/components/PastilleCampagne.jsx");
+    test("★★★ ARRIÈRE-PLAN : la fenêtre ne porte plus la boucle (« Fermer » jamais bloqué, aucun envoyerLotCampagne dans l'écran) ; la pastille est posée dans les TROIS en-têtes ; `save` et le compte sont reposés à chaque rendu ; la déconnexion arrête tout ; fermer l'onglet en plein envoi demande confirmation",
+      !/envoyerLotCampagne/.test(ecranC) && !/disabled=\{enCours\} className="px-3 py-1\.5/.test(ecranC) && /onClick=\{onFermer\} className="px-3 py-1\.5/.test(ecranC)
+      && (appB.match(/<PastilleCampagne \/><PastilleAutresNotifs/g) || []).length === 3 && /poserPorteCampagne\(\{ save, profile \}\);/.test(appB)
+      && /const deconnexion = async \(automatique = false\) => \{\n\s*arreterCampagne\(\);/.test(appB) && /beforeunload/.test(fondSrc) && /export function PastilleCampagne/.test(pastSrc) && /ouvrirFenetreCampagne/.test(pastSrc));
+    const dossierF = mkdtempSync(join(process.cwd(), "node_modules", ".cache", "bmi-camp-fond-"));
+    try {
+      writeFileSync(join(dossierF, "f.mjs"), "export const whatsappEnLigne=async(c)=>{ await new Promise((r)=>setTimeout(r,30)); (globalThis.__fond=globalThis.__fond||[]).push(c.tel); return { id:'Y'+c.tel, wamid:'W'+c.tel }; };export const appelAvecJeton=async()=>({});export const imageCampagneEnLigne=async()=>({});\n");
+      const sortieF = join(dossierF, "fond.mjs");
+      await build({ entryPoints: [join(process.cwd(), "src/campagneFond.js")], bundle: true, format: "esm", platform: "node", outfile: sortieF, logLevel: "silent",
+        plugins: [{ name: "faux", setup(b) { b.onResolve({ filter: /supabaseClient$/ }, () => ({ path: join(dossierF, "f.mjs") })); } }] });
+      const F = await import(pathToFileURL(sortieF).href);
+      const principalF = { id: "u-timo", nom: "TIMO", role: "admin", admin_principal: true };
+      let etatF = { messages: [] }; const sauves = [];
+      F.poserPorteCampagne({ save: (f) => { etatF = f(etatF); sauves.push(1); }, profile: principalF });
+      globalThis.__fond = [];
+      const lotF = Array.from({ length: 6 }, (_, i) => ({ cle: `9300000${i}`, tel: `9300000${i}`, nom: `F${i}` }));
+      const t0 = Date.now();
+      const demarre = F.lancerCampagne({ lot: lotF, construire: (d) => MM.envoiOffreImage({ client: d.nom }), mediaId: "MEDIA123", campagne: "camp-offre_image-fond", nom: "Fond" });
+      const rendu = Date.now() - t0;
+      const deuxieme = F.lancerCampagne({ lot: lotF, construire: (d) => MM.envoiOffreImage({ client: d.nom }), mediaId: "MEDIA123", campagne: "camp-offre_image-autre", nom: "Autre" });
+      const enCours = F.lireCampagne().actif;
+      await new Promise((r) => setTimeout(r, 120));
+      F.arreterCampagne();
+      let attente = 0; while (F.lireCampagne().actif && attente++ < 100) await new Promise((r) => setTimeout(r, 50));
+      const fin = F.lireCampagne();
+      test("★★★ JOUÉ : l'envoi part en ARRIÈRE-PLAN (la demande rend TOUT DE SUITE), un second envoi pendant le premier est refusé, « Arrêter » s'arrête entre deux envois, le bilan reste lisible et ne compte que ce qui est parti, les lignes s'écrivent par le `save` reposé",
+        demarre === true && rendu < 25 && deuxieme === false && enCours === true && fin.actif === false && fin.bilan && fin.bilan.arret === "demande" && fin.bilan.envoyes >= 1 && fin.bilan.envoyes < 6
+        && fin.bilan.envoyes === globalThis.__fond.length && etatF.messages.filter((m) => m.wa_campagne === "camp-offre_image-fond").length === fin.bilan.envoyes && sauves.length >= 1);
+    } catch (e) { test("★★★ src/campagneFond.js se construit pour le banc", false, String(e?.message || e)); }
+    try { rmSync(dossierF, { recursive: true, force: true }); } catch {}
+    delete globalThis.__fond;
+  }
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);

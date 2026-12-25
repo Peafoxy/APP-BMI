@@ -227,6 +227,7 @@ Si vous voyez une ligne fausse, c'est un défaut : on la corrige.
 | `EcranVerrou.jsx` | La fenêtre du verrou d'inactivité |
 | `HeureServeur.jsx` | « 🕓 Heure serveur » dans la barre du haut (ordinateur), entre le nom de l'onglet et « Verrouiller » — son propre minuteur |
 | `CampagneMasse.jsx` | 📣 L'écran de la campagne WhatsApp avec image (administrateur principal) : type, nom, image, aperçu du nombre et du coût, lot du jour |
+| `PastilleCampagne.jsx` | 📣 La pastille de l'en-tête pendant une campagne qui tourne en arrière-plan (« 📣 57/200 », puis « ✅ 200 envoyés ») : un clic rouvre la fenêtre ; lit `src/campagneFond.js` |
 | `CampagneMasse.jsx` | 📣 L'écran de la campagne WhatsApp avec image (administrateur principal) : type, nom, image, aperçu du nombre et du coût, lot du jour |
 | `PastilleAutresNotifs.jsx` | « 🔔 +N » à côté de « 💬 +N » dans les en-têtes : la somme des chiffres des autres onglets, et la liste qui ouvre l'onglet au clic |
 | `ZoneSignature.jsx` | LA zone de signature (les quatre emplacements) |

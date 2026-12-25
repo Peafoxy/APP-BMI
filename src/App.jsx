@@ -6,6 +6,9 @@ import { Login } from "./screens/Connexion";
 import { PageIcones, LibelleOnglet, ColonneIcones } from "./components/PageIcones";
 import { THEME_CLAIR, THEME_SOMBRE, THEMES, LIBELLES_THEME, themeDe, themeApplique, critiqueChoixTheme, LIBELLES_ANIMATION, animationActive, critiqueChoixAnimation } from "./lib/modeSombre";
 import { PastilleAutresNotifs } from "./components/PastilleAutresNotifs";
+import { PastilleCampagne } from "./components/PastilleCampagne";
+import { FenetreCampagne } from "./components/CampagneMasse";
+import { poserPorteCampagne, arreterCampagne } from "./campagneFond";
 import { depensesAValider } from "./lib/validationDepenses";
 import { versementsAValiderParDG } from "./lib/versements";
 import { demandesAAutoriser } from "./lib/autorisationRemise";
@@ -1300,6 +1303,7 @@ export default function App() {
   // (hors ligne), on NE purge PAS — perdre une vente serait bien pire que
   // voir un chiffre périmé — et on préviendra à la déconnexion suivante.
   const deconnexion = async (automatique = false) => {
+    arreterCampagne(); // 📣 une campagne en arrière-plan ne survit pas à la déconnexion
     // Dernière tentative d'envoi immédiat avant toute décision.
     try { await synchroniser(); } catch { /* hors ligne : on vérifie l'outbox juste après */ }
     let restants = 0;
@@ -1349,6 +1353,8 @@ export default function App() {
   const isAssistant = estAssistantDirection(profile);
   const isClient = profile.role === "client";
 
+  // 📣 La campagne en arrière-plan relit `save` et le compte à chaque tour (src/campagneFond.js) : pas un hook, une simple pose.
+  poserPorteCampagne({ save, profile });
   const nonLus = compterNonLus(db, profile);
   const labelMessages = `💬 Messages${nonLus ? ` (${nonLus})` : ""}`;
   // 🔔 24/12/2026 (Timo : « dépense à valider, versement disponible : rien dans
@@ -1617,7 +1623,7 @@ export default function App() {
       {profile?.nom && (
         <span className="inline-flex items-center gap-1.5">
           <span className="text-xs font-bold text-orange-500 [text-shadow:0_0_6px_rgba(249,115,22,0.95),0_0_14px_rgba(249,115,22,0.6)]">{profile.nom}</span>
-          <PastilleAutresNotifs onglets={tabsAutorises} onOuvrir={setTab} />
+          <PastilleCampagne /><PastilleAutresNotifs onglets={tabsAutorises} onOuvrir={setTab} />
         </span>
       )}
       {sync.erreur && <span className="text-[10px] text-red-400 max-w-[260px] truncate" title={sync.erreur}>⚠ {sync.erreur}</span>}
@@ -2009,6 +2015,7 @@ export default function App() {
       )}
       <DialogHost />
       <InfobulleHost />
+      <FenetreCampagne db={db} profile={profile} save={save} />
       <ExportHost />
       <PrintHost />
       {rechercheOuverte && (
@@ -2055,7 +2062,7 @@ export default function App() {
                   🎓 Formation
                 </span>
               )}
-              <PastilleAutresNotifs onglets={tabsAutorises} onOuvrir={setTab} />
+              <PastilleCampagne /><PastilleAutresNotifs onglets={tabsAutorises} onOuvrir={setTab} />
               {/* 🕓 Timo (14/10/2026) : l'heure du serveur, à gauche de « Verrouiller » (ordinateur). */}
               <span className="hidden lg:inline"><HeureServeur sombre avecDate /></span>
               {/* Téléphone (Timo, 09/09/2026) : juste le cadenas, sur la ligne du titre. */}
@@ -2212,7 +2219,7 @@ export default function App() {
                 🎓 Formation
               </span>
             )}
-            <PastilleAutresNotifs onglets={tabsAutorises} onOuvrir={setTab} />
+            <PastilleCampagne /><PastilleAutresNotifs onglets={tabsAutorises} onOuvrir={setTab} />
             {/* Téléphone (Timo, 09/09/2026) : juste le cadenas, sur la ligne du titre. */}
             <button onClick={verrouiller} className="shrink-0 px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-base leading-none" aria-label="Verrouiller la session" title="Verrouiller la session maintenant">🔐</button>
           </div>
