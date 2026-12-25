@@ -8545,5 +8545,82 @@ titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de Y
   }
 }
 
+// ── ㊿2 🔕 « STOP » RECONNU TOUT SEUL (25/12/2026, « B, sur 5 jours ») ──
+{
+  const SA = await import(pathToFileURL(join(process.cwd(), "src/lib/stopAuto.js")).href);
+  const SCm = await import(pathToFileURL(join(process.cwd(), "src/lib/stopCommercial.js")).href);
+  const ST = await import(pathToFileURL(join(process.cwd(), "api/_stopAuto.js")).href);
+  test("★★ le MOT seul : STOP, arrêt, désabonner, unsubscribe — avec ou sans « svp », « merci », majuscules, accents, ponctuation, emoji ; JAMAIS une phrase, une question ou un mot voisin",
+    ["STOP", "Stop.", "stop !!", "ARRÊT", "arrêtez", "Arrêter svp", "désabonner", "Désabonnez-moi", "unsubscribe", "stop merci", "STOP 🙏", "stop stop"].every((t) => SA.estMotStop(t))
+    && ["Je veux arrêter de payer en retard", "arrêtez de m'envoyer ça", "stoppez", "Bonjour", "non", "stop, ne livrez pas avant lundi", "", "stopper la livraison"].every((t) => !SA.estMotStop(t)));
+  const J = 86400000, ref = Date.parse("2026-12-25T12:00:00.000Z");
+  const iso = (jours) => new Date(ref - jours * J).toISOString();
+  const pub = (jours, modele = "voeux_image") => ({ id: `p${jours}`, canal: "whatsapp", wa_tel: "90561234", wa_entrant: false, wa_modele: modele, ts: iso(jours) });
+  const stopL = { id: "e1", canal: "whatsapp", wa_tel: "90561234", wa_entrant: true, texte: "STOP", ts: iso(0) };
+  const service = (jours) => ({ id: `s${jours}`, canal: "whatsapp", wa_tel: "90561234", wa_entrant: false, wa_modele: "devis_pdf", ts: iso(jours) });
+  test("★★★ la fenêtre de 5 jours : une publicité (offre, vœux, relance, mot de fidélité… ou la relance de l'assistant) partie il y a ≤ 5 jours, même si la conversation a continué depuis ; PAS plus ancienne ; PAS un devis, un reçu ou une proforma ; sans publicité, « stop » est un mot comme un autre",
+    SA.stopApresPub({ fil: [pub(2)], ligne: stopL }) && SA.stopApresPub({ fil: [pub(4.9, "offre_image")], ligne: stopL }) && SA.stopApresPub({ fil: [pub(1, "mot_fidelite")], ligne: stopL })
+    && SA.stopApresPub({ fil: [pub(3), { id: "r", canal: "whatsapp", wa_tel: "90561234", wa_entrant: true, texte: "merci", ts: iso(2.5) }, { id: "a", canal: "whatsapp", wa_tel: "90561234", wa_entrant: false, de_id: "assistant-bmi", texte: "Avec plaisir", ts: iso(2.4) }], ligne: stopL })
+    && SA.stopApresPub({ fil: [{ id: "ia", wa_entrant: false, wa_assistant: { etape: "ia", relance: true }, ts: iso(1) }], ligne: stopL })
+    && !SA.stopApresPub({ fil: [pub(5.2)], ligne: stopL }) && !SA.stopApresPub({ fil: [pub(10)], ligne: stopL }) && !SA.stopApresPub({ fil: [service(1), { ...service(2), wa_modele: "proforma_pdf" }, { ...service(2), wa_modele: "recu_pdf" }], ligne: stopL })
+    && !SA.stopApresPub({ fil: [], ligne: stopL }) && !SA.stopApresPub({ fil: [pub(1)], ligne: { ...stopL, texte: "arrêtez de m'envoyer ça" } }) && !SA.stopApresPub({ fil: [pub(1)], ligne: { ...stopL, wa_media: { media_id: "x" } } }) && SA.JOURS_STOP_APRES_PUB === 5);
+
+  // LA CHAÎNE, jouée : une base factice, un faux WhatsApp.
+  const fauxAdminS = (tables) => ({ from(t) {
+    const q = { op: "select", filtres: [], charge: null };
+    const exec = () => {
+      if (q.op === "insert") { (tables[t] ||= []).push(structuredClone(q.charge)); return { data: null, error: null }; }
+      if (q.op === "upsert") { const l = (tables[t] ||= []); const i = l.findIndex((x) => x.id === q.charge.id); if (i >= 0) l[i] = structuredClone(q.charge); else l.push(structuredClone(q.charge)); return { data: null, error: null }; }
+      return { data: structuredClone((tables[t] || []).filter((l) => q.filtres.every(([c, v]) => String(l[c] ?? "") === String(v)))), error: null };
+    };
+    const b = { select() { return b; }, eq(c, v) { q.filtres.push([c, v]); return b; }, insert(c) { q.op = "insert"; q.charge = c; return b; }, upsert(c) { q.op = "upsert"; q.charge = c; return b; }, then(res, rej) { return Promise.resolve(exec()).then(res, rej); } };
+    return b;
+  } });
+  const fetchAvantS = globalThis.fetch, errAvantS = console.error;
+  const envoisS = [];
+  let refuserS = false;
+  const cleS = process.env.YCLOUD_API_KEY, numS = process.env.WHATSAPP_NUMERO_BMI;
+  try {
+    console.error = () => {};
+    process.env.YCLOUD_API_KEY = "yc-de-banc"; process.env.WHATSAPP_NUMERO_BMI = "22899968488";
+    globalThis.fetch = async (url, opts) => { envoisS.push(JSON.parse(opts.body)); return refuserS ? new Response(JSON.stringify({ error: { message: "refus", code: 131047 } }), { status: 400 }) : new Response(JSON.stringify({ id: "yc1", wamid: "w1", status: "accepted" }), { status: 200 }); };
+    const jeu = () => ({ messages: [{ id: "p2", data: pub(2), updated_at: iso(2) }] });
+    // (a) vœux il y a 2 jours + STOP
+    let t = jeu();
+    const a = await ST.traiterStopAuto({ admin: fauxAdminS(t), fil: [pub(2)], ligne: stopL, from: "22890561234", cle: "90561234", nom: "ASSOTI" });
+    const ligneStop = (t.messages.find((m) => m.id === "wastop_90561234") || {}).data;
+    const noteA = t.messages.map((m) => m.data).find((m) => m && m.wa_stop_auto);
+    test("★★★ JOUÉ : STOP après un vœu de 2 jours → le numéro passe en 🔕 (la MÊME ligne que le geste à la main : les trois barrières la lisent), UNE confirmation part sans publicité, une note SYSTÈME s'écrit dans le fil (elle ne fait pas taire l'assistant), et l'assistant n'a pas à répondre",
+      a.recu === true && a.confirme === true && !!ligneStop && SCm.stopActif({ ...ligneStop, id: "wastop_90561234" }) && ligneStop.par_id === "stop-client"
+      && envoisS.length === 1 && envoisS[0].type === "text" && /ne recevrez plus nos offres/.test(envoisS[0].text.body) && !/https?:/.test(envoisS[0].text.body)
+      && !!noteA && noteA.wa_systeme === true && noteA.wa_entrant === false && /Réponse automatique envoyée/.test(noteA.texte) && SCm.numerosStop(t.messages.map((m) => ({ ...m.data, id: m.id }))).has("90561234"));
+    // (b) pas de publicité récente
+    envoisS.length = 0; t = jeu();
+    const b = await ST.traiterStopAuto({ admin: fauxAdminS(t), fil: [pub(6)], ligne: stopL, from: "22890561234", cle: "90561234", nom: "ASSOTI" });
+    const c = await ST.traiterStopAuto({ admin: fauxAdminS(t), fil: [service(1)], ligne: stopL, from: "22890561234", cle: "90561234", nom: "ASSOTI" });
+    const d = await ST.traiterStopAuto({ admin: fauxAdminS(t), fil: [pub(1)], ligne: { ...stopL, texte: "arrêtez de m'envoyer ça" }, from: "22890561234", cle: "90561234", nom: "ASSOTI" });
+    test("★★★ JOUÉ : un STOP SANS publicité récente (6 jours, ou seulement un devis), ou une PHRASE, est une discussion normale — rien n'est écrit, rien ne part, l'assistant répondra comme d'habitude",
+      b.recu === false && c.recu === false && d.recu === false && envoisS.length === 0 && t.messages.length === 1);
+    // (c) WhatsApp refuse la confirmation : le STOP est quand même enregistré
+    refuserS = true; envoisS.length = 0; t = jeu();
+    const e = await ST.traiterStopAuto({ admin: fauxAdminS(t), fil: [pub(1)], ligne: stopL, from: "22890561234", cle: "90561234", nom: "ASSOTI" });
+    const noteE = t.messages.map((m) => m.data).find((m) => m && m.wa_stop_auto);
+    test("★★ JOUÉ : si WhatsApp refuse la confirmation, le 🔕 est enregistré quand même, et la note du fil le DIT (« n'a pas pu partir »)",
+      e.recu === true && e.confirme === false && t.messages.some((m) => m.id === "wastop_90561234") && /n'a pas pu partir/.test(noteE.texte));
+    // (d) déjà en 🔕
+    refuserS = false; envoisS.length = 0;
+    const f = await ST.traiterStopAuto({ admin: fauxAdminS(t), fil: [pub(1)], ligne: stopL, from: "22890561234", cle: "90561234", nom: "ASSOTI" });
+    test("★★ JOUÉ : un STOP d'un numéro DÉJÀ en 🔕 ne renvoie pas de confirmation et n'écrit rien de plus (l'assistant ne le prend pas pour une question)", f.recu === true && f.deja === true && envoisS.length === 0);
+  } finally {
+    console.error = errAvantS; globalThis.fetch = fetchAvantS;
+    if (cleS === undefined) delete process.env.YCLOUD_API_KEY; else process.env.YCLOUD_API_KEY = cleS;
+    if (numS === undefined) delete process.env.WHATSAPP_NUMERO_BMI; else process.env.WHATSAPP_NUMERO_BMI = numS;
+  }
+  const entS = lire("api/whatsapp-entrant.js").replace(/\/\/[^\n]*/g, "");
+  test("★★★ L'ADRESSE D'ARRIVÉE : le STOP automatique passe AVANT l'assistant, qui ne répond pas quand il est reconnu, et une panne du STOP ne perd jamais le message",
+    /stopRecu = \(await traiterStopAuto\(\{ admin, fil, ligne, from, cle, nom: nomVu \}\)\)\.recu;/.test(entS) && entS.indexOf("traiterStopAuto({") < entS.indexOf("assistant = await repondreParAssistant(")
+    && /if \(!stopRecu\) try \{/.test(entS) && /import \{ traiterStopAuto \} from "\.\/_stopAuto\.js";/.test(entS) && readdirSync("api").filter((f) => f.endsWith(".js") && !f.startsWith("_")).length <= 12);
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 process.exit(ko === 0 ? 0 : 1);

@@ -44,6 +44,7 @@ import { fusionnerCatalogue } from "../src/lib/catalogueAppareils.js";
 import { configIA, appelerIA } from "./_assistantIA.js";
 import { signalerPanneIA } from "./_alertePanneIA.js";
 import { configYCloud, envoyerYCloud, corpsTexte } from "./_ycloud.js";
+import { traiterStopAuto } from "./_stopAuto.js";
 // ✓✓ Les coches (26/09/2026) : la règle vit dans lib/suiviEnvoi.js.
 import { lireStatut, statutApres, ligneAttendue, champsEnvoi, valeurSure } from "../src/lib/suiviEnvoi.js";
 import { relaisAFaire } from "../src/lib/relaisDevisPdf.js";
@@ -312,7 +313,17 @@ export default async function handler(req, res) {
     const { data: bqs } = await admin.from("boutiques").select("data");
     const boutiques = (bqs || []).map((b) => b.data || {});
     let assistant = { repondu: false, conseiller: false };
+    // ---- 🔕 « STOP » APRÈS UNE PUBLICITÉ (25/12/2026) : reconnu tout seul, AVANT
+    // l'assistant (règle : lib/stopAuto.js — le mot seul, une publicité partie
+    // vers ce numéro dans les 5 derniers jours ; sinon c'est une discussion).
+    let stopRecu = false;
     try {
+      stopRecu = (await traiterStopAuto({ admin, fil, ligne, from, cle, nom: nomVu })).recu;
+    } catch (e) {
+      console.error("[whatsapp-entrant] stop automatique", e?.message || e);
+    }
+    if (stopRecu) assistant = { repondu: true, conseiller: false, stop: true };
+    if (!stopRecu) try {
       assistant = await repondreParAssistant({ admin, boutiques, fil: [...fil, ligne], proprietaireId: proprietaire.id, cle, from, client, ligne, entete: fiche || ficheAvant });
     } catch (e) {
       // Un assistant qui trébuche ne perd JAMAIS le message du client : il
