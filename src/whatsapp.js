@@ -351,7 +351,7 @@ export async function deposerImageCampagne(fichier) {
 // approuvé, limite de Meta, session tombée) — insister abîmerait le numéro.
 export const REFUS_D_AFFILEE_MAX = 5;
 const PAUSE_ENTRE_ENVOIS_MS = 250;
-export async function envoyerLotCampagne({ lot, construire, mediaId, campagne, profile, save, progression, doitArreter }) {
+export async function envoyerLotCampagne({ lot, construire, mediaId, campagne, nomCampagne = "", profile, save, progression, doitArreter }) {
   let envoyes = 0, tampon = [], affilee = 0;
   const refus = [];
   const vider = () => {
@@ -368,7 +368,7 @@ export async function envoyerLotCampagne({ lot, construire, mediaId, campagne, p
     const r = await envoyerModele({ tel: d.tel, modele: envoi.modele, variables: envoi.variables, espaceFormation: false, sansRepli: true, mediaId });
     if (r && r.auto && r.parti) {
       envoyes++; affilee = 0;
-      tampon.push({ profile, tel: d.tel, nom: d.nom, modele: envoi.modele, variables: envoi.variables, ref: { campagne }, envoi: r });
+      tampon.push({ profile, tel: d.tel, nom: d.nom, modele: envoi.modele, variables: envoi.variables, ref: { campagne, campagne_nom: nomCampagne, campagne_media: mediaId, campagne_vars: envoi.modele === "voeux_image" ? envoi.variables.slice(1) : [] }, envoi: r });
       if (tampon.length >= 40) vider();
     } else {
       refus.push({ d, motif: (r && r.motif) || "Refusé." });
@@ -524,6 +524,11 @@ export function messagesAvecLigneEnvoi(messages, { profile, tel, nom, modele, va
     ...(ref && ref.chantier_id && !ref.prime_user_id ? { chantier_id: ref.chantier_id } : {}),
     // 📣 25/12/2026 : le message d'une campagne garde son identifiant — c'est lui qui dit « déjà envoyé » (lib/campagneMasse.js).
     ...(ref && ref.campagne ? { wa_campagne: ref.campagne } : {}),
+    // 📣 Pour REPRENDRE une campagne le lendemain (25/12/2026) : son nom tel que tapé, le numéro de l'image
+    // chez WhatsApp (un POINTEUR vivant ~30 jours, pas le fichier), l'occasion et l'année des vœux.
+    ...(ref && ref.campagne && ref.campagne_nom ? { wa_campagne_nom: String(ref.campagne_nom).slice(0, 80) } : {}),
+    ...(ref && ref.campagne && ref.campagne_media ? { wa_campagne_media: String(ref.campagne_media) } : {}),
+    ...(ref && ref.campagne && Array.isArray(ref.campagne_vars) && ref.campagne_vars.length ? { wa_campagne_vars: ref.campagne_vars.map((v) => String(v).slice(0, 120)) } : {}),
     ...(ref && ref.attestation_user_id ? { attestation_user_id: ref.attestation_user_id } : {}),
     ...(prive ? { wa_prive: true } : {}),
     // 📎 Un reçu ou une proforma en PDF garde le message TEXTE qui le

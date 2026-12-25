@@ -117,3 +117,49 @@ export function critiqueLot(plan, n) {
   if (k > plan.restants.length) return `Il n'en reste que ${plan.restants.length} à qui envoyer.`;
   return "";
 }
+
+// ── REPRENDRE UNE CAMPAGNE (25/12/2026, Timo : « dès qu'on choisit le message,
+// le nom se pré-remplit s'il reste des gens à envoyer… l'image aussi si possible »).
+// Tout se lit sur les lignes que chaque envoi a laissées dans 📲 WhatsApp.
+// ⚠ L'image n'est PAS gardée chez nous : seul son NUMÉRO chez WhatsApp l'est
+// (un pointeur qui vit ~30 jours, on le réutilise 28 jours au plus).
+export const JOURS_IMAGE_REUTILISABLE = 28;
+const deslug = (slug) => String(slug || "").replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+export function campagnesEnCours({ destinataires = [], messages = [], modele = "" } = {}) {
+  const prefixe = `camp-${modele}-`;
+  const parId = new Map();
+  for (const m of Array.isArray(messages) ? messages : []) {
+    if (!m || typeof m.wa_campagne !== "string" || !m.wa_campagne.startsWith(prefixe)) continue;
+    const g = parId.get(m.wa_campagne) || { id: m.wa_campagne, lignes: [] };
+    g.lignes.push(m); parId.set(m.wa_campagne, g);
+  }
+  const out = [];
+  for (const g of parId.values()) {
+    const lignes = g.lignes.slice().sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
+    const derniere = lignes[lignes.length - 1];
+    const faits = dejaEnvoyes(lignes, g.id);
+    const restants = destinataires.filter((d) => !faits.has(d.cle)).length;
+    if (restants <= 0) continue;
+    const avecNom = lignes.filter((m) => m.wa_campagne_nom).pop() || null;
+    const avecMedia = lignes.filter((m) => m.wa_campagne_media).pop() || null;
+    const avecVars = lignes.filter((m) => Array.isArray(m.wa_campagne_vars) && m.wa_campagne_vars.length).pop() || null;
+    out.push({
+      id: g.id, restants, dejaEnvoyes: destinataires.length - restants, derniere: String(derniere.ts || ""),
+      nom: (avecNom && avecNom.wa_campagne_nom) || deslug(g.id.slice(prefixe.length)),
+      media: avecMedia ? { id: String(avecMedia.wa_campagne_media), le: String(avecMedia.ts || "") } : null,
+      vars: avecVars ? avecVars.wa_campagne_vars : null,
+    });
+  }
+  return out.sort((a, b) => b.derniere.localeCompare(a.derniere));
+}
+// Le numéro d'image reprenable pour CETTE campagne, s'il n'a pas plus de 28 jours.
+export function mediaReutilisable(messages, id, maintenantMs = Date.now()) {
+  let meilleur = null;
+  for (const m of Array.isArray(messages) ? messages : []) {
+    if (m && m.wa_campagne === id && m.wa_campagne_media && (!meilleur || String(m.ts) > String(meilleur.ts))) meilleur = m;
+  }
+  if (!meilleur) return null;
+  const t = Date.parse(meilleur.ts);
+  if (!Number.isFinite(t) || maintenantMs - t > JOURS_IMAGE_REUTILISABLE * 86400000) return null;
+  return { id: String(meilleur.wa_campagne_media), le: String(meilleur.ts) };
+}

@@ -8622,5 +8622,48 @@ titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de Y
     && /if \(!stopRecu\) try \{/.test(entS) && /import \{ traiterStopAuto \} from "\.\/_stopAuto\.js";/.test(entS) && readdirSync("api").filter((f) => f.endsWith(".js") && !f.startsWith("_")).length <= 12);
 }
 
+// ── ㊿3 ↩ REPRENDRE UNE CAMPAGNE : le nom, les vœux et l'image reviennent (25/12/2026) ──
+{
+  const C3 = await import(pathToFileURL(join(process.cwd(), "src/lib/campagneMasse.js")).href);
+  const maintenant = Date.now();
+  const il = (j) => new Date(maintenant - j * 86400000).toISOString();
+  const idV = "camp-voeux_image-noel-2026";
+  const dests = Array.from({ length: 5 }, (_, i) => ({ cle: `9400000${i}`, tel: `9400000${i}`, nom: `D${i}` }));
+  const lg = (i, j, extra = {}) => ({ id: `l${i}`, wa_campagne: idV, wa_tel: `9400000${i}`, ts: il(j), ...extra });
+  const msgs = [lg(0, 1, { wa_campagne_nom: "Noël 2026", wa_campagne_media: "MEDIA-A", wa_campagne_vars: ["un joyeux Noël", "2027"] }), lg(1, 1), { id: "x", wa_campagne: "camp-offre_image-autre", wa_tel: "94000009", ts: il(0.5) }];
+  const cs = C3.campagnesEnCours({ destinataires: dests, messages: msgs, modele: "voeux_image" });
+  test("★★★ REPRENDRE : un message qui a une campagne commencée et pas finie la retrouve — son nom tel que tapé, ce qui reste, les vœux, le numéro de l'image ; une autre campagne (autre message) ne se mélange pas ; finie, elle n'est plus proposée ; sans nom rangé, le nom se relit sur l'identifiant",
+    cs.length === 1 && cs[0].id === idV && cs[0].nom === "Noël 2026" && cs[0].restants === 3 && cs[0].dejaEnvoyes === 2 && cs[0].media.id === "MEDIA-A" && cs[0].vars.join("|") === "un joyeux Noël|2027"
+    && C3.campagnesEnCours({ destinataires: dests, messages: msgs, modele: "offre_image" }).length === 1 && C3.campagnesEnCours({ destinataires: dests, messages: msgs, modele: "offre_image" })[0].nom === "Autre"
+    && C3.campagnesEnCours({ destinataires: dests.slice(0, 2), messages: msgs, modele: "voeux_image" }).length === 0 && C3.campagnesEnCours({ destinataires: dests, messages: [], modele: "voeux_image" }).length === 0);
+  test("★★ l'image reprenable : son numéro chez WhatsApp (jamais le fichier), pas au-delà de 28 jours, la plus récente d'abord",
+    C3.mediaReutilisable(msgs, idV, maintenant).id === "MEDIA-A" && C3.mediaReutilisable([lg(0, 30, { wa_campagne_media: "VIEUX" })], idV, maintenant) === null && C3.mediaReutilisable([], idV, maintenant) === null
+    && C3.mediaReutilisable([lg(0, 5, { wa_campagne_media: "ANCIEN" }), lg(1, 1, { wa_campagne_media: "RECENT" })], idV, maintenant).id === "RECENT" && C3.JOURS_IMAGE_REUTILISABLE === 28);
+  // L'ÉCRAN RENDU
+  const dossierP = mkdtempSync(join(process.cwd(), "node_modules", ".cache", "bmi-camp-reprise-"));
+  try {
+    writeFileSync(join(dossierP, "f.mjs"), "export const whatsappEnLigne=async()=>({});export const appelAvecJeton=async()=>({});export const imageCampagneEnLigne=async()=>({});\n");
+    const sortieP = join(dossierP, "camp.mjs");
+    await build({ entryPoints: [join(process.cwd(), "src/components/CampagneMasse.jsx")], bundle: true, format: "esm", platform: "node", outfile: sortieP, logLevel: "silent", loader: { ".js": "jsx" }, jsx: "automatic", external: ["react", "react-dom"],
+      plugins: [{ name: "faux", setup(b) { b.onResolve({ filter: /supabaseClient$/ }, () => ({ path: join(dossierP, "f.mjs") })); } }] });
+    const CMp = await import(pathToFileURL(sortieP).href);
+    const RSp = await import("react-dom/server"), Rp = (await import("react")).default;
+    const principalP = { id: "u-timo", nom: "TIMO", role: "admin", admin_principal: true };
+    const dbP = (mes) => ({ users: [principalP, { id: "c1", role: "client", nom: "AMA", nom_base: "AMA", tel: "94000000" }, { id: "c2", role: "client", nom: "B", nom_base: "B", tel: "94000001" }, { id: "c3", role: "client", nom: "C", nom_base: "C", tel: "94000002" }], boutiques: [{ nom: "BMI DEMAKPOE" }], ventes: [], prospects: [], messages: mes });
+    const rend = (db, m) => RSp.renderToString(Rp.createElement(CMp.CampagneMasse, { db, profile: principalP, save() {}, onFermer() {}, modeleInitial: m })).replace(/<!-- -->/g, "");
+    const lignesR = [{ id: "r0", wa_campagne: idV, wa_tel: "94000000", ts: new Date(Date.now() - 86400000).toISOString(), wa_campagne_nom: "Noël 2026", wa_campagne_media: "MEDIA-A", wa_campagne_vars: ["un joyeux Noël", "2027"] }];
+    const rv = rend(dbP(lignesR), "voeux_image"), ro = rend(dbP(lignesR), "offre_image"), rs = rend(dbP([]), "voeux_image");
+    test("★★★ L'ÉCRAN RENDU : choisir le message d'une campagne commencée REMPLIT son nom, dit combien l'ont reçue et combien restent, reprend l'image déjà déposée (sans fichier à rechoisir) et les vœux ; un autre message, ou aucune campagne commencée, ne préremplit RIEN",
+      /value="Noël 2026"/.test(rv) && /data-reprise-campagne/.test(rv) && /1 personne\(s\) l'ont déjà reçue|1 personne\(s\) l&#x27;ont déjà reçue/.test(rv) && /<b>2<\/b> restent/.test(rv)
+      && /data-image-reprise/.test(rv) && /déposée le/.test(rv) && /value="2027"/.test(rv)
+      && !/value="Noël 2026"/.test(ro) && !/data-reprise-campagne/.test(ro) && !/data-image-reprise/.test(ro) && !/data-reprise-campagne/.test(rs) && !/data-image-reprise/.test(rs), (rv.match(/data-reprise-campagne.{0,200}/) || [""])[0]);
+  } catch (e) { test("★★★ L'écran de reprise se rend dans le banc", false, String(e?.message || e)); }
+  try { rmSync(dossierP, { recursive: true, force: true }); } catch {}
+  const compP = lire("src/components/CampagneMasse.jsx"), whP = lire("src/whatsapp.js"), fondP = lire("src/campagneFond.js");
+  test("★★ l'envoi écrit sur chaque ligne de quoi REPRENDRE : le nom tel que tapé, le numéro de l'image, les vœux — et la fenêtre réutilise l'image sans fichier (aucun nouveau dépôt), seulement si le message est choisi",
+    /campagne_nom: nomCampagne, campagne_media: mediaId, campagne_vars:/.test(whP) && /wa_campagne_nom/.test(whP) && /wa_campagne_media/.test(whP) && /wa_campagne_vars/.test(whP) && /nomCampagne, profile: porte\.profile/.test(fondP)
+    && /if \(!fichier && !mediaConnu\)/.test(compP) && /let mediaId = mediaConnu \? mediaConnu\.id : "";/.test(compP) && /const choisirMessage = \(v\) =>/.test(compP) && /nomAuto/.test(compP));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 process.exit(ko === 0 ? 0 : 1);

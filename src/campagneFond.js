@@ -31,12 +31,12 @@ export const arreterCampagne = () => { arret = true; };
 export const campagneActive = () => etat.actif;
 
 // Lance UN envoi en arrière-plan : rend tout de suite (la fenêtre n'attend pas).
-export function lancerCampagne({ lot, construire, mediaId, campagne, nom }) {
+export function lancerCampagne({ lot, construire, mediaId, campagne, nom, nomCampagne = "" }) {
   if (etat.actif) return false;
   arret = false;
   maj({ actif: true, nom, fait: 0, total: lot.length, envoyes: 0, refus: 0, bilan: null, bilanVu: true });
   envoyerLotCampagne({
-    lot, construire, mediaId, campagne, profile: porte.profile,
+    lot, construire, mediaId, campagne, nomCampagne, profile: porte.profile,
     save: (f) => (porte.save ? porte.save(f) : undefined),
     progression: (p) => maj(p), doitArreter: () => arret,
   }).then((res) => maj({ actif: false, bilan: res, bilanVu: etat.fenetre }))

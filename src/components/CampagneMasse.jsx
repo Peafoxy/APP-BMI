@@ -6,7 +6,7 @@ import { today, fmt } from "../lib/core";
 import { preparerFichier, deposerImageCampagne } from "../whatsapp";
 import { lireCampagne, suivreCampagne, lancerCampagne, arreterCampagne, fermerFenetreCampagne } from "../campagneFond";
 import { envoiOffreImage, envoiVoeuxImage, TEXTE_OFFRE_IMAGE, TEXTE_VOEUX_IMAGE } from "../lib/whatsappModeles";
-import { TYPES_CAMPAGNE, LIMITE_PAR_JOUR, COUT_MARKETING_F, LOT_ESSAI, destinatairesCampagne, planCampagne, idCampagne, critiqueNomCampagne, critiqueImageCampagne, critiqueLot } from "../lib/campagneMasse";
+import { TYPES_CAMPAGNE, LIMITE_PAR_JOUR, COUT_MARKETING_F, LOT_ESSAI, destinatairesCampagne, planCampagne, idCampagne, critiqueNomCampagne, critiqueImageCampagne, critiqueLot, campagnesEnCours, mediaReutilisable } from "../lib/campagneMasse";
 
 // 📣 LA CAMPAGNE DE MASSE (25/12/2026, Timo : « un message de masse avec image
 // pour toute personne ayant son numéro dans BMI » → « comme tu proposes »).
@@ -14,11 +14,24 @@ import { TYPES_CAMPAGNE, LIMITE_PAR_JOUR, COUT_MARKETING_F, LOT_ESSAI, destinata
 // RIEN : la liste se recalcule, « déjà envoyé » se lit dans 📲 WhatsApp.
 export function CampagneMasse({ db, profile, save, onFermer, modeleInitial = "" }) {
   const annee = String(Number(today().slice(0, 4)) + (today().slice(5, 7) >= "11" ? 1 : 0));
+  // ⚠ LE MUR : les listes de l'espace REGARDÉ, jamais `db` en entier.
+  const dansEspace = utilisateursDeLEspace(db, profile);
+  const destinataires = destinatairesCampagne({
+    comptes: dansEspace.filter((u) => u.role === "client"),
+    employes: dansEspace.filter((u) => u.role !== "client"),
+    ventes: (db.ventes || []).filter(filtreEspaceAffichage(db, profile)),
+    prospects: (db.prospects || []).filter((p) => !p.formation),
+    messages: db.messages || [],
+  });
+  // ↩ REPRENDRE (25/12/2026) : si ce message a une campagne commencée et pas finie, son nom, ses vœux et le numéro de son image reviennent tout seuls.
+  const suiteDe = (m) => (m ? campagnesEnCours({ destinataires, messages: db.messages || [], modele: m })[0] || null : null);
+  const suiteInitiale = suiteDe(modeleInitial);
   // ⚠ AUCUN message d'office (Timo, 25/12/2026 : « cette sélection par défaut va toujours tromper ») : on le CHOISIT, et rien ne s'affiche avant.
   const [modele, setModele] = useState(modeleInitial);
-  const [nom, setNom] = useState("");
-  const [occasion, setOccasion] = useState("un joyeux Noël et de belles fêtes de fin d'année");
-  const [anneeV, setAnneeV] = useState(annee);
+  const [nom, setNom] = useState(suiteInitiale ? suiteInitiale.nom : "");
+  const [nomAuto, setNomAuto] = useState(!!suiteInitiale);
+  const [occasion, setOccasion] = useState((suiteInitiale && suiteInitiale.vars && suiteInitiale.vars[0]) || "un joyeux Noël et de belles fêtes de fin d'année");
+  const [anneeV, setAnneeV] = useState((suiteInitiale && suiteInitiale.vars && suiteInitiale.vars[1]) || annee);
   const [fichier, setFichier] = useState(null);
   const [apercu, setApercu] = useState("");
   const [lot, setLot] = useState("");
@@ -33,18 +46,19 @@ export function CampagneMasse({ db, profile, save, onFermer, modeleInitial = "" 
   const type = TYPES_CAMPAGNE.find((t) => t.modele === modele) || null;
   const texteApercu = !type ? "" : (modele === "voeux_image" ? TEXTE_VOEUX_IMAGE : TEXTE_OFFRE_IMAGE)
     .replace("{{1}}", "(prénom du client)").replace("{{2}}", occasion.trim() || "…").replace("{{3}}", String(anneeV).trim() || "…");
-  // ⚠ LE MUR : les listes de l'espace REGARDÉ, jamais `db` en entier.
-  const dansEspace = utilisateursDeLEspace(db, profile);
-  const destinataires = destinatairesCampagne({
-    comptes: dansEspace.filter((u) => u.role === "client"),
-    employes: dansEspace.filter((u) => u.role !== "client"),
-    ventes: (db.ventes || []).filter(filtreEspaceAffichage(db, profile)),
-    prospects: (db.prospects || []).filter((p) => !p.formation),
-    messages: db.messages || [],
-  });
   const id = idCampagne(modele, nom);
   const plan = planCampagne({ destinataires, messages: db.messages || [], id, jour: today() });
   const n = lot === "" ? plan.lotConseille : Number(lot);
+  const suite = type ? suiteDe(modele) : null;
+  const mediaConnu = type && !fichier ? mediaReutilisable(db.messages || [], id) : null;
+  const choisirMessage = (v) => {
+    setModele(v); setLot("");
+    const c = suiteDe(v);
+    if (c) {
+      setNom(c.nom); setNomAuto(true);
+      if (v === "voeux_image" && c.vars) { setOccasion(c.vars[0]); setAnneeV(c.vars[1]); }
+    } else if (nomAuto) { setNom(""); setNomAuto(false); }
+  };
 
   // ⚠ Les fenêtres de question sont à z-[70] ; cet écran est SOUS elles (z-[60]) : chaque refus s'écrit AUSSI dans l'écran.
   const refuser = (t) => { setErreur(t); uAlert(t); };
@@ -72,20 +86,25 @@ export function CampagneMasse({ db, profile, save, onFermer, modeleInitial = "" 
     if (!type) { refuser("Choisissez d'abord le message à envoyer."); return; }
     const refusNom = critiqueNomCampagne(nom);
     if (refusNom) { refuser(refusNom); return; }
-    if (!fichier) { refuser("Choisissez d'abord l'image de la campagne."); return; }
+    if (!fichier && !mediaConnu) { refuser("Choisissez d'abord l'image de la campagne."); return; }
     if (modele === "voeux_image" && (!occasion.trim() || !String(anneeV).trim())) { refuser("Indiquez l'occasion et l'année."); return; }
     const refusLot = critiqueLot(plan, n);
     if (refusLot) { refuser(refusLot); return; }
     if (!await uConfirm(`📣 ${type.libelle}\n« ${nom.trim()} »\n\nEnvoyer à ${n} personne${n > 1 ? "s" : ""} ?\n\nIls partent du numéro WhatsApp BMI, un par un. Coût d'environ ${fmt(n * COUT_MARKETING_F)} (${COUT_MARKETING_F} F par message). Ceux qui ont dit STOP, les employés et les doublons sont déjà écartés.\n\nIl restera ${plan.restants.length - n} personne(s) pour les jours suivants.`)) return;
-    // L'image se dépose UNE fois (le numéro vit 30 jours chez WhatsApp), puis l'envoi part
+    // L'image se dépose UNE fois (le numéro vit ~30 jours chez WhatsApp), puis l'envoi part
     // en arrière-plan : cette fonction rend tout de suite, on peut fermer la fenêtre.
-    const cle = `${fichier.nom}|${fichier.taille}`;
-    if (mediaRef.current.cle !== cle) {
-      const r = await deposerImageCampagne(fichier);
-      if (!r.mediaId) { refuser(`L'image n'a pas pu être préparée : ${r.motif}`); return; }
-      mediaRef.current = { cle, id: r.mediaId };
+    // Sans nouveau fichier, on reprend le numéro déjà déposé pour cette campagne.
+    let mediaId = mediaConnu ? mediaConnu.id : "";
+    if (fichier) {
+      const cle = `${fichier.nom}|${fichier.taille}`;
+      if (mediaRef.current.cle !== cle) {
+        const r = await deposerImageCampagne(fichier);
+        if (!r.mediaId) { refuser(`L'image n'a pas pu être préparée : ${r.motif}`); return; }
+        mediaRef.current = { cle, id: r.mediaId };
+      }
+      mediaId = mediaRef.current.id;
     }
-    if (!lancerCampagne({ lot: plan.restants.slice(0, n), construire, mediaId: mediaRef.current.id, campagne: id, nom: `${type.libelle} — ${nom.trim()}` })) { refuser("Une campagne est déjà en cours d'envoi."); return; }
+    if (!lancerCampagne({ lot: plan.restants.slice(0, n), construire, mediaId, campagne: id, nomCampagne: nom.trim(), nom: `${type.libelle} — ${nom.trim()}` })) { refuser("Une campagne est déjà en cours d'envoi."); return; }
     setLot("");
   };
 
@@ -97,7 +116,7 @@ export function CampagneMasse({ db, profile, save, onFermer, modeleInitial = "" 
           <button onClick={onFermer} className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50">Fermer</button>
         </div>
         <Field label="Quel message envoyer ?">
-          <select className={inputCls} value={modele} onChange={(e) => { setModele(e.target.value); setLot(""); }} disabled={enCours} data-type-campagne-liste>
+          <select className={inputCls} value={modele} onChange={(e) => choisirMessage(e.target.value)} disabled={enCours} data-type-campagne-liste>
             <option value="">— Choisir le message —</option>
             {TYPES_CAMPAGNE.map((t) => <option key={t.modele} value={t.modele}>{t.libelle}</option>)}
           </select>
@@ -105,8 +124,9 @@ export function CampagneMasse({ db, profile, save, onFermer, modeleInitial = "" 
         {!type && <div className="rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm p-2" data-choisir-message>Choisissez d'abord le message : le nombre de personnes, ce qui reste et le coût se calculent pour CE message (une offre et des vœux sont deux campagnes séparées).</div>}
         {type && (<>
         <Field label="Nom de la campagne (il sert à ne pas écrire deux fois à la même personne)">
-          <input className={inputCls} value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Noël 2026" disabled={enCours} data-nom-campagne />
+          <input className={inputCls} value={nom} onChange={(e) => { setNom(e.target.value); setNomAuto(false); }} placeholder="Noël 2026" disabled={enCours} data-nom-campagne />
         </Field>
+        {suite && nomAuto && <div className="rounded-lg border border-green-300 bg-green-50 text-green-900 text-sm p-2" data-reprise-campagne>↩ Campagne reprise : « {suite.nom} » — {suite.dejaEnvoyes} personne(s) l'ont déjà reçue, <b>{suite.restants}</b> restent. Changez le nom pour en commencer une autre.</div>}
         {modele === "voeux_image" && (
           <div className="grid sm:grid-cols-2 gap-2">
             <Field label="Les vœux (après « vous souhaite »)"><input className={inputCls} value={occasion} onChange={(e) => setOccasion(e.target.value)} disabled={enCours} /></Field>
@@ -116,6 +136,7 @@ export function CampagneMasse({ db, profile, save, onFermer, modeleInitial = "" 
         <Field label="L'image (JPEG ou PNG, 3 Mo au plus — à rechoisir chaque jour, elle n'est pas gardée)">
           <input type="file" accept="image/jpeg,image/png" onChange={choisirImage} disabled={enCours} data-image-campagne />
         </Field>
+        {mediaConnu && <div className="rounded-lg border border-green-300 bg-green-50 text-green-900 text-sm p-2" data-image-reprise>🖼 L'image de cette campagne est déjà chez WhatsApp (déposée le {mediaConnu.le.slice(0, 10).split("-").reverse().join("/")}) : elle sera reprise telle quelle. Choisissez un fichier seulement pour la remplacer.</div>}
         {apercu && <img src={apercu} alt="Aperçu de la campagne" className="max-h-48 rounded-lg border border-slate-200" />}
         <div className="rounded-lg border border-slate-200 bg-white p-2 text-xs whitespace-pre-line text-slate-700" data-apercu-message><b>Le message qui part avec l'image :</b>{"\n"}{texteApercu}</div>
 
@@ -141,7 +162,7 @@ export function CampagneMasse({ db, profile, save, onFermer, modeleInitial = "" 
         {bilan && (
           <div className="rounded-lg border border-slate-200 p-3 text-sm space-y-1" data-bilan-campagne>
             <div>✅ <b>{bilan.envoyes}</b> envoyé(s){bilan.refus.length ? <> · ❌ <b>{bilan.refus.length}</b> refusé(s)</> : null}.</div>
-            {bilan.arret === "refus" && <div className="text-red-700">⛔ Arrêté : plusieurs refus d'affilée. Vérifiez que les modèles sont approuvés chez Meta.</div>}
+            {bilan.arret === "refus" && <div className="text-red-700">⛔ Arrêté : plusieurs refus d'affilée. Vérifiez que les modèles sont approuvés chez Meta ; si vous reprenez l'image déjà déposée, rechoisissez-la (le numéro a pu expirer).</div>}
             {bilan.arret === "demande" && <div className="text-amber-800">⏹ Arrêté à votre demande : reprenez plus tard, personne ne recevra deux fois.</div>}
             {bilan.refus.slice(0, 3).map((r, i) => <div key={i} className="text-xs text-red-700">{r.d.nom || r.d.tel} : {r.motif}</div>)}
           </div>
