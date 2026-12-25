@@ -95,7 +95,7 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
         <div className="flex flex-wrap gap-2" data-rangee-boutons>
           {TYPES_CAMPAGNE.map((t) => (
             <button key={t.modele} onClick={() => setModele(t.modele)} disabled={enCours} data-type-campagne={t.modele}
-              className={`px-3 py-1.5 rounded-lg border text-sm font-semibold ${modele === t.modele ? "bg-[#d9fdd3] border-[#0b5c4a] text-[#0b5c4a]" : "bg-white border-slate-300 text-slate-600"}`}>{t.libelle}</button>
+              className={`px-3 py-1.5 rounded-lg border text-sm font-semibold ${modele === t.modele ? "bg-green-100 border-green-800 text-green-900" : "bg-white border-slate-300 text-slate-600"}`}>{t.libelle}</button>
           ))}
         </div>
         <Field label="Nom de la campagne (il sert à ne pas écrire deux fois à la même personne)">
@@ -120,12 +120,12 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
           {plan.dejaEnvoyes === 0 && <div className="text-amber-800">Premier lot : {LOT_ESSAI} personnes d'abord, pour voir la qualité du numéro chez Meta avant d'envoyer à tout le monde.</div>}
         </div>
 
-        <Field label="Envoyer maintenant à combien de personnes ?">
-          <input className={inputCls} type="number" min="1" value={lot === "" ? plan.lotConseille : lot} onChange={(e) => setLot(e.target.value)} disabled={enCours} data-lot-campagne />
+        <Field label={enCours ? "Envoi en cours à ce nombre de personnes" : "Envoyer maintenant à combien de personnes ?"}>
+          <input className={inputCls} type="number" min="1" value={enCours ? prog.total : (lot === "" ? plan.lotConseille : lot)} onChange={(e) => setLot(e.target.value)} disabled={enCours} data-lot-campagne />
         </Field>
 
         {enCours && prog && (
-          <div className="rounded-lg bg-[#d9fdd3] p-3 text-sm" data-progression-campagne>
+          <div className="rounded-lg bg-green-100 p-3 text-sm" data-progression-campagne>
             ⏳ « {prog.nom} » : {prog.fait} / {prog.total} — {prog.envoyes} envoyé(s), {prog.refus} refusé(s). <span className="text-slate-600">Vous pouvez fermer cette fenêtre : l'envoi continue (pastille 📣 en haut).</span>
             <button onClick={arreterCampagne} className="ml-3 px-2 py-0.5 rounded border border-slate-400 font-semibold">⏹ Arrêter</button>
           </div>
@@ -142,7 +142,7 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
         {erreur && <div className="rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm p-2" data-erreur-campagne>{erreur}</div>}
         {/* ⏳ Grisé dès l'APPUI (question comprise), pas seulement pendant l'envoi : un double appui n'ouvre pas deux envois (BoutonEnvoi, la règle des boutons qui envoient). */}
         <BoutonEnvoi onClick={() => envoyer()} disabled={enCours} data-envoyer-campagne libelleEnvoi="⏳ Envoi en cours…"
-          className="w-full px-4 py-2.5 rounded-lg bg-[#008069] text-white font-bold hover:bg-[#006e5a] disabled:opacity-50">
+          className="w-full px-4 py-2.5 rounded-lg bg-green-700 text-white font-bold hover:bg-green-800 disabled:opacity-50">
           {`📣 Envoyer à ${Number.isFinite(n) ? n : 0} personne${n > 1 ? "s" : ""}`}
         </BoutonEnvoi>
       </div>
