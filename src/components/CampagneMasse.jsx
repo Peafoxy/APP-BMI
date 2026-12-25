@@ -23,6 +23,7 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
   const [enCours, setEnCours] = useState(false);
   const [prog, setProg] = useState(null);
   const [bilan, setBilan] = useState(null);
+  const [erreur, setErreur] = useState("");
   const mediaRef = useRef({ cle: "", id: "" });
   const arretRef = useRef(false);
 
@@ -40,13 +41,15 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
   const plan = planCampagne({ destinataires, messages: db.messages || [], id, jour: today() });
   const n = lot === "" ? plan.lotConseille : Number(lot);
 
+  // ⚠ Les fenêtres de question sont à z-[70] ; cet écran est SOUS elles (z-[60]) : chaque refus s'écrit AUSSI dans l'écran.
+  const refuser = (t) => { setErreur(t); uAlert(t); };
   const choisirImage = async (e) => {
     const f = e.target.files && e.target.files[0];
     e.target.value = "";
     if (!f) return;
     const p = await preparerFichier(f);
     const refus = critiqueImageCampagne(p || {});
-    if (refus) { uAlert(refus); return; }
+    if (refus) { refuser(refus); return; }
     mediaRef.current = { cle: "", id: "" };
     setFichier(p);
     setApercu(`data:${p.mime};base64,${p.donnees}`);
@@ -57,12 +60,16 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
     : envoiOffreImage({ client: d.nom }));
 
   const envoyer = async () => {
+    // ⚠ Les fenêtres de question sont à z-[70] ; cet écran est SOUS elles (z-[60]) — une première
+    // version était au même niveau et cachait la question : « le bouton ne réagit pas » (25/12/2026).
+    // Chaque refus s'écrit AUSSI dans l'écran, sous le bouton.
+    setErreur("");
     const refusNom = critiqueNomCampagne(nom);
-    if (refusNom) { uAlert(refusNom); return; }
-    if (!fichier) { uAlert("Choisissez d'abord l'image de la campagne."); return; }
-    if (modele === "voeux_image" && (!occasion.trim() || !String(anneeV).trim())) { uAlert("Indiquez l'occasion et l'année."); return; }
+    if (refusNom) { refuser(refusNom); return; }
+    if (!fichier) { refuser("Choisissez d'abord l'image de la campagne."); return; }
+    if (modele === "voeux_image" && (!occasion.trim() || !String(anneeV).trim())) { refuser("Indiquez l'occasion et l'année."); return; }
     const refusLot = critiqueLot(plan, n);
-    if (refusLot) { uAlert(refusLot); return; }
+    if (refusLot) { refuser(refusLot); return; }
     if (!await uConfirm(`📣 Envoyer « ${nom.trim()} » à ${n} personne${n > 1 ? "s" : ""} ?\n\nIls partent du numéro WhatsApp BMI, un par un. Coût d'environ ${fmt(n * COUT_MARKETING_F)} (${COUT_MARKETING_F} F par message). Ceux qui ont dit STOP, les employés et les doublons sont déjà écartés.\n\nIl restera ${plan.restants.length - n} personne(s) pour les jours suivants.`)) return;
     setBilan(null); arretRef.current = false; setEnCours(true); setProg({ fait: 0, total: n, envoyes: 0, refus: 0 });
     try {
@@ -70,7 +77,7 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
       const cle = `${fichier.nom}|${fichier.taille}`;
       if (mediaRef.current.cle !== cle) {
         const r = await deposerImageCampagne(fichier);
-        if (!r.mediaId) { uAlert(`L'image n'a pas pu être préparée : ${r.motif}`); return; }
+        if (!r.mediaId) { refuser(`L'image n'a pas pu être préparée : ${r.motif}`); return; }
         mediaRef.current = { cle, id: r.mediaId };
       }
       const res = await envoyerLotCampagne({
@@ -84,7 +91,7 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
   };
 
   const corps = (
-    <div className="fixed inset-0 z-[70] bg-black/50 overflow-y-auto p-3" data-campagne-masse data-garder-clair>
+    <div className="fixed inset-0 z-[60] bg-black/50 overflow-y-auto p-3" data-campagne-masse data-garder-clair>
       <div className="mx-auto max-w-xl rounded-2xl bg-white text-slate-800 shadow-2xl p-4 space-y-3 my-4">
         <div className="flex items-center justify-between gap-3">
           <div className="text-lg font-bold">📣 Campagne WhatsApp avec image</div>
@@ -137,6 +144,7 @@ export function CampagneMasse({ db, profile, save, onFermer }) {
           </div>
         )}
 
+        {erreur && <div className="rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm p-2" data-erreur-campagne>{erreur}</div>}
         <button onClick={envoyer} disabled={enCours} data-envoyer-campagne
           className="w-full px-4 py-2.5 rounded-lg bg-[#008069] text-white font-bold hover:bg-[#006e5a] disabled:opacity-50">
           {enCours ? "⏳ Envoi en cours…" : `📣 Envoyer à ${Number.isFinite(n) ? n : 0} personne${n > 1 ? "s" : ""}`}

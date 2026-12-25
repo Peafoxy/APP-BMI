@@ -8492,6 +8492,9 @@ titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de Y
     && /if \(enteteImage\) composants\.unshift\(composantImage\(String\(mediaId\)\)\);/.test(apiW89) && /action === "media_campagne"/.test(apiW89)
     && /estAdminPrincipalActif\(compte\)/.test(apiMC) && /estCompteFormation\(/.test(apiMC) && /critiqueImageCampagne\(piece\)/.test(apiMC) && /televerserYCloud\(/.test(apiMC)
     && readdirSync("api").filter((f) => f.endsWith(".js") && !f.startsWith("_")).length <= 12);
+  test("★★★ LA FENÊTRE DE CAMPAGNE EST SOUS LES FENÊTRES DE QUESTION (25/12/2026, « le bouton ne réagit pas » : au même niveau, la question « Donnez un nom » était cachée derrière) : z-[60] contre z-[70] du DialogHost ; chaque refus s'écrit aussi DANS l'écran",
+    /fixed inset-0 z-\[60\] bg-black\/50[^>]*data-campagne-masse/.test(ecranC) && !/z-\[70\]/.test(sansCom2(ecranC)) && /z-\[70\] bg-black\/40[^"]*" data-dialogue/.test(lire("src/components/ui.jsx"))
+    && /const refuser = \(t\) => \{ setErreur\(t\); uAlert\(t\); \};/.test(ecranC) && /data-erreur-campagne/.test(ecranC) && (ecranC.match(/uAlert\(/g) || []).length === 1);
   test("★★★ L'ÉCRAN : l'administrateur principal seul, jamais en formation (bouton ET fenêtre) ; les listes sont celles de l'espace REGARDÉ (jamais db.users ni db.ventes en entier) ; confirmation avec le coût AVANT l'envoi ; l'image se dépose une fois ; rien n'est rangé (aucun save direct)",
     /estAdminPrincipal\(db, profile\) && !regardeFormation && \(\s*<button onClick=\{\(\) => setCampagneOuverte\(true\)\}/.test(ecranW) && /campagneOuverte && estAdminPrincipal\(db, profile\) && !regardeFormation && <CampagneMasse/.test(ecranW)
     && /utilisateursDeLEspace\(db, profile\)/.test(ecranC) && /filtreEspaceAffichage\(db, profile\)/.test(ecranC) && !/db\.users/.test(ecranC) && !/\(db\.ventes \|\| \[\]\)\.map|db\.ventes\.map/.test(ecranC)
