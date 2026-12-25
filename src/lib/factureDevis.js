@@ -26,10 +26,14 @@ export function critiqueFacture(profile, d) {
   return "";
 }
 
+// 🔎 Le NUMÉRO d'un devis (25/12/2026) : huit caractères de son identifiant — celui que porte le nom du PDF
+// (« Devis - LOUI - MYBMU6NS.pdf »), la facture, et que la recherche retrouve. UNE règle.
+export const numeroDuDevis = (d) => String(d?.id || "").slice(0, 8).toUpperCase();
+
 // Ce que la facture dit des paiements : { numero, verse, reste, reglements: [{ date, montant, moyen }] }.
 export function etatFacture(db, d) {
   const total = Math.max(0, Math.round(Number(d?.total || 0)));
-  const numeroDevis = String(d?.id || "").slice(0, 8).toUpperCase();
+  const numeroDevis = numeroDuDevis(d);
   // Deux liens possibles vers la vente : la vente qui cite le devis, ou le devis qui
   // cite sa vente (`vente_id`, posé à l'encaissement) — la facture lit les deux,
   // sinon un devis « Payé » dont le premier lien manque affichait « Déjà versé 0 ».

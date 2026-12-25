@@ -4396,7 +4396,7 @@ titre("👥 Le devis établi POUR un autre, et « TOUS LES DEVIS DE … » (12/1
   test("★★ 📋 Tous les devis (façon carnet) : la carte dépliée porte son détail UNE seule fois (gestes écrits, articles) ; un devis déplié ne double pas ses formulaires",
     nb(hAtd, /data-gestes-devis/g) === 1 && nb(hAtd, /data-detail-devis(?!-)/g) === 1 && /data-devis-pdf/.test(hAtd), hAtd.slice(0, 120));
   test("★★ 📋 Tous les devis (façon carnet) : les filtres tiennent sur une ligne (recherche, type, période) et la bande « sans réponse » a son bouton écrit + l'explication derrière ⓘ",
-    /placeholder="Rechercher un client ou un vendeur…"/.test(readFileSync("src/screens/TousLesDevis.jsx", "utf8")) && /\{periode\.selecteur\}\s*<\/div>/.test(readFileSync("src/screens/TousLesDevis.jsx", "utf8"))
+    /placeholder="Rechercher un client, un vendeur ou un n° de devis…"/.test(readFileSync("src/screens/TousLesDevis.jsx", "utf8")) && /\{periode\.selecteur\}\s*<\/div>/.test(readFileSync("src/screens/TousLesDevis.jsx", "utf8"))
     && /data-bande-relance/.test(readFileSync("src/screens/TousLesDevis.jsx", "utf8")) && /nom=\{relanceSeule \? "Voir tous les devis" : "Voir seulement ceux-là"\}/.test(readFileSync("src/screens/TousLesDevis.jsx", "utf8")) && /<NoteDepliable libelle="Qui est compté \?"/.test(readFileSync("src/screens/TousLesDevis.jsx", "utf8")));
   // ✏️ LE GESTE JOUÉ (pas seulement lu) : TIMO corrige le devis déjà envoyé
   // de KOFFI et l'enregistre en brouillon → il arrive dans les brouillons de
@@ -21502,6 +21502,15 @@ titre("Les avis « à valider et à payer » et « sortie validée, à remettre 
   test("★★ le bouton est posé sous la programmation d'un chantier déjà programmé", /c\.date_installation && \(\s*<BoutonEnvoi onClick=\{\(\) => renvoyerAvisAffectation\(c\)\}/.test(ciA));
   test("★★ la confirmation de la programmation DIT celui qui n'a rien reçu (déjà dans l'équipe, date inchangée) au lieu de se taire",
     /prevenus\.has\(e\.user_id\)/.test(avisFn) && /n'a pas reçu de nouvel avis : déjà dans l'équipe, date inchangée/.test(avisFn) && /Renvoyer l'avis d'affectation/.test(avisFn));
+}
+
+{
+  const tdv = readFileSync("src/screens/TousLesDevis.jsx", "utf8");
+  const rg = readFileSync("src/components/RechercheGlobale.jsx", "utf8");
+  const fd = readFileSync("src/lib/factureDevis.js", "utf8");
+  test("★★ la recherche d'un devis (📋 Tous les devis ET la loupe) retrouve aussi son NUMÉRO (celui du PDF), par LA règle commune — plus de filtre maison",
+    /export const numeroDuDevis = /.test(fd) && /correspond\([^\n]*numeroDuDevis\(d\)[^\n]*recherche\)/.test(tdv) && !/normNom\(`\$\{d\.client\?\.nom_base[^\n]*includes\(normNom\(recherche\)\)/.test(tdv)
+    && /correspond\([^\n]*numeroDuDevis\(d\)[^\n]*, q\)/.test(rg) && /N° \{numeroDuDevis\(d\)\}/.test(rg));
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);

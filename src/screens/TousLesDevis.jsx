@@ -7,7 +7,7 @@ import { Fragment, useState, useRef, useEffect } from "react";
 import { ZoneSignature } from "../components/ZoneSignature";
 import { soldeApresAcompte, resumePlan, engagementDuContrat, echeancier, critiquePlan, finDuMoisCourant, PLAN_EN_ATTENTE, PLAN_ACCEPTE, PLAN_REJETE } from "../lib/reglement";
 import { genererDevis, genererDocumentTechnique, genererFacture } from "../pdf";
-import { etatFacture, devisFacturable, peutSortirLaFacture, critiqueFacture } from "../lib/factureDevis";
+import { numeroDuDevis, etatFacture, devisFacturable, peutSortirLaFacture, critiqueFacture } from "../lib/factureDevis";
 import { documentTechnique, estDevisSolaire } from "../lib/documentTechnique";
 import { ComplementDuDevis } from "../components/ComplementTechnique";
 import { peutCompleterFiche, motifRefusComplement, critiqueComplement, appliquerComplement, complementDuDevis, resumeComplement, panneauxDuDevis } from "../lib/complementTechnique";
@@ -99,7 +99,7 @@ function donneesPdfDuDevis(db, d) {
   const initiateur = (db.users || []).find((u) => u.nom === d.par);
   const estFormation = !!(db.boutiques || []).find((b) => b.nom === initiateur?.boutique)?.formation;
   return {
-    numero: d.id.slice(0, 8).toUpperCase(),
+    numero: numeroDuDevis(d),
     date: dFR(d.date),
     boutique: d.boutique,
     client: d.client?.nom_base || d.client?.nom || "—",
@@ -424,8 +424,9 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
     if (!periode.dans(d.date)) return false;
     if (filtreType && (d.type_devis || "solaire") !== filtreType) return false;
     if (recherche) {
-      const texte = normNom(`${d.client?.nom_base || d.client?.nom || ""} ${d.par || ""}`);
-      if (!texte.includes(normNom(recherche))) return false;
+      // 🔎 25/12/2026 : le NUMÉRO du devis (celui du PDF), son numéro de contrat et le téléphone se cherchent aussi,
+      // par LA règle commune de recherche (jamais un filtre maison).
+      if (!correspond(`${d.client?.nom_base || d.client?.nom || ""} ${d.par || ""} ${numeroDuDevis(d)} ${d.contrat_numero || ""} ${d.client?.tel || ""}`, recherche)) return false;
     }
     return true;
   });
@@ -1132,7 +1133,7 @@ export function TousLesDevis({ db, save, profile, onModifierDevis, onEncaisserCo
           </div>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <input className={champRecherche} placeholder="Rechercher un client ou un vendeur…" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
+          <input className={champRecherche} placeholder="Rechercher un client, un vendeur ou un n° de devis…" value={recherche} onChange={(e) => setRecherche(e.target.value)} />
           <select className={`${inputCls} sm:w-48`} value={filtreType} onChange={(e) => setFiltreType(e.target.value)}>
             <option value="">Tous les types</option>
             <option value="solaire">☀️ Solaire</option>

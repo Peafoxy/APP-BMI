@@ -12,6 +12,7 @@ import { totalVente, numeroRecu, numeroRecuDette, fmt, col } from "../lib/core";
 import { Badge } from "../components/ui";
 import { normNom, espaceDuCompte, boutiquesVisibles, stockActuel, dettesClassiques } from "../lib/calculs";
 import { correspond } from "../lib/suggestions";
+import { numeroDuDevis } from "../lib/factureDevis";
 
 // ============ RECHERCHE GLOBALE ============
 // Cherche en même temps dans les ventes, produits, devis, clients et
@@ -79,7 +80,7 @@ export function rechercherGlobalement(db, profile, texte) {
     .flatMap((u) => (u.devis || []).map((d) => ({ ...d, client: u })))
     .filter(bonEspace)
     .filter((d) => voitToutDevis || d.par_id === profile.id)
-    .filter((d) => correspond(`${d.client?.nom_base || d.client?.nom || ""} ${libelleTypeDevis(d)}`, q))
+    .filter((d) => correspond(`${d.client?.nom_base || d.client?.nom || ""} ${libelleTypeDevis(d)} ${numeroDuDevis(d)} ${d.contrat_numero || ""}`, q))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)))
     .slice(0, 6);
 
@@ -250,7 +251,7 @@ function ResultatsRecherche({ db, texte, resultats, onNaviguer }) {
           )}
           <Categorie titre="📋 Devis" tab="tous_devis" vers={(d) => ({ ouvrir: d.id, recherche: d.client?.nom_base || d.client?.nom || "" })} items={boutiqueChoisie ? [] : resultats.devis} rendu={(d) => (
             <>
-              <span className="text-sm"><span className="font-semibold">{d.client?.nom_base || d.client?.nom}</span> — {libelleTypeDevis(d)}</span>
+              <span className="text-sm"><span className="font-semibold">{d.client?.nom_base || d.client?.nom}</span> — {libelleTypeDevis(d)} <span className="text-xs text-slate-500">· N° {numeroDuDevis(d)}</span></span>
               <span className="text-xs font-bold text-sky-800 whitespace-nowrap">{fmt(d.total)}</span>
             </>
           )} />
