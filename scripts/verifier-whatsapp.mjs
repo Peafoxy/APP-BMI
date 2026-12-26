@@ -8665,5 +8665,27 @@ titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de Y
     && /if \(!fichier && !mediaConnu\)/.test(compP) && /let mediaId = mediaConnu \? mediaConnu\.id : "";/.test(compP) && /const choisirMessage = \(v\) =>/.test(compP) && /nomAuto/.test(compP));
 }
 
+{
+  const C4 = await import(pathToFileURL(join(process.cwd(), "src/lib/campagneMasse.js")).href);
+  const lire4 = (f) => readFileSync(f, "utf8");
+  const dests = Array.from({ length: 253 }, (_, i) => ({ cle: String(10000000 + i), tel: String(90000000 + i) }));
+  const id = C4.idCampagne("voeux_image", "Noël 2026");
+  const ligne = (jour, i) => ({ wa_campagne: id, wa_tel: String(10000000 + i), ts: `${jour}T10:00:00.000Z`, wa_campagne_nom: "Noël 2026" });
+  const msgs = Array.from({ length: 200 }, (_, i) => ligne("2026-12-25", i));
+  test("♻ 253 contacts = 2 jours prévus ; la campagne reste ouverte 2 jours + 1 (25, 26, 27 décembre), puis elle est « déjà envoyée »",
+    C4.joursPrevus(253) === 2 && C4.joursPrevus(1) === 1 && C4.joursPrevus(200) === 1 && C4.joursPrevus(201) === 2
+    && C4.campagnesEnCours({ destinataires: dests, messages: msgs, modele: "voeux_image", jour: "2026-12-27" }).length === 1
+    && C4.campagnesEnCours({ destinataires: dests, messages: msgs, modele: "voeux_image", jour: "2026-12-28" }).length === 0
+    && C4.campagnesEnvoyees({ destinataires: dests, messages: msgs, modele: "voeux_image", jour: "2026-12-28" })[0].nom === "Noël 2026"
+    && C4.campagnesEnvoyees({ destinataires: dests, messages: msgs, modele: "voeux_image", jour: "2026-12-27" }).length === 0);
+  test("♻ le même nom, repris après la fermeture, REPART DE ZÉRO pour tout le monde ; avant la fermeture, ceux déjà servis restent exclus",
+    C4.planCampagne({ destinataires: dests, messages: msgs, id, jour: "2026-12-26" }).restants.length === 53
+    && C4.planCampagne({ destinataires: dests, messages: msgs, id, jour: "2026-12-28" }).restants.length === 253
+    && C4.planCampagne({ destinataires: dests, messages: [...msgs, ligne("2026-12-30", 0)], id, jour: "2026-12-30" }).restants.length === 252);
+  const comp = lire4("src/components/CampagneMasse.jsx");
+  test("♻ le nom de la campagne est un champ à suggestions (campagnes EN COURS du message choisi, saisie libre) et la liste des déjà envoyées se lit ; la date du jour est passée aux règles",
+    /<ChampSuggestions valeur=\{nom\}/.test(comp) && /suggestions=\{toutesEnCours\.map/.test(comp) && /data-campagnes-envoyees/.test(comp) && /modele: m, jour: today\(\)/.test(comp));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 process.exit(ko === 0 ? 0 : 1);

@@ -6,7 +6,8 @@ import { today, fmt } from "../lib/core";
 import { preparerFichier, deposerImageCampagne } from "../whatsapp";
 import { lireCampagne, suivreCampagne, lancerCampagne, arreterCampagne, fermerFenetreCampagne } from "../campagneFond";
 import { envoiOffreImage, envoiVoeuxImage, TEXTE_OFFRE_IMAGE, TEXTE_VOEUX_IMAGE } from "../lib/whatsappModeles";
-import { TYPES_CAMPAGNE, LIMITE_PAR_JOUR, COUT_MARKETING_F, LOT_ESSAI, destinatairesCampagne, planCampagne, idCampagne, critiqueNomCampagne, critiqueImageCampagne, critiqueLot, campagnesEnCours, mediaReutilisable } from "../lib/campagneMasse";
+import { ChampSuggestions } from "./ChampSuggestions";
+import { TYPES_CAMPAGNE, LIMITE_PAR_JOUR, COUT_MARKETING_F, LOT_ESSAI, destinatairesCampagne, planCampagne, idCampagne, critiqueNomCampagne, critiqueImageCampagne, critiqueLot, campagnesEnCours, campagnesEnvoyees, mediaReutilisable } from "../lib/campagneMasse";
 
 // 📣 LA CAMPAGNE DE MASSE (25/12/2026, Timo : « un message de masse avec image
 // pour toute personne ayant son numéro dans BMI » → « comme tu proposes »).
@@ -24,7 +25,7 @@ export function CampagneMasse({ db, profile, save, onFermer, modeleInitial = "" 
     messages: db.messages || [],
   });
   // ↩ REPRENDRE (25/12/2026) : si ce message a une campagne commencée et pas finie, son nom, ses vœux et le numéro de son image reviennent tout seuls.
-  const suiteDe = (m) => (m ? campagnesEnCours({ destinataires, messages: db.messages || [], modele: m })[0] || null : null);
+  const suiteDe = (m) => (m ? campagnesEnCours({ destinataires, messages: db.messages || [], modele: m, jour: today() })[0] || null : null);
   const suiteInitiale = suiteDe(modeleInitial);
   // ⚠ AUCUN message d'office (Timo, 25/12/2026 : « cette sélection par défaut va toujours tromper ») : on le CHOISIT, et rien ne s'affiche avant.
   const [modele, setModele] = useState(modeleInitial);
@@ -51,6 +52,15 @@ export function CampagneMasse({ db, profile, save, onFermer, modeleInitial = "" 
   const n = lot === "" ? plan.lotConseille : Number(lot);
   const suite = type ? suiteDe(modele) : null;
   const mediaConnu = type && !fichier ? mediaReutilisable(db.messages || [], id) : null;
+  const toutesEnCours = type ? campagnesEnCours({ destinataires, messages: db.messages || [], modele, jour: today() }) : [];
+  const dejaEnvoyeesListe = type ? campagnesEnvoyees({ destinataires, messages: db.messages || [], modele, jour: today() }) : [];
+  // Choisir une campagne EN COURS dans la liste la reprend (vœux, image) ; taper un autre nom en commence une nouvelle.
+  const reprendreParNom = (c) => {
+    const x = toutesEnCours.find((k) => k.nom === c.valeur);
+    if (!x) return;
+    setNom(x.nom); setNomAuto(true);
+    if (modele === "voeux_image" && x.vars) { setOccasion(x.vars[0]); setAnneeV(x.vars[1]); }
+  };
   const choisirMessage = (v) => {
     setModele(v); setLot("");
     const c = suiteDe(v);
@@ -124,9 +134,12 @@ export function CampagneMasse({ db, profile, save, onFermer, modeleInitial = "" 
         {!type && <div className="rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-sm p-2" data-choisir-message>Choisissez d'abord le message : le nombre de personnes, ce qui reste et le coût se calculent pour CE message (une offre et des vœux sont deux campagnes séparées).</div>}
         {type && (<>
         <Field label="Nom de la campagne (il sert à ne pas écrire deux fois à la même personne)">
-          <input className={inputCls} value={nom} onChange={(e) => { setNom(e.target.value); setNomAuto(false); }} placeholder="Noël 2026" disabled={enCours} data-nom-campagne />
+          <ChampSuggestions valeur={nom} onChange={(t) => { setNom(t); setNomAuto(false); }} onChoisir={reprendreParNom}
+            suggestions={toutesEnCours.map((c) => ({ valeur: c.nom, detail: `en cours — ${c.dejaEnvoyes} reçu(s), ${c.restants} restent` }))}
+            className={inputCls} placeholder={toutesEnCours.length ? "Choisir une campagne en cours, ou taper un nouveau nom" : "Noël 2026"} disabled={enCours} />
         </Field>
         {suite && nomAuto && <div className="rounded-lg border border-green-300 bg-green-50 text-green-900 text-sm p-2" data-reprise-campagne>↩ Campagne reprise : « {suite.nom} » — {suite.dejaEnvoyes} personne(s) l'ont déjà reçue, <b>{suite.restants}</b> restent. Changez le nom pour en commencer une autre.</div>}
+        {dejaEnvoyeesListe.length > 0 && <div className="text-xs text-slate-600" data-campagnes-envoyees>✅ Déjà envoyées : {dejaEnvoyeesListe.map((c) => `${c.nom} (${c.envoyes})`).join(" · ")}. Reprendre un de ces noms repart de zéro.</div>}
         {modele === "voeux_image" && (
           <div className="grid sm:grid-cols-2 gap-2">
             <Field label="Les vœux (après « vous souhaite »)"><input className={inputCls} value={occasion} onChange={(e) => setOccasion(e.target.value)} disabled={enCours} /></Field>

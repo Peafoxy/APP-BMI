@@ -80,9 +80,30 @@ export function destinatairesCampagne({ comptes = [], employes = [], ventes = []
 }
 
 // Les numéros (8 chiffres) qui ont déjà reçu CETTE campagne.
-export const dejaEnvoyes = (messages, id) => {
+// ♻ UN CYCLE (25/12/2026, Timo : « les campagnes doivent se réinitialiser après le nombre de jours qu'elles sont censées
+// partir au complet : 253 contacts = 2 jours ; la règle = le nombre de jours + 1, après quoi elle rentre dans la liste
+// des campagnes déjà envoyées »). Un cycle commence au premier envoi ; il reste OUVERT pendant `jours` + 1 jour
+// (jours = ceil(destinataires ÷ 200), 1 au moins) ; un envoi plus tardif du même nom ouvre un NOUVEAU cycle, qui repart
+// de zéro : personne n'est plus considéré « déjà servi » par un cycle fermé. Sans `nbDest`, aucun cycle (comme avant).
+export const joursPrevus = (nbDest) => Math.max(1, Math.ceil((Number(nbDest) || 0) / LIMITE_PAR_JOUR));
+const plusJours = (jour, n) => { const d = new Date(`${jour}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export function cycleDe(messages, id, nbDest, jour) {
+  const dates = (Array.isArray(messages) ? messages : []).filter((m) => m && m.wa_campagne === id && m.ts).map((m) => String(m.ts).slice(0, 10)).sort();
+  if (!dates.length) return { debut: "", fin: "", ouvert: false };
+  const jours = joursPrevus(nbDest);
+  let debut = "";
+  for (const d of dates) if (!debut || d > plusJours(debut, jours)) debut = d;
+  const fin = plusJours(debut, jours);
+  return { debut, fin, ouvert: !jour || jour <= fin };
+}
+export const dejaEnvoyes = (messages, id, cycle = null) => {
   const s = new Set();
-  for (const m of Array.isArray(messages) ? messages : []) if (m && m.wa_campagne === id && m.wa_tel) s.add(cleStop(m.wa_tel));
+  if (cycle && !cycle.ouvert) return s; // cycle fermé : on repart de zéro
+  for (const m of Array.isArray(messages) ? messages : []) {
+    if (!m || m.wa_campagne !== id || !m.wa_tel) continue;
+    if (cycle && cycle.debut && String(m.ts || "").slice(0, 10) < cycle.debut) continue;
+    s.add(cleStop(m.wa_tel));
+  }
   return s;
 };
 // Combien de messages de campagne sont partis AUJOURD'HUI (toutes campagnes) :
@@ -91,7 +112,7 @@ export const envoyesAujourdhui = (messages, jour) =>
   (Array.isArray(messages) ? messages : []).filter((m) => m && m.wa_campagne && String(m.ts || "").slice(0, 10) === jour).length;
 
 export function planCampagne({ destinataires = [], messages = [], id = "", jour = "" } = {}) {
-  const faits = dejaEnvoyes(messages, id);
+  const faits = dejaEnvoyes(messages, id, jour ? cycleDe(messages, id, destinataires.length, jour) : null);
   const restants = destinataires.filter((d) => !faits.has(d.cle));
   const aujourdhui = envoyesAujourdhui(messages, jour);
   const resteAujourdhui = Math.max(0, LIMITE_PAR_JOUR - aujourdhui);
@@ -125,7 +146,7 @@ export function critiqueLot(plan, n) {
 // (un pointeur qui vit ~30 jours, on le réutilise 28 jours au plus).
 export const JOURS_IMAGE_REUTILISABLE = 28;
 const deslug = (slug) => String(slug || "").replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
-export function campagnesEnCours({ destinataires = [], messages = [], modele = "" } = {}) {
+export function campagnesEnCours({ destinataires = [], messages = [], modele = "", jour = "" } = {}) {
   const prefixe = `camp-${modele}-`;
   const parId = new Map();
   for (const m of Array.isArray(messages) ? messages : []) {
@@ -137,7 +158,9 @@ export function campagnesEnCours({ destinataires = [], messages = [], modele = "
   for (const g of parId.values()) {
     const lignes = g.lignes.slice().sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
     const derniere = lignes[lignes.length - 1];
-    const faits = dejaEnvoyes(lignes, g.id);
+    const cycle = cycleDe(lignes, g.id, destinataires.length, jour);
+    if (jour && !cycle.ouvert) continue; // ♻ cycle terminé : elle est « déjà envoyée »
+    const faits = dejaEnvoyes(lignes, g.id, jour ? cycle : null);
     const restants = destinataires.filter((d) => !faits.has(d.cle)).length;
     if (restants <= 0) continue;
     const avecNom = lignes.filter((m) => m.wa_campagne_nom).pop() || null;
@@ -162,4 +185,21 @@ export function mediaReutilisable(messages, id, maintenantMs = Date.now()) {
   const t = Date.parse(meilleur.ts);
   if (!Number.isFinite(t) || maintenantMs - t > JOURS_IMAGE_REUTILISABLE * 86400000) return null;
   return { id: String(meilleur.wa_campagne_media), le: String(meilleur.ts) };
+}
+
+// Les campagnes DÉJÀ ENVOYÉES (cycle terminé ou tout le monde servi) : de quoi les lister, la plus récente d'abord.
+export function campagnesEnvoyees({ destinataires = [], messages = [], modele = "", jour = "" } = {}) {
+  const prefixe = `camp-${modele}-`;
+  const ids = new Set();
+  for (const m of Array.isArray(messages) ? messages : []) if (m && typeof m.wa_campagne === "string" && m.wa_campagne.startsWith(prefixe)) ids.add(m.wa_campagne);
+  const enCours = new Set(campagnesEnCours({ destinataires, messages, modele, jour }).map((c) => c.id));
+  const out = [];
+  for (const id of ids) {
+    if (enCours.has(id)) continue;
+    const lignes = messages.filter((m) => m && m.wa_campagne === id);
+    const nom = (lignes.filter((m) => m.wa_campagne_nom).pop() || {}).wa_campagne_nom || deslug(id.slice(prefixe.length));
+    const derniere = lignes.map((m) => String(m.ts || "")).sort().pop() || "";
+    out.push({ id, nom, envoyes: dejaEnvoyes(lignes, id).size, derniere });
+  }
+  return out.sort((a, b) => b.derniere.localeCompare(a.derniere));
 }
