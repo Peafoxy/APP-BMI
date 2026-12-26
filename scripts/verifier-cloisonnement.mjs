@@ -21530,8 +21530,13 @@ titre("Les avis « à valider et à payer » et « sortie validée, à remettre 
     && AL.marqueDeLectureRefusee({ ...ligne, table: "ventes" }, "djedje") === false
     && AL.marqueDeLectureRefusee({ ...ligne, data: { ...ligne.data, canal: "support" } }, "djedje") === false
     && AL.marqueDeLectureRefusee(ligne, "") === false);
+  test("★★ toute ligne de 📲 WhatsApp refusée par `wa_conversations_visibles` (seule, table des messages) est abandonnée ; un autre refus, une autre table, un autre canal : jamais",
+    AL.ligneWhatsappRefusee({ ...ligne, data: { ...ligne.data, de_id: "djedje" } }, 'new row violates row-level security policy "wa_conversations_visibles" for table "messages"') === true
+    && AL.ligneWhatsappRefusee(ligne, "new row violates row-level security policy \"autre\"") === false
+    && AL.ligneWhatsappRefusee({ ...ligne, table: "ventes" }, "wa_conversations_visibles") === false
+    && AL.ligneWhatsappRefusee({ ...ligne, data: { ...ligne.data, canal: "support" } }, "wa_conversations_visibles") === false);
   test("★★ la file n'abandonne cette marque qu'après un REFUS de contenu du serveur (42501), avant de bloquer l'enregistrement",
-    /code === "42501" \|\| \/new row violates row-level security\/i\.test\(msg\)\) && marqueDeLectureRefusee\(op, moiSession\)\) \{\s*await idb\.outbox\.delete\(op\.seq\)/.test(sy));
+    /code === "42501" \|\| \/new row violates row-level security\/i\.test\(msg\)\) && \(marqueDeLectureRefusee\(op, moiSession\) \|\| ligneWhatsappRefusee\(op, msg\)\)\) \{\s*await idb\.outbox\.delete\(op\.seq\)/.test(sy));
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);

@@ -1,6 +1,6 @@
 import { idb, TABLES, compterEnAttente } from "./db";
 import { messagesASigner } from "./lib/ecritPar";
-import { planAbandon, suppressionsParasitesDePrime, suppressionsParasitesDeCorrection, chantiersARedresserDePrime, ventesRefuseesAuClient, suitesRefuseesAuClient, marqueDeLectureRefusee } from "./lib/abandonLot";
+import { planAbandon, suppressionsParasitesDePrime, suppressionsParasitesDeCorrection, chantiersARedresserDePrime, ventesRefuseesAuClient, suitesRefuseesAuClient, marqueDeLectureRefusee, ligneWhatsappRefusee } from "./lib/abandonLot";
 import { fusionner } from "./lib/fusion";
 import { creerVerrou } from "./lib/fileUnique";
 import { supabase, supabaseConfigure, assurerSession, etatAuth, marquerSessionPerdue, aDesIdentifiants } from "./supabaseClient";
@@ -658,9 +658,9 @@ export async function synchroniser(options = {}) {
         } catch (e) {
           const msg = String(e?.message || e);
           // 👁 Une simple marque « lu » sur le message d'un autre, dans une conversation devenue illisible : abandonnée.
-          if ((e?.code === "42501" || /new row violates row-level security/i.test(msg)) && marqueDeLectureRefusee(op, moiSession)) {
+          if ((e?.code === "42501" || /new row violates row-level security/i.test(msg)) && (marqueDeLectureRefusee(op, moiSession) || ligneWhatsappRefusee(op, msg))) {
             await idb.outbox.delete(op.seq);
-            console.warn("Marque « lu » refusée par le serveur (conversation confiée à un autre) : retirée de la file.", cle);
+            console.warn("Ligne WhatsApp refusée par le serveur (conversation confiée à un autre) : retirée de la file.", cle);
             continue;
           }
           bloques.add(cle); // on préserve l'ordre des opérations sur cet enregistrement

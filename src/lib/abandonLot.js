@@ -183,3 +183,13 @@ export function marqueDeLectureRefusee(op, moiId) {
   const de = String(op.data.de_id || "");
   return !!moiId && de !== moiId;
 }
+
+// 🗑 25/12/2026 (Timo : « abandonne-les toute seule ») : toute ligne de 📲 WhatsApp que la règle des conversations
+// confiées (`wa_conversations_visibles`) refuse, seule dans son enregistrement. Une ligne de ce canal est
+// écrite APRÈS l'envoi au client (jamais avant) : ce qui se perd, c'est la trace dans le fil, jamais un message
+// ni un geste d'argent. On la retire de la file au lieu de coincer l'appareil ; l'application le dit dans la console.
+export function ligneWhatsappRefusee(op, motif) {
+  if (!op || op.table !== "messages" || op.op !== "upsert" || !op.data) return false;
+  if (op.data.canal !== "whatsapp" && op.data.canal !== "whatsapp_entete") return false;
+  return /wa_conversations_visibles/.test(String(motif || ""));
+}
