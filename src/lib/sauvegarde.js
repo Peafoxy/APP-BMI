@@ -6,6 +6,7 @@ import { today } from "./core";
 import { marquerSauvegardeAuto, TABLES } from "../db";
 import { fusionnerCorbeille } from "./corbeille";
 import { maintenantISO } from "./horloge";
+import { sansWhatsapp, texteSauvegarde, compresserTexte } from "./sauvegardeFichier";
 
 // Le fichier de sauvegarde ne contient QUE les vraies tables — jamais les
 // champs techniques du db en mémoire (ex. __index du lot D, qui contient des
@@ -13,11 +14,17 @@ import { maintenantISO } from "./horloge";
 // La corbeille part avec la sauvegarde : une fiche mise de côté n'est pas perdue.
 const donneesTables = (db) => { const d = fusionnerCorbeille(db); return Object.fromEntries(TABLES.map((t) => [t, d[t] || []])); };
 
-export function telechargerSauvegarde(db, suffixe = "") {
-  const blob = new Blob([JSON.stringify(donneesTables(db), null, 1)], { type: "application/json" });
+// 💾 25/12/2026 : fichier compact et compressé ; `avecWhatsapp: false` (sauvegarde AUTOMATIQUE) sans les conversations
+// WhatsApp (lib/sauvegardeFichier.js). L'export manuel et les copies de sécurité gardent tout.
+const contenuFichier = (db, avecWhatsapp) => { const d = donneesTables(db); return texteSauvegarde(avecWhatsapp ? d : sansWhatsapp(d)); };
+
+export async function telechargerSauvegarde(db, suffixe = "", { avecWhatsapp = true } = {}) {
+  const texte = contenuFichier(db, avecWhatsapp);
+  const gz = await compresserTexte(texte);
+  const blob = gz ? new Blob([gz], { type: "application/gzip" }) : new Blob([texte], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `sauvegarde_bmi_${today()}${suffixe}.json`;
+  a.download = `sauvegarde_bmi_${today()}${suffixe}.json${gz ? ".gz" : ""}`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -28,7 +35,8 @@ export function telechargerSauvegarde(db, suffixe = "") {
 // Chrome / Edge permettent à l'application d'écrire dans un dossier que vous
 // désignez. Si ce dossier est synchronisé par Google Drive, la sauvegarde part
 // dans le cloud toute seule. Le MÊME fichier est réécrit : pas d'accumulation.
-export const NOM_FICHIER_AUTO = "sauvegarde_bmi.json";
+export const NOM_FICHIER_AUTO = "sauvegarde_bmi.json.gz";
+export const NOM_FICHIER_AUTO_SANS_COMPRESSION = "sauvegarde_bmi.json";
 // ⚠ Capture Timo (15/09/2026) : « Autoriser ce site à modifier les fichiers ? »
 // à CHAQUE connexion sur son téléphone. Le navigateur ne garde l'autorisation
 // du dossier que tant qu'un onglet du site reste ouvert (« jusqu'à ce que vous
@@ -57,9 +65,11 @@ export async function ecrireDansDossier(db, handle, { demander = false } = {}) {
     const accorde = await handle.requestPermission({ mode: "readwrite" });
     if (accorde !== "granted") throw new Error("Autorisation refusée sur le dossier.");
   }
-  const fichier = await handle.getFileHandle(NOM_FICHIER_AUTO, { create: true });
+  const texte = texteSauvegarde({ ...sansWhatsapp(donneesTables(db)), _sauvegarde: maintenantISO() });
+  const gz = await compresserTexte(texte);
+  const fichier = await handle.getFileHandle(gz ? NOM_FICHIER_AUTO : NOM_FICHIER_AUTO_SANS_COMPRESSION, { create: true });
   const flux = await fichier.createWritable();
-  await flux.write(JSON.stringify({ ...donneesTables(db), _sauvegarde: maintenantISO() }, null, 1));
+  await flux.write(gz || texte);
   await flux.close();
   await marquerSauvegardeAuto();
 }

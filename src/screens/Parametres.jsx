@@ -21,8 +21,9 @@ import { Field, inputCls, btnDark, Badge, uAlert, uConfirm, uPrompt, uChoix, dem
 import { PERTES_PCT_DEFAUT } from "../lib/pompes.js";
 import { pctCommunCarte, carteDe, aSaRemise, critiquePctCarte, PCT_CARTE_MAX } from "../lib/carteFidelite";
 import { couvertureStockJours, pertesTuyauPct, tauxParrainageDefaut, NOTE_DIM_DEFAUT, noteDimensionnement, prixRailMetre, PRIX_RAIL_DEFAUT, longueurRailBarre, estAppWindows, boutiquesVisibles, changerEspaceRegarde, adminPrincipal, estAdminPrincipal, refuserSaufAdmin, refuserSaufAdminPrincipal, codeConfirmation, bloquerSiLecture, boutiquesFormation, voitLesDeuxEspaces, estCompteFormation, domainesDefinis, idDepuisNom, espaceDuCompte, utilisateursDeLEspace, filtreEspaceAffichage, chantiersDeLEspaceRegarde, evaluationsDe, plafondRemise, PLAFOND_REMISE_PCT_DEFAUT } from "../lib/calculs";
+import { lireFichierSauvegarde, rattacherWhatsapp } from "../lib/sauvegardeFichier";
 import { telechargerSauvegarde, NOM_FICHIER_AUTO, dossierDispo, dossierAutorise, ecrireDansDossier } from "../lib/sauvegarde";
-import { separerCorbeille, contenuCorbeille, restaurerDeLaCorbeille, critiqueRestauration, supprimerDefinitivement, nomDeLaFiche, DUREE_CORBEILLE_JOURS } from "../lib/corbeille";
+import { fusionnerCorbeille, separerCorbeille, contenuCorbeille, restaurerDeLaCorbeille, critiqueRestauration, supprimerDefinitivement, nomDeLaFiche, DUREE_CORBEILLE_JOURS } from "../lib/corbeille";
 import { catalogueAppareils, appareilsAClasser, idAppareil, CATALOGUE_APPAREILS } from "../lib/appareils";
 import { barresDeRail } from "../lib/solaire";
 import { banquesReglees, ajouterBanque, retirerBanque, nettoyerNomBanque } from "../lib/banques";
@@ -1151,7 +1152,7 @@ export function Parametres({ db, save, setDb, profile, dossierAuto, setDossierAu
 
   // Sauvegarde de secours : export/restauration complète en un fichier JSON
   const exporterSauvegarde = async () => {
-    telechargerSauvegarde(db);
+    await telechargerSauvegarde(db);
     try { await marquerSauvegarde(); } catch {}
     uAlert("Sauvegarde téléchargée !\nConservez ce fichier en lieu sûr (clé USB, Google Drive...).");
   };
@@ -1190,7 +1191,7 @@ export function Parametres({ db, save, setDb, profile, dossierAuto, setDossierAu
     }
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "application/json,.json";
+    input.accept = "application/json,application/gzip,.json,.gz";
     input.onchange = () => {
       const fich = input.files && input.files[0];
       if (!fich) return;
@@ -1198,7 +1199,8 @@ export function Parametres({ db, save, setDb, profile, dossierAuto, setDossierAu
       lecteur.onload = async () => {
         let donnees;
         try {
-          donnees = JSON.parse(lecteur.result);
+          // 💾 compressé (.json.gz) ou non (.json) ; un fichier « sans WhatsApp » garde les conversations d'AUJOURD'HUI.
+          donnees = rattacherWhatsapp(await lireFichierSauvegarde(lecteur.result), fusionnerCorbeille(db).messages);
         } catch {
           uAlert("Fichier illisible ou corrompu.");
           return;
@@ -1256,7 +1258,7 @@ export function Parametres({ db, save, setDb, profile, dossierAuto, setDossierAu
 
         // ---- LE FILET : l'état actuel part sur cet appareil AVANT tout ----
         try {
-          telechargerSauvegarde(db, "avant-restauration");
+          await telechargerSauvegarde(db, "avant-restauration");
         } catch {
           if (!await uConfirm("⚠ La copie de sécurité n'a pas pu être téléchargée.\n\nSans elle, ce geste est SANS RETOUR. Continuer quand même ?")) return;
         }
@@ -1265,7 +1267,7 @@ export function Parametres({ db, save, setDb, profile, dossierAuto, setDossierAu
         save(separerCorbeille(donnees), `Restauration d'une sauvegarde${derniereDate ? ` du ${dFR(derniereDate)}` : ""}${totalPerdu ? ` — ${totalPerdu} enregistrement(s) supprimé(s)` : ""} (par ${profile.nom})`);
         uAlert(`✅ Sauvegarde restaurée.${totalPerdu ? `\n\n${totalPerdu} enregistrement(s) ont été supprimés. La copie de l'état précédent est dans vos téléchargements.` : ""}`);
       };
-      lecteur.readAsText(fich);
+      lecteur.readAsArrayBuffer(fich);
     };
     input.click();
   };
@@ -1412,7 +1414,7 @@ export function Parametres({ db, save, setDb, profile, dossierAuto, setDossierAu
       "Une sauvegarde complète va d'abord être téléchargée. Continuer ?"
     )) return;
 
-    telechargerSauvegarde(db, "_avant_reinitialisation");
+    await telechargerSauvegarde(db, "_avant_reinitialisation");
     if (!await uConfirm(
       "💾 Une sauvegarde vient d'être téléchargée dans vos Téléchargements.\n\n" +
       "VÉRIFIEZ MAINTENANT qu'elle existe bien, et mettez-la en lieu sûr.\n\n" +

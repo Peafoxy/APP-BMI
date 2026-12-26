@@ -583,7 +583,7 @@ export default function App() {
       try {
         const j = await joursDepuisSauvegarde();
         if (j === null || j >= 1) {
-          telechargerSauvegarde(db, "_auto");
+          await telechargerSauvegarde(db, "_auto", { avecWhatsapp: false });
           await marquerSauvegarde();
           setRappelSauvegarde(false);
         }

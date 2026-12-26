@@ -137,7 +137,7 @@ export const CHAPITRE = {
         { titre: "♻ Restaurer une sauvegarde", texte: "**Principal seul** : peut effacer, sur tous les appareils, ce qui a été enregistré depuis la date du fichier." },
         { titre: "🔁 Tout retélécharger depuis le serveur", texte: "Quand un appareil semble ne pas avoir les données des autres. Demande internet." },
       ]],
-      ["attention", "Le fichier de sauvegarde emporte **tout** ce que l'appareil a reçu (clients, paie, et les deux espaces chez le principal). Il se range comme un document confidentiel."],
+      ["attention", "Le fichier de sauvegarde emporte **tout** ce que l'appareil a reçu (clients, paie, et les deux espaces chez le principal). Il se range comme un document confidentiel. **Depuis le 25/12/2026, les fichiers sont compressés** (`.json.gz`, environ dix fois plus légers) : il faut un logiciel de décompression pour les ouvrir à la main, mais « ♻ Restaurer une sauvegarde » lit les deux formats (les anciens `.json` aussi). **L'export manuel « complet » emporte tout, conversations WhatsApp comprises ; la sauvegarde AUTOMATIQUE** (le fichier du jour et le fichier du dossier horaire, nommé `sauvegarde_bmi.json.gz`) **ne porte plus les conversations WhatsApp** (elles existent chez WhatsApp et YCloud, et pesaient les deux tiers du fichier) : une restauration à partir d'elle **ne les efface jamais**, elles restent comme aujourd'hui. La messagerie interne, elle, part toujours."],
 
       ["h3", "H. Les données personnelles (principal)"],
       ["ul", [

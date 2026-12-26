@@ -190,6 +190,7 @@ Si vous voyez une ligne fausse, c'est un défaut : on la corrige.
 | `lib/lignesDevis.js` | 📄 L'ordre des lignes « Équipement proposé » du PDF d'un devis (articles seuls d'abord, catégories titrées à partir de 2 lignes, frais en dernier) et la reconnaissance d'une ligne de frais (`estLigneFrais`, réexportée par devisCommun) |
 | `lib/devisSansSuite.js` | 📁 Classer un devis ⏳ Proposé sans suite (auteur, administrateur, resp. commercial ; motif obligatoire) et le rouvrir : le devis reste entier, il sort de la liste active, plus de validation ni de relance |
 | `lib/poseSeule.js` | 🔧 Le règlement d'une pose seule : 70 % d'acompte (pas de programmation avant), 30 % au PV, le rappel du solde 3 jours après la signature (tournée de 7 h), qui encaisse |
+| `lib/sauvegardeFichier.js` | Le FICHIER de sauvegarde : compact, compressé (gzip), sans les conversations WhatsApp en automatique, relu dans les deux formats |
 | `lib/sauvegarde.js` | La sauvegarde JSON : téléchargement, et écriture horaire dans un dossier |
 | `lib/suiviEnvoi.js` | Les coches d'un message parti du numéro BMI (✓ parti, ✓✓ arrivé, ✓✓ bleu lu, ❌ non reçu) : lire la nouvelle de Meta, ne jamais reculer |
 | `lib/suggestions.js` | LA règle de recherche d'un champ à suggestions (toute recherche tapée) |

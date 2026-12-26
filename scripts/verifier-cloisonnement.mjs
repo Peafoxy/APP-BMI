@@ -21539,6 +21539,38 @@ titre("Les avis « à valider et à payer » et « sortie validée, à remettre 
     /code === "42501" \|\| \/new row violates row-level security\/i\.test\(msg\)\) && \(marqueDeLectureRefusee\(op, moiSession\) \|\| ligneWhatsappRefusee\(op, msg\)\)\) \{\s*await idb\.outbox\.delete\(op\.seq\)/.test(sy));
 }
 
+{
+  const SF = await import(pathToFileURL("src/lib/sauvegardeFichier.js").href);
+  const msgs = [
+    { id: "i1", canal: "support", texte: "interne" }, { id: "w1", canal: "whatsapp", wa_tel: "1", texte: "client" },
+    { id: "e1", canal: "whatsapp_entete", wa_tel: "1" }, { id: "g1", canal: "groupe", texte: "équipe" },
+  ];
+  const base = { ventes: [{ id: "v1", total: 1000 }], boutiques: [{ id: "b1" }], messages: msgs };
+  const auto = SF.sansWhatsapp(base);
+  test("💾 A : le fichier est écrit compact (aucune mise en forme) ; C : la sauvegarde AUTOMATIQUE ne porte plus les lignes WhatsApp (ni la fiche légère), jamais la messagerie interne, et le fichier le dit",
+    !/\n/.test(SF.texteSauvegarde(base)) && auto._sans_whatsapp === true && auto.messages.map((m) => m.id).join() === "i1,g1" && base.messages.length === 4);
+  const gz = await SF.compresserTexte(SF.texteSauvegarde(base));
+  const brut = new TextEncoder().encode(SF.texteSauvegarde(base));
+  const gros = { ...base, messages: Array.from({ length: 3000 }, (_, i) => ({ id: "m" + i, canal: "whatsapp", wa_tel: "228" + (i % 40), texte: "Bonjour, ceci est un message de test numéro " + i })) };
+  const gzGros = await SF.compresserTexte(SF.texteSauvegarde(gros));
+  test("💾 B : le fichier compressé se relit à l'IDENTIQUE (aller-retour réel), un ancien fichier non compressé aussi, un fichier illisible lève ; et la compression divise le poids par plus de 5",
+    gz && JSON.stringify(await SF.lireFichierSauvegarde(gz)) === JSON.stringify(base)
+    && JSON.stringify(await SF.lireFichierSauvegarde(brut)) === JSON.stringify(base)
+    && JSON.stringify(await SF.lireFichierSauvegarde(new TextEncoder().encode(JSON.stringify(base, null, 1)))) === JSON.stringify(base)
+    && await SF.lireFichierSauvegarde(new Uint8Array([1, 2, 3])).then(() => false, () => true)
+    && gzGros.length * 5 < SF.texteSauvegarde(gros).length);
+  const dAuj = [{ id: "w9", canal: "whatsapp", wa_tel: "9", texte: "récent" }, { id: "e9", canal: "whatsapp_entete", wa_tel: "9" }, { id: "i9", canal: "support" }];
+  const rest = SF.rattacherWhatsapp(await SF.lireFichierSauvegarde(await SF.compresserTexte(SF.texteSauvegarde(auto))), dAuj);
+  test("💾 une RESTAURATION d'un fichier sans WhatsApp garde les conversations d'AUJOURD'HUI (jamais effacées), reprend les messages internes du FICHIER, et retire la marque ; un fichier complet n'est pas touché",
+    rest.messages.map((m) => m.id).sort().join() === "e9,g1,i1,w9" && !("_sans_whatsapp" in rest)
+    && SF.rattacherWhatsapp(base, dAuj) === base);
+  const sv = readFileSync("src/lib/sauvegarde.js", "utf8"), pa = readFileSync("src/screens/Parametres.jsx", "utf8"), ap = readFileSync("src/App.jsx", "utf8");
+  test("💾 le fichier du jour et celui du dossier horaire sont SANS WhatsApp et compressés ; l'export manuel et les copies d'avant restauration / réinitialisation gardent TOUT ; la restauration lit .json et .json.gz",
+    /telechargerSauvegarde\(db, "_auto", \{ avecWhatsapp: false \}\)/.test(ap) && /sansWhatsapp\(donneesTables\(db\)\)/.test(sv) && /compresserTexte\(texte\)/.test(sv)
+    && /await telechargerSauvegarde\(db\);/.test(pa) && /await telechargerSauvegarde\(db, "avant-restauration"\)/.test(pa) && /await telechargerSauvegarde\(db, "_avant_reinitialisation"\)/.test(pa)
+    && !/avecWhatsapp: false/.test(pa) && /lireFichierSauvegarde\(lecteur\.result\)/.test(pa) && /rattacherWhatsapp\(/.test(pa) && /readAsArrayBuffer/.test(pa) && /\.json,\.gz/.test(pa));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 
 process.exit(ko === 0 ? 0 : 1);
