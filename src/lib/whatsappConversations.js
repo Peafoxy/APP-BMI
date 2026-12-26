@@ -498,7 +498,7 @@ export function conversationsWa(messages, profile, maintenant = maintenantISO(),
       fil,
       fenetre: fenetre(fil, maintenant),
       derniere: String(dernier.ts || fiche?.derniere || ""),
-      nonLus: fil.filter((m) => m.wa_entrant && !(m.lu_par || []).includes(profile?.id)).length,
+      nonLus: messagesNonLusDuFil(fil, profile?.id).length,
       verrouillee: false,
     });
   });
@@ -806,4 +806,29 @@ export function libelleMedia(media) {
   if (media.type === "audio") return "🎵 Son";
   if (media.type === "sticker") return "🙂 Autocollant";
   return media.nom ? `📄 Document : ${media.nom}` : "📄 Document";
+}
+
+
+// ---------------------------------------------------------------
+// 👁 « NON LU » = PAS ENCORE RÉPONDU PAR UNE PERSONNE (25/12/2026, Timo : « pourquoi les messages répondus dans
+// Messenger sur le téléphone apparaissent comme non lus dans WhatsApp de l'application ? » → « oui, construis comme
+// ça… on peut revenir à l'état actuel si ce n'est pas bon »).
+// Un message du client auquel une PERSONNE de BMI a répondu depuis (téléphone BMI, collègue dans l'application) ne
+// compte plus comme non lu ; un nouveau message du client après cette réponse redevient non lu. Ne comptent PAS
+// comme réponse : l'assistant IA, une ligne système, un envoi automatique (reçu, devis, accès — `wa_modele` /
+// `wa_acces`), la fiche légère. Le reste du calcul (les lignes d'un collègue, `lu_par`) n'a pas bougé.
+// ⚠ POUR REVENIR À L'ÉTAT D'AVANT : `NON_LU_SANS_REPONSE = false`, rien d'autre à toucher.
+export const NON_LU_SANS_REPONSE = true;
+const reponseDePersonne = (m) => !!m && !m.wa_entrant && !m.wa_systeme && m.canal !== "whatsapp_entete"
+  && m.de_id !== "assistant-bmi" && !m.wa_assistant && !m.wa_modele && !m.wa_acces;
+export function messagesNonLusDuFil(fil, moiId) {
+  const liste = Array.isArray(fil) ? fil : [];
+  const reponses = liste.filter(reponseDePersonne).map((m) => String(m.ts || ""));
+  const derniereReponse = reponses.length ? reponses.reduce((a, b) => (a > b ? a : b)) : "";
+  return liste.filter((m) => {
+    // Seuls les messages du CLIENT attendent d'être lus (une ligne de BMI, de l'assistant ou du système n'est jamais « non lue » : la pastille de l'onglet et la liste comptaient pourtant ces lignes).
+    if (!m.wa_entrant || m.de_id === moiId || (m.lu_par || []).includes(moiId)) return false;
+    if (NON_LU_SANS_REPONSE && m.wa_entrant && derniereReponse && derniereReponse > String(m.ts || "")) return false;
+    return true;
+  });
 }

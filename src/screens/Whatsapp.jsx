@@ -36,7 +36,7 @@ import { motsDuNumero } from "../lib/clientsConnus";
 import { separerNonLues } from "../lib/conversations";
 import { estLigneAssistant, NOM_ASSISTANT, attenteConseiller, libelleAttente, assistantActif, assistantEnRetrait } from "../lib/assistantWhatsapp";
 import { peutApprendreDuMessage, phraseApprise, phraseDejaDansMemo, memoAvecPhrase, memoAssistant, poserMemoAssistant, critiqueMemoAssistant } from "../lib/assistantIA";
-import { conversationsWa, critiqueReponse, libelleFenetre, peutReattribuer, aAccesWhatsapp, libelleMedia, motifVerrouillee, messagesAvecEntete, idEntete, MARQUE_RENDUE, CANAL_WA, cleConversation, MOTIF_WA_FORMATION, critiqueNomContact, nettoyerNomContact, critiqueFichier, mediaEnvoye, tailleLisible, texteLisibleWa } from "../lib/whatsappConversations";
+import { conversationsWa, critiqueReponse, libelleFenetre, peutReattribuer, aAccesWhatsapp, libelleMedia, motifVerrouillee, messagesAvecEntete, idEntete, MARQUE_RENDUE, CANAL_WA, cleConversation, MOTIF_WA_FORMATION, critiqueNomContact, nettoyerNomContact, critiqueFichier, mediaEnvoye, tailleLisible, texteLisibleWa, messagesNonLusDuFil } from "../lib/whatsappConversations";
 import { texteContact, texteAccesAffiche, peutLireLignePrivee } from "../lib/whatsappModeles";
 import { texteLignePrivee, lecteursEnPlus } from "../lib/lignesPrivees";
 import { motDePasseConnu, libelleRoleEmploye } from "../lib/comptesClients";
@@ -83,7 +83,7 @@ export function compterNonLusWa(db, profile) {
     // ⚠ UNE CONVERSATION GRISÉE NE COMPTE POUR RIEN (21/09/2026) : mettre
     // une pastille rouge à quelqu'un pour un message qu'il ne peut pas
     // ouvrir, c'est lui demander d'aller voir ailleurs.
-    (n, c) => n + (c.verrouillee ? 0 : filWa(messages, c.cle).filter((m) => m.de_id !== profile.id && !(m.lu_par || []).includes(profile.id)).length),
+    (n, c) => n + (c.verrouillee ? 0 : messagesNonLusDuFil(filWa(messages, c.cle), profile.id).length),
     0
   );
 }
@@ -159,7 +159,7 @@ export function Whatsapp({ db, save, profile, cleInitiale = null, rechercheIniti
 
   // ⚠ Une conversation GRISÉE ne porte ni fil ni non-lus : sa date vient de
   // sa fiche légère (`c.derniere`), la seule chose qu'on ait d'elle.
-  const nonLusPour = (c) => (c.verrouillee ? 0 : filWa(messages, c.cle).filter((m) => m.de_id !== profile.id && !(m.lu_par || []).includes(profile.id)).length);
+  const nonLusPour = (c) => (c.verrouillee ? 0 : messagesNonLusDuFil(filWa(messages, c.cle), profile.id).length);
   const derniereActivite = (c) => {
     if (c.verrouillee) return String(c.derniere || "");
     const f = filWa(messages, c.cle);
@@ -227,7 +227,7 @@ export function Whatsapp({ db, save, profile, cleInitiale = null, rechercheIniti
     const aLire = [];
     for (const c of tousConvs) {
       if (c.verrouillee) continue;
-      for (const m of filWa(messages, c.cle)) if (m.de_id !== profile.id && !(m.lu_par || []).includes(profile.id)) aLire.push(m.id);
+      for (const m of messagesNonLusDuFil(filWa(messages, c.cle), profile.id)) aLire.push(m.id);
     }
     if (!aLire.length) return;
     const ids = new Set(aLire.slice(0, LOT_MAX_LU));
@@ -242,7 +242,7 @@ export function Whatsapp({ db, save, profile, cleInitiale = null, rechercheIniti
     // conversation est confiée, pour qu'on sache à qui la demander.
     if (c.verrouillee) { uAlert(motifVerrouillee(c)); return; }
     setCleOuverte(c.cle);
-    const aLire = filWa(messages, c.cle).filter((m) => m.de_id !== profile.id && !(m.lu_par || []).includes(profile.id));
+    const aLire = filWa(messages, c.cle).filter((m) => m.de_id !== profile.id && !(m.lu_par || []).includes(profile.id)); // ouvrir marque TOUT comme lu, répondu ou non
     if (aLire.length > 0) {
       const ids = new Set(aLire.map((m) => m.id));
       save({ ...db, messages: messages.map((m) => (ids.has(m.id) ? { ...m, lu_par: [...(m.lu_par || []), profile.id] } : m)) });

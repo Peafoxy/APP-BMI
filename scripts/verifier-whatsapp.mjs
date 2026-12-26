@@ -3218,7 +3218,7 @@ test("★★ « b1 » : les NON LUES passent en `toujoursVisibles` (jamais archi
 {
   const corpsLu = ecranWa.slice(ecranWa.indexOf("const toutMarquerLu = () =>"), ecranWa.indexOf("const nonLusTotal"));
   test("★★ « ✓ Tout marquer comme lu » (24/12/2026) : seulement les messages des conversations NON grisées, jamais les miens ni ceux déjà lus (lu_par), en UNE écriture de 150 messages au plus (le serveur refuse plus de 200), la suite dite ; bouton seulement s'il y a du non lu",
-    /if \(c\.verrouillee\) continue;/.test(corpsLu) && /m\.de_id !== profile\.id && !\(m\.lu_par \|\| \[\]\)\.includes\(profile\.id\)/.test(corpsLu) && /LOT_MAX_LU = 150/.test(ecranWa) && /aLire\.slice\(0, LOT_MAX_LU\)/.test(corpsLu)
+    /if \(c\.verrouillee\) continue;/.test(corpsLu) && /messagesNonLusDuFil\(filWa\(messages, c\.cle\), profile\.id\)/.test(corpsLu) && /LOT_MAX_LU = 150/.test(ecranWa) && /aLire\.slice\(0, LOT_MAX_LU\)/.test(corpsLu)
     && (corpsLu.match(/save\(/g) || []).length === 1 && /lu_par: \[\.\.\.\(m\.lu_par \|\| \[\]\), profile\.id\]/.test(corpsLu) && /Il en reste/.test(corpsLu)
     && /nonLusTotal > 0 && \(\s*<button onClick=\{toutMarquerLu\} data-tout-marquer-lu/.test(ecranWa));
 }
@@ -8685,6 +8685,25 @@ titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de Y
   const comp = lire4("src/components/CampagneMasse.jsx");
   test("♻ le nom de la campagne est un champ à suggestions (campagnes EN COURS du message choisi, saisie libre) et la liste des déjà envoyées se lit ; la date du jour est passée aux règles",
     /<ChampSuggestions valeur=\{nom\}/.test(comp) && /suggestions=\{toutesEnCours\.map/.test(comp) && /data-campagnes-envoyees/.test(comp) && /modele: m, jour: today\(\)/.test(comp));
+}
+
+{
+  const W = await import(pathToFileURL(join(process.cwd(), "src/lib/whatsappConversations.js")).href + "?nonlu");
+  const ent = (id, ts) => ({ id, ts, wa_entrant: true, de_id: null, canal: "whatsapp" });
+  const tel = { id: "t1", ts: "2026-12-25T10:00:00Z", de_id: "telephone-bmi-wa", wa_telephone: true, canal: "whatsapp" };
+  const n = (fil) => W.messagesNonLusDuFil(fil, "u1").length;
+  test("👁 un message du client auquel une PERSONNE a répondu depuis (téléphone BMI, collègue) n'est plus « non lu » ; un message plus récent que la réponse le reste",
+    n([ent("a", "2026-12-25T09:00:00Z"), tel]) === 0
+    && n([ent("a", "2026-12-25T09:00:00Z"), tel, ent("b", "2026-12-25T11:00:00Z")]) === 1
+    && n([ent("a", "2026-12-25T09:00:00Z"), { id: "c", ts: "2026-12-25T10:00:00Z", de_id: "u2", canal: "whatsapp" }]) === 0);
+  test("👁 NE comptent PAS comme réponse : l'assistant IA, une ligne système, un envoi automatique (modèle, accès) ; un message déjà lu ou écrit par soi n'est jamais non lu",
+    n([ent("a", "2026-12-25T09:00:00Z"), { id: "x", ts: "2026-12-25T10:00:00Z", de_id: "assistant-bmi", canal: "whatsapp" }]) === 1
+    && n([ent("a", "2026-12-25T09:00:00Z"), { id: "x", ts: "2026-12-25T10:00:00Z", wa_systeme: true, canal: "whatsapp" }]) === 1
+    && n([ent("a", "2026-12-25T09:00:00Z"), { id: "x", ts: "2026-12-25T10:00:00Z", de_id: "u2", wa_modele: "recu_vente", canal: "whatsapp" }]) === 1
+    && n([{ ...ent("a", "2026-12-25T09:00:00Z"), lu_par: ["u1"] }]) === 0);
+  const wc = readFileSync("src/screens/Whatsapp.jsx", "utf8");
+  test("👁 la pastille, la liste, l'onglet et « Tout marquer comme lu » passent par LA même règle ; l'interrupteur NON_LU_SANS_REPONSE permet de revenir à l'état d'avant",
+    (wc.match(/messagesNonLusDuFil\(/g) || []).length >= 3 && /export const NON_LU_SANS_REPONSE = true/.test(readFileSync("src/lib/whatsappConversations.js", "utf8")));
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);

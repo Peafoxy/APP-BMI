@@ -192,7 +192,7 @@ export const CHAPITRE = {
         ["🎤 Micro (garder appuyé)", "📲 WhatsApp, case vide, fenêtre ouverte", "Enregistre une note vocale ; relâcher l'envoie du numéro BMI, glisser à gauche l'annule."],
         ["▶ / ⏸ · barres · 1× 1,5× 2×", "📲 WhatsApp, une note vocale dans le fil", "Écoute / pause ; toucher une barre y amène le son ; change la vitesse."],
         ["Rechercher une conversation…", "📲 WhatsApp", "Nom (donné, compte, WhatsApp) ou numéro, archives comprises."],
-        ["Toutes / Non lues / 👨‍💼 Attendent un conseiller", "📲 WhatsApp, au-dessus de la liste", "Ne montre que les conversations de ce filtre."],
+        ["Toutes / Non lues / 👨‍💼 Attendent un conseiller", "📲 WhatsApp, au-dessus de la liste", "Ne montre que les conversations de ce filtre. **« Non lue » = le client attend une réponse** : un message auquel une personne de BMI a répondu depuis (téléphone BMI ou collègue dans l'application) n'est plus compté ; une réponse de l'assistant, un reçu ou un devis automatique ne comptent pas comme réponse ; un nouveau message du client le fait revenir."],
         ["📁 Archivées (N) / ◂ Retour", "📲 WhatsApp, en haut de la liste", "Ouvre les conversations de plus de 3 mois, rangées par mois / revient à la liste."],
         ["← (téléphone)", "📲 WhatsApp, en haut du fil", "Revient à la liste des conversations."],
       ]}],
