@@ -169,3 +169,17 @@ export function chantiersARedresserDePrime(ops) {
   }
   return out;
 }
+
+
+// 👁 25/12/2026 (DJEDJE, technicien : « new row violates … wa_conversations_visibles », la même ligne renvoyée
+// toutes les minutes). Une conversation WhatsApp qu'un employé a ouverte puis qui a été CONFIÉE à un collègue ne
+// lui est plus lisible : sa marque « lu » (`lu_par`) posée sur un message D'UN AUTRE est refusée pour toujours.
+// Ce n'est qu'une marque de lecture — rien d'argent, rien dit au client : on la retire de la file au lieu de
+// coincer l'appareil. Seulement : table des messages, canal WhatsApp, ligne qui EXISTE déjà (op.base) et écrite
+// par quelqu'un d'autre que ce compte. Une ligne qu'il a écrite lui-même n'est jamais concernée.
+export function marqueDeLectureRefusee(op, moiId) {
+  if (!op || op.table !== "messages" || op.op !== "upsert" || !op.base || !op.data) return false;
+  if (op.data.canal !== "whatsapp") return false;
+  const de = String(op.data.de_id || "");
+  return !!moiId && de !== moiId;
+}

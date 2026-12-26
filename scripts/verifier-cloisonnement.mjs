@@ -21519,6 +21519,21 @@ titre("Les avis « à valider et à payer » et « sortie validée, à remettre 
     /function resumeLigneRefusee\(op\)/.test(sy) && /op\?\.table !== "messages"/.test(sy) && /Prévenez l'administrateur principal en lui montrant ce message :\\n\$\{msg\.slice\(0, 200\)\}\$\{resumeLigneRefusee\(op\)\}/.test(sy));
 }
 
+{
+  const AL = await import(pathToFileURL("src/lib/abandonLot.js").href + "?lu");
+  const sy = readFileSync("src/sync.js", "utf8");
+  const ligne = { table: "messages", op: "upsert", base: { id: "m1" }, data: { id: "m1", canal: "whatsapp", de_id: "client-x", lu_par: ["djedje"] } };
+  test("★★ une marque « lu » refusée sur le message d'un AUTRE (conversation confiée depuis) quitte la file ; jamais une ligne écrite par ce compte, une création, ni une autre table",
+    AL.marqueDeLectureRefusee(ligne, "djedje") === true
+    && AL.marqueDeLectureRefusee({ ...ligne, data: { ...ligne.data, de_id: "djedje" } }, "djedje") === false
+    && AL.marqueDeLectureRefusee({ ...ligne, base: null }, "djedje") === false
+    && AL.marqueDeLectureRefusee({ ...ligne, table: "ventes" }, "djedje") === false
+    && AL.marqueDeLectureRefusee({ ...ligne, data: { ...ligne.data, canal: "support" } }, "djedje") === false
+    && AL.marqueDeLectureRefusee(ligne, "") === false);
+  test("★★ la file n'abandonne cette marque qu'après un REFUS de contenu du serveur (42501), avant de bloquer l'enregistrement",
+    /code === "42501" \|\| \/new row violates row-level security\/i\.test\(msg\)\) && marqueDeLectureRefusee\(op, moiSession\)\) \{\s*await idb\.outbox\.delete\(op\.seq\)/.test(sy));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 
 process.exit(ko === 0 ? 0 : 1);
