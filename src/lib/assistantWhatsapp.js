@@ -434,6 +434,14 @@ export const nomsDesMetiers = (boutiques) => {
   return m;
 };
 
+// 🖼 LE LIEN DE LA PAGE DU SITE (27/12/2026, Timo : « l'assistant peut-il envoyer le lien d'un article au client qui veut
+// voir les photos ? » — exemple https://www.bmitogo.com/boutique/p9xrz84dmtqqc8jo). Le code de l'adresse EST l'identifiant de
+// l'article dans l'application (vérifié sur « Convertisseur hybride BMI 11kW », BMI DEMAKPOE). Le site vitrine montre le
+// stock d'UNE boutique : le lien n'est donné que pour les articles de celle-là (jamais une page vide ni le prix d'une autre).
+export const BOUTIQUE_DU_SITE = "BMI DEMAKPOE";
+export const ADRESSE_ARTICLE_SITE = "https://www.bmitogo.com/boutique/";
+export const lienArticleSite = (p) => (p && p.id && p.boutique === BOUTIQUE_DU_SITE ? `${ADRESSE_ARTICLE_SITE}${p.id}` : "");
+
 export function articlesPourAssistant({ produits = [], boutiques = [], ventes = [], ajustements = [], chantiers = null } = {}) {
   const reelles = new Set((boutiques || []).filter((b) => b && b.nom && !b.formation).map((b) => b.nom));
   const metiers = nomsDesMetiers(boutiques);
@@ -451,6 +459,7 @@ export function articlesPourAssistant({ produits = [], boutiques = [], ventes = 
       prix: Number(p.prix_vente || 0), disponible: stockDepuisLignes(p, ventes, ajustements) > 0,
       reste: stockDepuisLignes(p, ventes, ajustements) - reserveDe(reserve, p),
       tension: String(p.tension || ""),
+      ...(lienArticleSite(p) ? { lien: lienArticleSite(p) } : {}),
       description: noteAssistantDe(p),
       ...ficheArticleAssistant(p),
     }));

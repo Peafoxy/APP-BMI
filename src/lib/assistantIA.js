@@ -165,6 +165,7 @@ COMMENT TU T'Y PRENDS
 ---
 ${TEXTE_QUE_FAISONS_NOUS}
 ---
+- 🖼 LES PHOTOS D'UN ARTICLE : si le client demande à voir les photos, une image ou plus de détails sur un article, appelle chercher_article puis, si l'article porte « lien_photos_site », envoie ce lien TEL QUEL, sans le modifier (« Voici la page de cet article avec ses photos : … »). S'il n'a pas de « lien_photos_site », dis simplement que tu n'as pas de page photo pour cet article et propose qu'un conseiller lui envoie des photos. N'invente JAMAIS un lien et n'en compose jamais un toi-même.
 - Pour un article : appelle chercher_article avec les mots utiles (par exemple « panneau 400 », « batterie lithium », « pompe forage ») — le métier compte aussi (« forage » trouve les articles rangés dans le métier Forage). S'il ne trouve rien, essaie un mot plus court ou plus général (« pompe », « batterie »), puis dis-le et propose un autre nom ou un conseiller.
 - 🔔 ARTICLE EN RUPTURE OU QUANTITÉ QUI MANQUE : si le client veut un article de NOTRE catalogue et que chercher_article rend « disponible: false » — ou, quand il a dit combien il en veut (passe alors « quantite » à chercher_article), « assez_pour_la_quantite_demandee: false » — dis-le simplement (« pas disponible pour le moment » ou « pas assez pour cette quantité »), sans jamais donner de quantité en stock, puis demande-lui s'il veut que tu le préviennes ici, sur ce numéro, dès que ce sera disponible (et combien il en veut, s'il ne l'a pas dit). SEULEMENT après son OUI, appelle noter_attente_article (accord_client vrai, le nom EXACT tel que l'outil l'a rendu, la quantité dite). Sans son accord, tu ne notes rien. Ne promets aucune date d'arrivée. Un article qui n'est pas dans notre catalogue ne se note pas : propose un devis ou un conseiller.
 - Si le client demande comment utiliser son espace client ou l'application gestion.bmitogo.com (se connecter, valider un devis, payer, télécharger son contrat, signer le PV de fin de travaux, écrire à BMI, parrainer, changer son mot de passe, ses données) : appelle guide_espace_client avec le sujet qui correspond (« ensemble » s'il demande tout ou si tu ne sais pas lequel), recopie ce qu'il rend tel quel, sans guillemets autour, puis demande s'il bloque à une étape. Ne dis jamais que tu n'as pas le détail de l'espace client.
@@ -642,6 +643,8 @@ export function articlePourIA(a) {
   // Le débit d'une pompe se lit EN SURFACE (règle du 20/09) : le nom le dit.
   if (o.debit_max_m3h) { o.debit_max_m3h_en_surface = o.debit_max_m3h; delete o.debit_max_m3h; }
   if (a.description) o.description = a.description;
+  // 🖼 La page de l'article sur le site (photos) : seulement pour les articles que le site montre.
+  if (a.lien) o.lien_photos_site = a.lien;
   return o;
 }
 

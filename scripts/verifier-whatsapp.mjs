@@ -8706,5 +8706,25 @@ titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de Y
     (wc.match(/messagesNonLusDuFil\(/g) || []).length >= 3 && /export const NON_LU_SANS_REPONSE = true/.test(readFileSync("src/lib/whatsappConversations.js", "utf8")));
 }
 
+{
+  const AW = await import(pathToFileURL(join(process.cwd(), "src/lib/assistantWhatsapp.js")).href + "?lien");
+  const AI = await import(pathToFileURL(join(process.cwd(), "src/lib/assistantIA.js")).href + "?lien");
+  const boutiques = [{ nom: "BMI DEMAKPOE" }, { nom: "BMI APESSITO" }, { nom: "BMI FORMATION", formation: true }];
+  const produits = [
+    { id: "p9xrz84dmtqqc8jo", nom: "Convertisseur hybride BMI 11kW", boutique: "BMI DEMAKPOE", prix_vente: 550000 },
+    { id: "autreidxxxxxxxxx", nom: "Convertisseur hybride BMI 11kW", boutique: "BMI APESSITO", prix_vente: 560000 },
+    { id: "formid0000000000", nom: "Convertisseur hybride BMI 11kW", boutique: "BMI FORMATION", prix_vente: 1 },
+  ];
+  const liste = AW.articlesPourAssistant({ produits, boutiques });
+  const dem = liste.find((a) => a.boutique === "BMI DEMAKPOE"), ape = liste.find((a) => a.boutique === "BMI APESSITO");
+  const vuIA = AI.articlePourIA(dem), vuApe = AI.articlePourIA(ape);
+  test("🖼 l'assistant peut donner la page de l'article sur le site (adresse + identifiant de l'article) — seulement pour la boutique que le site montre ; jamais un lien pour une autre boutique ni pour la formation ; le client n'en voit jamais d'autre clé interne",
+    dem.lien === "https://www.bmitogo.com/boutique/p9xrz84dmtqqc8jo" && vuIA.lien_photos_site === dem.lien && !ape.lien && !("lien_photos_site" in vuApe) && liste.length === 2
+    && !JSON.stringify(vuIA).includes("autreidxxxxxxxxx") && !("id" in vuIA));
+  const ia = readFileSync("src/lib/assistantIA.js", "utf8");
+  test("🖼 la consigne dit d'envoyer ce lien TEL QUEL quand le client veut voir les photos, de n'en jamais inventer ni composer un, et sans lien de proposer un conseiller",
+    /LES PHOTOS D'UN ARTICLE/.test(ia) && /lien_photos_site/.test(ia) && /N'invente JAMAIS un lien/.test(ia) && /propose qu'un conseiller/.test(ia));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 process.exit(ko === 0 ? 0 : 1);
