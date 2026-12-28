@@ -540,7 +540,14 @@ export async function repondreParAssistant({ admin, boutiques, fil: filRecu, pro
       const { data: chs } = await admin.from("clients_installes").select("id, data");
       chantiers = (chs || []).map((l) => ({ ...(l.data || {}), id: l.id })).filter((c) => !estSupprime(c));
     }
-    const liste = articlesPourAssistant({ produits, boutiques, ventes: ventesCharges, ajustements: ajustementsCharges, chantiers });
+    // 🖼 Les articles qui ont au moins une photo sur le site (table du site vitrine, lecture seule) : eux seuls reçoivent un lien.
+    // Table absente ou illisible : aucun lien (jamais une page vide).
+    let avecPhoto = new Set();
+    try {
+      const { data: imgs, error: errImg } = await admin.from("produit_images").select("produit_id").range(0, 4999);
+      if (!errImg) avecPhoto = new Set((imgs || []).map((l) => String(l.produit_id || "")).filter(Boolean));
+    } catch { /* aucun lien */ }
+    const liste = articlesPourAssistant({ produits, boutiques, ventes: ventesCharges, ajustements: ajustementsCharges, chantiers, avecPhoto });
     if (avecReserve) articlesAvecReserve = liste; else articlesCharges = liste;
     return liste;
   };

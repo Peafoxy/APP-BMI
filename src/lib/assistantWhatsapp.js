@@ -440,9 +440,12 @@ export const nomsDesMetiers = (boutiques) => {
 // stock d'UNE boutique : le lien n'est donné que pour les articles de celle-là (jamais une page vide ni le prix d'une autre).
 export const BOUTIQUE_DU_SITE = "BMI DEMAKPOE";
 export const ADRESSE_ARTICLE_SITE = "https://www.bmitogo.com/boutique/";
-export const lienArticleSite = (p) => (p && p.id && p.boutique === BOUTIQUE_DU_SITE ? `${ADRESSE_ARTICLE_SITE}${p.id}` : "");
+// ⚠ Un lien n'est donné QUE si l'article a au moins une PHOTO sur le site (table `produit_images`, colonne `produit_id` :
+// 77 articles sur 174 le 28/12/2026) : sinon la page est vide. `avecPhoto` = l'ensemble des identifiants qui en ont ;
+// absent ou illisible, AUCUN lien n'est donné (jamais une page vide par défaut).
+export const lienArticleSite = (p, avecPhoto = null) => (p && p.id && p.boutique === BOUTIQUE_DU_SITE && avecPhoto && typeof avecPhoto.has === "function" && avecPhoto.has(p.id) ? `${ADRESSE_ARTICLE_SITE}${p.id}` : "");
 
-export function articlesPourAssistant({ produits = [], boutiques = [], ventes = [], ajustements = [], chantiers = null } = {}) {
+export function articlesPourAssistant({ produits = [], boutiques = [], ventes = [], ajustements = [], chantiers = null, avecPhoto = null } = {}) {
   const reelles = new Set((boutiques || []).filter((b) => b && b.nom && !b.formation).map((b) => b.nom));
   const metiers = nomsDesMetiers(boutiques);
   // 🔔 05/12/2026 : `reste` = le stock moins le matériel RÉSERVÉ pour un
@@ -459,7 +462,7 @@ export function articlesPourAssistant({ produits = [], boutiques = [], ventes = 
       prix: Number(p.prix_vente || 0), disponible: stockDepuisLignes(p, ventes, ajustements) > 0,
       reste: stockDepuisLignes(p, ventes, ajustements) - reserveDe(reserve, p),
       tension: String(p.tension || ""),
-      ...(lienArticleSite(p) ? { lien: lienArticleSite(p) } : {}),
+      ...(lienArticleSite(p, avecPhoto) ? { lien: lienArticleSite(p, avecPhoto) } : {}),
       description: noteAssistantDe(p),
       ...ficheArticleAssistant(p),
     }));
@@ -484,7 +487,7 @@ const requeteTension = (q) => String(q || "").replace(/(\d+(?:[.,]\d+)?)\s+v\b/g
 // « pompe hybride ») — toutes celles du registre, sans les nommer ici.
 const motsDesCases = (a) => CHAMPS_CLIENT.filter((c) => c.sorte === "case" && a?.[c.cle] === true).map((c) => c.mot).join(" ");
 export const MAX_ARTICLES_CITES = 15; // 01/12/2026 : 6 cachait les Compact 250A derrière les 125A et 200A (« compact » seul)
-export function chercherArticles(articles, requete) {
+export function chercherArticles(articles, requete, { motRare = false } = {}) {
   const q = requeteTension(String(requete || "").trim());
   if (q.length < 2) return [];
   const texteDe = (a) => `${a.nom} ${a.categorie} ${a.metier || ""} ${motsDeTension(a)} ${a.description || ""} ${motsDesCases(a)}`;
@@ -505,7 +508,18 @@ export function chercherArticles(articles, requete) {
     if (chiffres.some((m) => !correspond(t, m))) return null;
     return { a, n: mots.filter((m) => correspond(t, m)).length };
   }).filter((x) => x && x.n >= 2);
-  if (!notes.length) return [];
+  if (!notes.length) {
+    if (!motRare) return []; // seul l'OUTIL de l'assistant IA l'active : au menu, « énergie solaire » reste un choix du menu, pas un article
+    // 🔎 DERNIER REPLI : UN MOT RARE (28/12/2026, un client écrit « buss barre », le stock dit « Busse BAR M10×6 300A » :
+    // « buss » est dans « Busse », « barre » n'est pas dans « BAR » — un seul mot sur deux correspondait, et le repli
+    // en exige deux). Un mot de 4 lettres ou plus, sans chiffre, qui ne désigne que quelques articles (5 au plus) suffit :
+    // les articles qu'il désigne sont rendus. Un mot courant (qui en désigne plus de 5) ne suffit JAMAIS.
+    const rares = mots.filter((m) => m.length >= 4 && !/\d/.test(m))
+      .map((m) => (articles || []).filter((a) => correspond(texteDe(a), m)))
+      .filter((l) => l.length > 0 && l.length <= 5)
+      .sort((a, b) => a.length - b.length);
+    return rares.length ? classer(rares[0]).slice(0, MAX_ARTICLES_CITES) : [];
+  }
   const meilleur = Math.max(...notes.map((x) => x.n));
   return classer(notes.filter((x) => x.n === meilleur).map((x) => x.a)).slice(0, MAX_ARTICLES_CITES);
 }

@@ -8715,15 +8715,30 @@ titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de Y
     { id: "autreidxxxxxxxxx", nom: "Convertisseur hybride BMI 11kW", boutique: "BMI APESSITO", prix_vente: 560000 },
     { id: "formid0000000000", nom: "Convertisseur hybride BMI 11kW", boutique: "BMI FORMATION", prix_vente: 1 },
   ];
-  const liste = AW.articlesPourAssistant({ produits, boutiques });
+  const liste = AW.articlesPourAssistant({ produits, boutiques, avecPhoto: new Set(["p9xrz84dmtqqc8jo", "autreidxxxxxxxxx"]) });
+  const sansPhoto = AW.articlesPourAssistant({ produits, boutiques, avecPhoto: new Set() }), sansListe = AW.articlesPourAssistant({ produits, boutiques });
   const dem = liste.find((a) => a.boutique === "BMI DEMAKPOE"), ape = liste.find((a) => a.boutique === "BMI APESSITO");
   const vuIA = AI.articlePourIA(dem), vuApe = AI.articlePourIA(ape);
   test("🖼 l'assistant peut donner la page de l'article sur le site (adresse + identifiant de l'article) — seulement pour la boutique que le site montre ; jamais un lien pour une autre boutique ni pour la formation ; le client n'en voit jamais d'autre clé interne",
     dem.lien === "https://www.bmitogo.com/boutique/p9xrz84dmtqqc8jo" && vuIA.lien_photos_site === dem.lien && !ape.lien && !("lien_photos_site" in vuApe) && liste.length === 2
-    && !JSON.stringify(vuIA).includes("autreidxxxxxxxxx") && !("id" in vuIA));
+    && !JSON.stringify(vuIA).includes("autreidxxxxxxxxx") && !("id" in vuIA)
+    && sansPhoto.every((a) => !a.lien) && sansListe.every((a) => !a.lien));
   const ia = readFileSync("src/lib/assistantIA.js", "utf8");
+  const apiE = readFileSync("api/whatsapp-entrant.js", "utf8");
+  test("🖼 un article SANS photo sur le site n'a jamais de lien : le serveur lit la table des photos (produit_images, produit_id), et sans elle aucun lien n'est donné",
+    /from\("produit_images"\)\.select\("produit_id"\)/.test(apiE) && /articlesPourAssistant\(\{[^}]*avecPhoto \}\)/.test(apiE) && /let avecPhoto = new Set\(\)/.test(apiE));
   test("🖼 la consigne dit d'envoyer ce lien TEL QUEL quand le client veut voir les photos, de n'en jamais inventer ni composer un, et sans lien de proposer un conseiller",
     /LES PHOTOS D'UN ARTICLE/.test(ia) && /lien_photos_site/.test(ia) && /N'invente JAMAIS un lien/.test(ia) && /propose qu'un conseiller/.test(ia));
+}
+
+{
+  const AW = await import(pathToFileURL(join(process.cwd(), "src/lib/assistantWhatsapp.js")).href + "?rare");
+  const art = (nom, categorie = "accessoire") => ({ nom, categorie, boutique: "BMI DEMAKPOE", prix: 1000, disponible: true });
+  const stock = [art("Busse BAR M10×2 150A"), art("Busse BAR M10×6 300A"), art("Busse BAR M10×6 600A"), art("Câble 6mm"), art("Câble 10mm"), art("Câble 16mm"), art("Câble 25mm"), art("Câble 35mm"), art("Câble 50mm"), art("Cosse câble 25mm")];
+  test("🔎 « buss barre » (le client écrit mal) retrouve les « Busse BAR » : un mot RARE de 4 lettres ou plus suffit au dernier repli",
+    AW.chercherArticles(stock, "buss barre", { motRare: true }).map((a) => a.nom).join("|") === "Busse BAR M10×2 150A|Busse BAR M10×6 300A|Busse BAR M10×6 600A");
+  test("🔎 un mot COURANT (qui désigne plus de 5 articles) ne suffit jamais : « cable inconnu » ne rend rien ; un seul mot absent non plus",
+    AW.chercherArticles(stock, "cable inconnu", { motRare: true }).length === 0 && AW.chercherArticles(stock, "buss barre").length === 0);
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);

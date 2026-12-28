@@ -702,7 +702,7 @@ export function executerOutil(nom, entree = {}, contexte = {}) {
     // de chercher, par LA règle du menu (01/10/2026) — sinon une phrase
     // entière ne trouve presque jamais rien.
     const brut = String(e.recherche || "");
-    const trouves = chercherArticles(contexte.articles || [], motsUtiles(brut) || brut);
+    const trouves = chercherArticles(contexte.articles || [], motsUtiles(brut) || brut, { motRare: true });
     return {
       resultat: trouves.length
         ? JSON.stringify(trouves.map((a) => ({ ...articlePourIA(a), ...(Number(e.quantite) > 0 && a.reste !== undefined ? { assez_pour_la_quantite_demandee: Number(a.reste) >= Number(e.quantite) } : {}) })))
