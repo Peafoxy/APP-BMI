@@ -6,7 +6,7 @@
 import { useCible, useCibleBoutique } from "../components/cibleEcran";
 import { useFiltrePeriode } from "../components/FiltrePeriode";
 import { useState, useEffect, Fragment } from "react";
-import { uid, fmt, today, dFR, heureCourte, telDigits, normPaiement, prochainNumeroVente, prochainNumeroDette, numeroRecuDette, totalVente, lignesDette, statutDette, FILTRES_STATUT_DETTE, detteDansFiltre } from "../lib/core";
+import { uid, fmt, today, dFR, heureCourte, telDigits, normPaiement, prochainNumeroVente, prochainNumeroDette, dateDeLaDette, ROLES_DATE_DETTE, numeroRecuDette, totalVente, lignesDette, statutDette, FILTRES_STATUT_DETTE, detteDansFiltre } from "../lib/core";
 import { PAIEMENTS } from "../lib/constants";
 import { critiqueAnnulation, critiqueMotif, construireAnnulation, critiqueRemboursementTardif, construireRemboursementTardif, phraseAnnulation, critiqueFicheDette, modifierFicheDette } from "../lib/annulationReservation";
 import { Field, inputCls, btnDark, Badge, Panel, uAlert, uConfirm, uPrompt, usePagination, Pagination, AucuneBoutique, demanderMoyenPaiement, ListeArticles, ARTICLES_VISIBLES, boutonAction, classeLigneDepliable, IconeWhatsApp, enTeteFige, celluleFigee, fondLigneDepliable, CochesEnvoi, FormulaireRepliable, BoutonGeste, LigneGestes, CarteRepliable, NoteDepliable, CelluleActions } from "../components/ui";
@@ -40,7 +40,7 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
   const boutique = boutiqueRetenue(db, profile, bq, { ecran: "dettes" });
   // 🔔 Une notification cliquée (16/10/2026) : la boutique visée.
   useCibleBoutique(cible, "dettes", setBq, profile);
-  const [f, setF] = useState({ client: "", tel: "", motif: "", montant: "", paye: "", moyen: PAIEMENTS[0] });
+  const [f, setF] = useState({ client: "", tel: "", motif: "", montant: "", paye: "", moyen: PAIEMENTS[0], date: "" });
   // ➕ Le formulaire « Nouvelle dette client » est fermé d'office (règle commune
   // FormulaireRepliable, 06/10/2026) et se replie après l'enregistrement.
   const [nouvelleOuverte, setNouvelleOuverte] = useState(false);
@@ -92,6 +92,9 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
     // était courte d'autant, sans que rien n'explique l'écart.
     // Le circuit « réservation » du même écran, lui, créait déjà cette ligne —
     // seul ce formulaire l'oubliait.
+    // 📅 La date de la dette (gérant, administrateur) : un acompte de 1 F ou plus la ramène à AUJOURD'HUI (sa caisse du jour).
+    const dd = dateDeLaDette({ date: f.date, acompte, role: profile.role, jour: today() });
+    if (!dd.ok) { uAlert(dd.motif); return; }
     const paiements = acompte > 0 ? [{
       id: uid(), date: today(), heure: heureCourte(),
       montant: acompte, paiement: normPaiement(f.moyen), par: profile.nom,
@@ -99,8 +102,8 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
     // ⚠ Vague 2, étape 1 : la ligne porte le COMPTE du client quand il en a
     // un (client_user_id, même nom de champ que sur les prospects) — c'est ce
     // qui permettra un jour de ne montrer à chacun que SES dettes.
-    save({ ...db, dettes: [{ id: uid(), client_user_id: compteClientPour(db, f.tel, f.client), numero: prochainNumeroDette(db, boutique), date: today(), boutique, client: f.client, tel: f.tel, motif: f.motif, montant: Number(f.montant), paye: acompte, paiements, par: profile.nom }, ...db.dettes] }, `Nouvelle dette ${f.client} (${fmt(Number(f.montant))}) — ${boutique}${acompte > 0 ? ` — acompte ${fmt(acompte)} (${normPaiement(f.moyen)})` : ""}`);
-    setF({ client: "", tel: "", motif: "", montant: "", paye: "", moyen: PAIEMENTS[0] });
+    save({ ...db, dettes: [{ id: uid(), client_user_id: compteClientPour(db, f.tel, f.client), numero: prochainNumeroDette(db, boutique, dd.date), date: dd.date, boutique, client: f.client, tel: f.tel, motif: f.motif, montant: Number(f.montant), paye: acompte, paiements, par: profile.nom }, ...db.dettes] }, `Nouvelle dette ${f.client} (${fmt(Number(f.montant))}) — ${boutique}${dd.date !== today() ? ` — datée du ${dFR(dd.date)}` : ""}${acompte > 0 ? ` — acompte ${fmt(acompte)} (${normPaiement(f.moyen)})` : ""}`);
+    setF({ client: "", tel: "", motif: "", montant: "", paye: "", moyen: PAIEMENTS[0], date: "" });
     setNouvelleOuverte(false);
     uAlert("Dette enregistrée avec succès !");
   };
@@ -749,6 +752,13 @@ export function Dettes({ db, save, profile, detteDeplieeInitiale = null, cible =
           <Field label="Article / Motif"><input className={inputCls} value={f.motif} onChange={(e) => setF({ ...f, motif: e.target.value })} /></Field>
           <Field label="Montant dette (F)"><input type="number" className={inputCls} value={f.montant} onChange={(e) => setF({ ...f, montant: e.target.value })} /></Field>
           <Field label="Déjà payé (F)"><input type="number" className={inputCls} value={f.paye} onChange={(e) => setF({ ...f, paye: e.target.value })} /></Field>
+          {ROLES_DATE_DETTE.includes(profile.role) && (
+            <Field label="Date de la dette">
+              <input type="date" className={inputCls} max={today()} value={Number(f.paye || 0) >= 1 ? "" : f.date} disabled={Number(f.paye || 0) >= 1} data-date-dette
+                onChange={(e) => setF({ ...f, date: e.target.value })} />
+              <div className="text-xs text-slate-500 mt-1">{Number(f.paye || 0) >= 1 ? "Avec un acompte, la dette date d'aujourd'hui (l'argent entre dans la caisse du jour)." : "Vide = aujourd'hui. Pour une dette plus ancienne, choisissez sa date."}</div>
+            </Field>
+          )}
           {/* Sans ce choix, tout acompte était supposé versé en espèces — et
               un acompte Mobile Money faussait la caisse du jour dans l'autre
               sens. Affiché seulement quand il y a un acompte à qualifier. */}

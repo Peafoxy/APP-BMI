@@ -671,6 +671,20 @@ export function repararNumerosVentes(db) {
 // mais pour les dettes/réservations, qui ont leur PROPRE numérotation :
 // préfixe "-DET-" pour ne jamais se confondre visuellement avec un numéro
 // de vente sur un même reçu (une réservation n'est pas encore une vente).
+// 📅 LA DATE D'UNE DETTE SAISIE À LA MAIN (29/12/2026, Timo : « choisir la date à laquelle les dettes sont contractées » ;
+// « si l'acompte est ≥ 1, considérer la dette comme contractée aujourd'hui même »). Gérant et administrateur seulement
+// (un vendeur ne peut pas antidater) ; jamais une date à venir ; AVEC un acompte (1 F ou plus) la dette date d'aujourd'hui
+// d'office — son argent entre dans la caisse du jour, jamais dans une journée déjà clôturée.
+export const ROLES_DATE_DETTE = ["gerant", "admin"];
+export function dateDeLaDette({ date = "", acompte = 0, role = "", jour = today() } = {}) {
+  const d = String(date || "").slice(0, 10);
+  if (!d || d === jour || Number(acompte) >= 1) return { ok: true, date: jour, ignoree: !!d && d !== jour };
+  if (!ROLES_DATE_DETTE.includes(role)) return { ok: false, motif: "🔒 Seul le gérant ou l'administrateur peut choisir une autre date que celle d'aujourd'hui." };
+  const lue = new Date(`${d}T00:00:00Z`);
+  if (Number.isNaN(lue.getTime()) || lue.toISOString().slice(0, 10) !== d) return { ok: false, motif: "La date de la dette n'est pas valable." };
+  if (d > jour) return { ok: false, motif: "La date de la dette ne peut pas être dans le futur." };
+  return { ok: true, date: d, ignoree: false };
+}
 export const prochainNumeroDette = (db, boutique, date = today()) =>
   prochainNumeroDeSerie([...(db.dettes || []), ...(db.corbeille_dettes || [])], serieDe(db, boutique, String(date).slice(0, 4), "DET-"));
 // Secours pour une dette/réservation créée AVANT ce numéro (legacy) — même

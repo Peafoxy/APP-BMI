@@ -151,6 +151,7 @@ export const CHAPITRE = {
         ["Article / Motif", "Texte libre. Une liste « 2 × A, 3 × B » est relue article par article dans la colonne Motif."],
         ["Montant dette (F)", "Le total dû. Obligatoire."],
         ["Déjà payé (F) / Payé comment ?", "L'acompte du jour, écrit comme un premier versement avec son moyen. Sans moyen choisi, tout serait compté en espèces : la case apparaît dès qu'un montant est saisi."],
+        ["Date de la dette (gérant et administrateur)", "Vide = aujourd'hui. Pour une dette plus ancienne (saisie après coup), on choisit sa date : le retard de 30 jours, la période et le numéro DET- de l'année suivent cette date. **Jamais une date à venir.** **Avec un « Déjà payé » de 1 F ou plus, la case est grisée et la dette date d'aujourd'hui** : l'acompte entre dans la caisse du jour, jamais dans une journée déjà clôturée. Le vendeur n'a pas cette case."],
         ["Enregistrer la dette", "Le geste. Le numéro DET- est attribué, le journal l'écrit avec l'acompte et son moyen."],
       ]}],
       ["h3", "Le cadre « 💰 Réservation prépayée »"],

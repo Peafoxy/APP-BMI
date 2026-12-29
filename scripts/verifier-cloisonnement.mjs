@@ -21585,6 +21585,20 @@ titre("Les avis « à valider et à payer » et « sortie validée, à remettre 
     /const f = fete\(\);/.test(dc) && (dc.match(/\{f\.titre\}/g) || []).length === 2 && !/\{MESSAGE_NOEL\.titre\}/.test(dc) && /fete\(\)\.bas\.map/.test(dc));
 }
 
+{
+  const dd = (o) => Core.dateDeLaDette({ jour: "2026-12-29", ...o });
+  test("📅 la date d'une dette saisie à la main : gérant et administrateur seulement, jamais dans le futur, et AVEC un acompte de 1 F ou plus la dette date d'AUJOURD'HUI (la date choisie est ignorée)",
+    dd({ date: "2026-10-05", acompte: 0, role: "gerant" }).date === "2026-10-05" && dd({ date: "2026-10-05", acompte: 0, role: "admin" }).ok
+    && dd({ date: "2026-10-05", acompte: 0, role: "vendeur" }).ok === false && dd({ date: "2026-10-05", acompte: 0, role: "technicien" }).ok === false
+    && dd({ date: "2026-12-30", acompte: 0, role: "admin" }).ok === false && dd({ date: "pas une date", acompte: 0, role: "admin" }).ok === false
+    && dd({ date: "2026-10-05", acompte: 1, role: "admin" }).date === "2026-12-29" && dd({ date: "2026-10-05", acompte: 50000, role: "gerant" }).ignoree === true
+    && dd({ date: "", acompte: 0, role: "vendeur" }).date === "2026-12-29" && dd({ date: "2026-12-29", acompte: 0, role: "vendeur" }).ok === true);
+  const dt = readFileSync("src/screens/Dettes.jsx", "utf8");
+  test("📅 l'écran 📋 Dettes : la case Date n'est offerte qu'au gérant et à l'administrateur, grisée avec un acompte ; la dette porte la date retenue (numéro de série de CETTE année) ; l'acompte reste daté d'aujourd'hui (jamais dans une journée clôturée)",
+    /ROLES_DATE_DETTE\.includes\(profile\.role\)/.test(dt) && /data-date-dette/.test(dt) && /disabled=\{Number\(f\.paye \|\| 0\) >= 1\}/.test(dt) && /max=\{today\(\)\}/.test(dt)
+    && /prochainNumeroDette\(db, boutique, dd\.date\), date: dd\.date/.test(dt) && /id: uid\(\), date: today\(\), heure: heureCourte\(\),\s*montant: acompte/.test(dt));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 
 process.exit(ko === 0 ? 0 : 1);
