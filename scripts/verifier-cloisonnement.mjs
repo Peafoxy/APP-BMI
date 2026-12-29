@@ -21571,6 +21571,20 @@ titre("Les avis « à valider et à payer » et « sortie validée, à remettre 
     && !/avecWhatsapp: false/.test(pa) && /lireFichierSauvegarde\(lecteur\.result\)/.test(pa) && /rattacherWhatsapp\(/.test(pa) && /readAsArrayBuffer/.test(pa) && /\.json,\.gz/.test(pa));
 }
 
+{
+  const sD2 = "node_modules/.cache/decor-fete.mjs";
+  await build({ entryPoints: ["src/lib/decorNoel.js"], bundle: true, format: "esm", platform: "node", outfile: sD2, logLevel: "silent" });
+  const DN2 = await import(pathToFileURL(sD2).href + "?" + Date.now());
+  const dc = readFileSync("src/components/DecorNoel.jsx", "utf8");
+  test("🎆 le message suit la date : « Joyeux Noël » du 20 au 26 décembre, « Bonne année 2027 » du 27 décembre au 2 janvier (l'année qui commence), rien en dehors de la période du décor",
+    DN2.feteDuJour("2026-12-20").titre === "Joyeux Noël" && DN2.feteDuJour("2026-12-26").fete === "noel"
+    && DN2.feteDuJour("2026-12-27").titre === "Bonne année 2027" && DN2.feteDuJour("2026-12-29").titre === "Bonne année 2027" && DN2.feteDuJour("2026-12-31").titre === "Bonne année 2027"
+    && DN2.feteDuJour("2027-01-01").titre === "Bonne année 2027" && DN2.feteDuJour("2027-01-02").titre === "Bonne année 2027"
+    && DN2.feteDuJour("2026-12-19") === null && DN2.feteDuJour("2027-01-03") === null && DN2.feteDuJour("") === null);
+  test("🎆 l'écran de connexion et le bandeau de l'espace client lisent LE même message du jour (plus de « Joyeux Noël » écrit en dur), les dessins du bas suivent la fête",
+    /const f = fete\(\);/.test(dc) && (dc.match(/\{f\.titre\}/g) || []).length === 2 && !/\{MESSAGE_NOEL\.titre\}/.test(dc) && /fete\(\)\.bas\.map/.test(dc));
+}
+
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
 
 process.exit(ko === 0 ? 0 : 1);

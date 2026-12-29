@@ -6,7 +6,9 @@
 // index.css) : jamais entre le doigt et un champ. Positions FIXES, pas de
 // hasard (React ne les fait pas sauter).
 // ============================================================
-import { MESSAGE_NOEL } from "../lib/decorNoel";
+import { MESSAGE_NOEL, feteDuJour } from "../lib/decorNoel";
+import { today } from "../lib/core";
+const fete = () => feteDuJour(today()) || { ...MESSAGE_NOEL, bas: ["🎁", "🎄", "🎁", "⛄", "🎁"], icones: ["🎄", "🎁"] };
 
 const BOULES = [
   { x: 4, h: 54, c: "#dc2626", d: 0 }, { x: 14, h: 70, c: "#facc15", d: 0.6 }, { x: 33, h: 30, c: "#16a34a", d: 1.1 },
@@ -25,16 +27,17 @@ export function DecorNoel() {
       {FLOCONS.map((f, i) => (
         <span key={`f${i}`} className="bmi-noel-flocon" style={{ left: `${f.x}%`, fontSize: f.s, animationDuration: `${f.t}s`, animationDelay: `${f.d}s` }}>❄</span>
       ))}
-      <div className="bmi-noel-sol"><span>🎁</span><span>🎄</span><span>🎁</span><span>⛄</span><span>🎁</span></div>
+      <div className="bmi-noel-sol">{fete().bas.map((e, i) => <span key={i}>{e}</span>)}</div>
     </div>
   );
 }
 
 export function MessageNoel() {
+  const f = fete();
   return (
     <div className="bmi-noel-message text-center" data-message-noel>
-      <div className="text-xs tracking-[0.3em] text-amber-200">{MESSAGE_NOEL.haut}</div>
-      <div className="text-3xl font-extrabold text-white">{MESSAGE_NOEL.titre}</div>
+      <div className="text-xs tracking-[0.3em] text-amber-200">{f.haut}</div>
+      <div className="text-3xl font-extrabold text-white">{f.titre}</div>
     </div>
   );
 }
@@ -45,6 +48,7 @@ export function MessageNoel() {
 // dates et même message que l'écran de connexion.
 const BOULES_BANDEAU = [{ x: 4, h: 26, c: "#dc2626", d: 0 }, { x: 11, h: 44, c: "#facc15", d: 0.6 }, { x: 89, h: 40, c: "#38bdf8", d: 0.3 }, { x: 96, h: 24, c: "#e11d48", d: 0.9 }];
 export function BandeauNoel() {
+  const f = fete();
   return (
     <div className="relative overflow-hidden rounded-xl text-center px-12 py-5 text-white" data-bandeau-noel style={{ background: "linear-gradient(180deg,#0b2a6b,#1e3a8a)" }}>
       <div className="bmi-noel" aria-hidden="true">
@@ -56,8 +60,8 @@ export function BandeauNoel() {
         ))}
       </div>
       <div className="relative" style={{ textShadow: "0 2px 10px rgba(0,0,0,.5)" }}>
-        <div className="text-xs tracking-[0.3em] text-amber-200">{MESSAGE_NOEL.haut}</div>
-        <div className="text-2xl font-extrabold">🎄 {MESSAGE_NOEL.titre} 🎁</div>
+        <div className="text-xs tracking-[0.3em] text-amber-200">{f.haut}</div>
+        <div className="text-2xl font-extrabold">{f.icones[0]} {f.titre} {f.icones[1]}</div>
       </div>
     </div>
   );
