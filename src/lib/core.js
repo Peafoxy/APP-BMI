@@ -821,7 +821,11 @@ export const nouvelleDepense = (profile, { boutique, categorie, description, mon
   ...(auto ? { auto } : {}),
   ...reste,
 });
-export const fmt = (n) => (n === 0 || n ? new Intl.NumberFormat("fr-FR").format(Math.round(n)) + " F" : "—");
+// ⚡ 31/12/2026 : le formateur est créé UNE fois (il l'était à chaque appel —
+// l'écran 💰 Ventes l'appelle des milliers de fois par frappe, mesuré :
+// c'était la première ligne du profil sur un téléphone).
+const formateurFr = new Intl.NumberFormat("fr-FR");
+export const fmt = (n) => (n === 0 || n ? formateurFr.format(Math.round(n)) + " F" : "—");
 // ⚠ 01/10/2026 (trouvé en écrivant le chapitre 21) : les contrats écrivaient
 // « 1 200 000 F FCFA » et l'espace client « 120 000 F F » — `fmt` colle DÉJÀ
 // le « F ». Un document qui dit « FCFA » passe par CETTE fonction, jamais par

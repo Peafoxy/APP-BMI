@@ -7,7 +7,21 @@
 // ============================================================
 
 // Sans accents, sans majuscules, espaces repliés : « Camé » = « came ».
-export const sansAccents = (s) => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+// ⚡ 31/12/2026 : le même texte est nettoyé des centaines de fois à chaque
+// frappe (chaque client, chaque article, à chaque lettre) : on garde le
+// résultat des textes courts déjà vus (borné, vidé s'il grossit trop).
+const memoSansAccents = new Map();
+export const sansAccents = (s) => {
+  const t = String(s ?? "");
+  if (t.length > 200) return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+  let r = memoSansAccents.get(t);
+  if (r === undefined) {
+    if (memoSansAccents.size > 20000) memoSansAccents.clear();
+    r = t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+    memoSansAccents.set(t, r);
+  }
+  return r;
+};
 
 // Les mots d'un texte (lettres et chiffres), pour comparer mot à mot.
 const motsDe = (t) => t.split(/[^a-z0-9]+/).filter(Boolean);
@@ -52,7 +66,7 @@ export const correspondApprox = (texte, requete) => {
   const t = sansAccents(texte);
   const motsTexte = motsDe(t);
   return mots.every((m) => motTrouve(t, motsTexte, m)
-    || (m.length >= 4 && motsTexte.some((x) => distance(m, x) <= 1 || (x.length > m.length && distance(m, x.slice(0, m.length)) <= 1))));
+    || (m.length >= 4 && motsTexte.some((x) => (Math.abs(m.length - x.length) <= 1 && distance(m, x) <= 1) || (x.length > m.length && distance(m, x.slice(0, m.length)) <= 1))));
 };
 
 // Les propositions pour ce qui est tapé : celles qui COMMENCENT par la
