@@ -8101,6 +8101,8 @@ titre("🔒 Caisse non clôturée = ventes bloquées le lendemain (décision Tim
   // 14/09/2026, capture Timo : « trop de commentaire… montant du tiroir (tout
   // ce qu'il contient, compté) ; la ligne de la remarque aussi trop longue, la
   // raccourcir, et si le texte augmente, la case aussi augmente de taille ».
+  test("★ Caisse (31/12/2026, « A ») : la case « Montant du tiroir » reste VIDE (un comptage), l'attendu s'écrit dessous et, pour une reclôture, le dernier montant compté",
+    /data-cloture-attendu/.test(csC) && /Attendu : <b className="tabular-nums">\{fmt\(theorique\)\}/.test(csC) && /compté la dernière fois/.test(csC) && /ancienneCloture = dejaCloturee \?/.test(csC) && /value=\{compte\} onChange=\{\(e\) => setCompte\(e\.target\.value\)\}/.test(csC) && !/useState\(String\(theorique/.test(csC));
   // Le libellé long du 09/09 est RETOURNÉ : « Montant du tiroir », point.
   test("★ Caisse : le champ dit « Montant du tiroir » (plus de commentaire dans le libellé), l'alerte recette/tiroir s'affiche sous le champ ET dans la confirmation, la confirmation détaille fonds d'hier + recette − sorties LIGNE À LIGNE (⚠ RETOURNÉ le 15/09/2026 : c'était une seule phrase où le fonds de caisse se lisait comme de la recette), et « ne créent pas d'écart » est écrit sous les sorties",
     /<Field label="Montant du tiroir">/.test(csC) && !/tout ce qu'il contient, compté/.test(csC) && /const alerteRecette = alerteSaisieRecette\(compte, jour, fmt\);/.test(csC) && /\{alerteRecette && <div/.test(csC)

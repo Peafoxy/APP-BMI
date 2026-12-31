@@ -85,6 +85,7 @@ export function Caisse({ db, save, profile, detailTiroirInitial = false, cible =
   // demande RIEN : ni champ, ni écart, ni blocage.
   const dejaCloturee = estCloturee(db, boutique, t);
   const aReclôturer = depassees.find((d) => d.date === t) || null;
+  const ancienneCloture = dejaCloturee ? (db.clotures || []).find((c) => c.boutique === boutique && String(c.date) === t) : null;
   const ecart = compte === "" ? null : Number(compte) - theorique;
   // Timo (12/09/2026) : « la clôture impossible s'il y a des dépenses liées à
   // la caisse qui ne sont pas validées » — jusqu'au jour clôturé inclus.
@@ -885,7 +886,16 @@ export function Caisse({ db, save, profile, detailTiroirInitial = false, cible =
                   dans le libellé du montant du tiroir, et la ligne des
                   remarques trop longue) : deux cases de même largeur, la
                   remarque grandit avec le texte. */}
-              <Field label="Montant du tiroir"><input type="number" className={inputCls} value={compte} onChange={(e) => setCompte(e.target.value)} /></Field>
+              {/* Timo (31/12/2026, « A ») : la case reste VIDE (c'est un comptage,
+                  jamais pré-rempli) ; dessous, en gris, ce qu'on attend, et pour
+                  une reclôture ce qui avait été compté la dernière fois. */}
+              <Field label="Montant du tiroir">
+                <input type="number" className={inputCls} value={compte} onChange={(e) => setCompte(e.target.value)} />
+                <div className="mt-1 text-xs text-slate-500" data-cloture-attendu>
+                  Attendu : <b className="tabular-nums">{fmt(theorique)}</b>
+                  {ancienneCloture ? <> · compté la dernière fois : <b className="tabular-nums">{fmt(Number(ancienneCloture.compte))}</b></> : null}
+                </div>
+              </Field>
               <Field label="Remarques"><ChampQuiGrandit valeur={notes} onChange={setNotes} placeholder="Ex : Monnaie rendue…" /></Field>
             </div>
             {alerteRecette && <div className="mt-2 text-sm font-bold text-red-600">{alerteRecette}</div>}
