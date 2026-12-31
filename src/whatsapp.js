@@ -27,7 +27,7 @@ import { maintenantISO, maintenantMs as horlogeMs } from "./lib/horloge";
 import { idsAdmins } from "./lib/espace";
 import { versEcran } from "./lib/cibleNotification";
 // 🚫 Personne n'écrit de son propre numéro, sauf l'administrateur (07/11/2026).
-import { peutEcrireDeSonNumero, entreeFile, ajouterAFile, trierFile, texteAlerteAdmins, texteEmployeGarde, texteEmployeAdmins } from "./lib/numeroPersonnel";
+import { estPanneServeur, peutEcrireDeSonNumero, entreeFile, ajouterAFile, trierFile, texteAlerteAdmins, texteEmployeGarde, texteEmployeAdmins } from "./lib/numeroPersonnel";
 import { MODELES_EN_SERVICE, MODELES_FILE_SEULE, PREFIXE_LIGNE_ENVOI, critiqueEnvoiAuto, motifEchecWhatsApp, envoiIdentifiants, MODELES_IDENTIFIANTS, texteEspaceMasque, ligneEnvoiModele, motifAttendu, messageRepli, lignePrivee, lignePriveeEnvoi, ligneMasquee, recuPdfDepuis, lignePdfNonParti } from "./lib/whatsappModeles";
 import { CANAL_WA, cleConversation, messagesAvecEntete, idEntete } from "./lib/whatsappConversations";
 import { texteIdentifiantsClient, texteIdentifiantsEmploye } from "./lib/comptesClients";
@@ -166,7 +166,7 @@ export async function relancerEnvoisGardes() {
         if (typeof contexte.save === "function") {
           contexte.save((etat) => ({ ...etat, messages: messagesAvecLigneEnvoi(etat.messages, { profile: p, tel: e.tel, nom: e.nom, modele: e.modele, variables: e.variables, ref, envoi: { auto: true, id: rep.id || "", wamid: rep.wamid || "" } }) }));
         }
-      } else if (!rep || rep.reseau || rep.statut === 401 || rep.error === "Hors ligne.") {
+      } else if (!rep || rep.reseau || rep.statut === 401 || rep.error === "Hors ligne." || estPanneServeur(rep)) {
         reste.push(e);
       } else {
         prevenirLesAdmins({ tel: e.tel, modele: e.modele, variables: e.variables, ligne, motif: motifEchecWhatsApp({ statut: rep.statut, erreur: rep.error, code: rep.code_whatsapp }), par: e.par });
@@ -208,7 +208,7 @@ export async function envoyerModele({ tel, modele, variables, espaceFormation, p
   // sait pas si le message est parti (18/10/2026). L'écran peut le dire.
   // 📶 `reessayable` : pas de réseau, ou session tombée — le message peut
   // repartir plus tard, tel quel (07/11/2026).
-  const repli = async (motif, reseau = false, reessayable = false) => {
+  const repliInterne = async (motif, reseau = false, reessayable = false) => {
     // 🚫 PERSONNE N'ÉCRIT DE SON PROPRE NUMÉRO, SAUF L'ADMINISTRATEUR
     // (07/11/2026). Un employé ne voit jamais WhatsApp s'ouvrir chez lui : le
     // message est GARDÉ (pas de réseau) ou les administrateurs sont prévenus.
@@ -262,6 +262,8 @@ export async function envoyerModele({ tel, modele, variables, espaceFormation, p
       parti: await ouvrirWhatsAppApresAnnonce({ tel, texte: texteRepli, annonce: texteAnnonce, prevenir, demanderConfirmation }),
     };
   };
+  // 🔌 `reessayable` est rendu à l'appelant : un écran qui encaisse sans repli sait ainsi s'il doit GARDER le message.
+  const repli = async (...a) => ({ ...(await repliInterne(...a)), reessayable: !!a[2] });
 
   // 🔕 LE CLIENT A DIT STOP (14/11/2026) : un message COMMERCIAL ne part plus
   // vers son numéro. ⚠ AUCUN REPLI : ouvrir WhatsApp sur l'appareil ferait
@@ -317,7 +319,7 @@ export async function envoyerModele({ tel, modele, variables, espaceFormation, p
     // 16/09/2026, « je n'aime plus voir ça »).
     if (reponse?.error) console.info("[whatsapp] refus :", reponse.error, reponse.code_whatsapp || "");
     return repli(motifEchecWhatsApp({ statut: reponse?.statut, erreur: reponse?.error, code: reponse?.code_whatsapp }), !!reponse?.reseau,
-      !reponse || !!reponse.reseau || reponse.statut === 401 || reponse.error === "Hors ligne.");
+      !reponse || !!reponse.reseau || reponse.statut === 401 || reponse.error === "Hors ligne." || estPanneServeur(reponse));
   }
   marquerParti(registreEnvois, cle, Date.now());
   return { auto: true, parti: true, motif: "", id: reponse.id || "", wamid: reponse.wamid || "" };
@@ -803,6 +805,14 @@ async function envoyerRecuSansQuestionSur({ envoi, tel, nom, espaceFormation, sa
       } catch (e) { console.error("[whatsapp] ligne du reçu :", e); }
     }
     return `📲 ${noms.titre} envoyé du numéro BMI à ${nom}.${notePdf}${lent ? ` ${PHRASE_PDF_LENT}` : ""}`;
+  }
+  // 🔌 29/12/2026 : pas de réseau, ou serveur indisponible (pause, panne) : le reçu est GARDÉ sur l'appareil et repart tout
+  // seul (72 h au plus) — il n'est plus perdu avec une simple note. Un vrai refus de WhatsApp garde sa note comme avant.
+  if (!espaceFormation && profile?.id && (r.reessayable || r.reseau)) {
+    try {
+      const g = await signalerEnvoiImpossible({ tel, envoi, motif: r.motif, reessayable: true, ligne: { nom, ref } });
+      if (g && g.garde) return `📶 ${noms.sujet} sera envoyé du numéro BMI dès que la connexion ou le serveur reviendra (gardé sur cet appareil, 72 h au plus).${notePdf}`;
+    } catch (e) { console.error("[whatsapp] file du reçu :", e); }
   }
   if (lent) notePdf += ` ${PHRASE_PDF_LENT_RIEN}`;
   return r.motif && !motifAttendu(r.motif) ? `${noms.sujet} n'est pas parti du numéro BMI : ${r.motif}${notePdf}` : notePdf.trim();

@@ -928,7 +928,7 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
     // 📶 Sans réseau (07/11/2026 pour un employé, 22/12/2026 « aligne
     // l'administrateur sur la file » : tout le monde) : le reçu est GARDÉ et
     // repart tout seul du numéro BMI au retour de la connexion (« b »).
-    if (r.envoi && !infoBq(vente.boutique).formation && (r.reseau || !navigator.onLine)) {
+    if (r.envoi && !infoBq(vente.boutique).formation && (r.reseau || r.reessayable || !navigator.onLine)) {
       const g = await signalerEnvoiImpossible({ tel: vente.tel, envoi: r.envoi, motif: r.motif, reessayable: true, ligne: { nom: vente.client, ref: { vente_id: vente.id }, ecran: "ventes", boutique: vente.boutique, cible: vente.id } });
       if (g.garde) { setNoteRecuWa(`📶 Le reçu ${vente.numero} n'a pas pu partir (pas de réseau) : il est gardé et repartira tout seul du numéro BMI dès que la connexion reviendra.`); return; }
     }
@@ -955,7 +955,7 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
     // 🚫 Un employé n'envoie jamais de son numéro (07/11/2026) : gardé (pas de
     // réseau) ou l'administrateur prévenu.
     if (!peutEcrireDeSonNumero(profile)) {
-      await signalerEnvoiImpossible({ tel: v.tel, envoi: r.envoi, motif: r.motif, reessayable: r.reseau, ligne: { nom: v.client, ref: { vente_id: v.id }, ecran: "ventes", boutique: v.boutique, cible: v.id }, prevenir: uAlert });
+      await signalerEnvoiImpossible({ tel: v.tel, envoi: r.envoi, motif: r.motif, reessayable: r.reseau || r.reessayable, ligne: { nom: v.client, ref: { vente_id: v.id }, ecran: "ventes", boutique: v.boutique, cible: v.id }, prevenir: uAlert });
       return;
     }
     if (r.motif && !motifAttendu(r.motif)) await uAlert(`${r.motif}\n\nWhatsApp va s'ouvrir avec le reçu complet : le message part de VOTRE numéro.`);
@@ -1889,7 +1889,7 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
       // 📶 22/12/2026 : sans réseau, le bon est GARDÉ (employé ET administrateur)
       // et repart du numéro BMI au retour de la connexion.
       let garde = false;
-      if (!r.auto && r.envoi && !bq.formation && (r.reseau || !navigator.onLine)) {
+      if (!r.auto && r.envoi && !bq.formation && (r.reseau || r.reessayable || !navigator.onLine)) {
         const g = await signalerEnvoiImpossible({ tel: bon.tel, envoi: r.envoi, motif: r.motif, reessayable: true, ligne: { nom: bon.client, ref: { bon_numero: bon.numero, bon_vente_id: bon.vente_id }, ecran: "ventes", boutique: bon.boutique || "" } });
         garde = !!g.garde;
       }
@@ -1907,7 +1907,7 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
       const r = await envoyerBonDuNumeroBmi(bon, bq);
       if (r.auto) { await uAlert(`✅ ${libelle} N° ${bon.numero} envoyé du numéro BMI à ${bon.client || "ce client"}.`); return; }
       if (!peutEcrireDeSonNumero(profile)) {
-        await signalerEnvoiImpossible({ tel: bon.tel, envoi: r.envoi, motif: r.motif, reessayable: r.reseau, ligne: { nom: bon.client, ref: { bon_numero: bon.numero, bon_vente_id: bon.vente_id }, ecran: "ventes", boutique: bon.boutique || "" }, prevenir: uAlert });
+        await signalerEnvoiImpossible({ tel: bon.tel, envoi: r.envoi, motif: r.motif, reessayable: r.reseau || r.reessayable, ligne: { nom: bon.client, ref: { bon_numero: bon.numero, bon_vente_id: bon.vente_id }, ecran: "ventes", boutique: bon.boutique || "" }, prevenir: uAlert });
         return;
       }
       if (r.motif && !motifAttendu(r.motif)) await uAlert(`${r.motif}\n\nWhatsApp va s'ouvrir avec le bon : le message part de VOTRE numéro.`);

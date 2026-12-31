@@ -52,7 +52,7 @@ export async function renvoyerRecuDepot({ db, vente, save, profile }) {
   if (r.auto) { await uAlert(`✅ Reçu de dépôt chantier N° ${vente.numero} envoyé du numéro BMI à ${vente.client || "ce client"}, avec son PDF.`); return; }
   if (r.rien && !r.motif) { await uAlert(`Ce reçu ne peut pas partir du numéro BMI : ${fiche(db, vente.boutique).formation ? "la boutique est un espace de formation." : "aucun numéro de téléphone n'est noté sur cette vente."}`); return; }
   if (!peutEcrireDeSonNumero(profile)) {
-    await signalerEnvoiImpossible({ tel: vente.tel, envoi: r.envoi, motif: r.motif, reessayable: r.reseau, ligne: { nom: vente.client, ref: { vente_id: vente.id }, ecran: "ventes", boutique: vente.boutique, cible: vente.id }, prevenir: uAlert });
+    await signalerEnvoiImpossible({ tel: vente.tel, envoi: r.envoi, motif: r.motif, reessayable: r.reseau || r.reessayable, ligne: { nom: vente.client, ref: { vente_id: vente.id }, ecran: "ventes", boutique: vente.boutique, cible: vente.id }, prevenir: uAlert });
     return;
   }
   await uAlert(`Le reçu n'est pas parti : ${r.motif || "raison inconnue"}.\n\nUn reçu de dépôt ne part qu'avec son PDF : il n'y a pas de version en texte.`);

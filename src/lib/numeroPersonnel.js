@@ -15,9 +15,9 @@
 //     appareil pour écrire à quelqu'un (ni repli, ni bouton, ni lien) ;
 //   • si le numéro BMI n'a pas pu envoyer faute de RÉSEAU (ou de session), le
 //     message est GARDÉ sur l'appareil et repart tout seul du numéro BMI dès
-//     que la connexion revient (« b ») — 24 h au plus ;
+//     que la connexion revient (« b ») — 72 h au plus ;
 //   • s'il ne peut pas partir pour une autre raison (refus de WhatsApp,
-//     modèle pas approuvé, numéro illisible…), ou si les 24 h passent,
+//     modèle pas approuvé, numéro illisible…), ou si les 72 h passent,
 //     LES ADMINISTRATEURS SONT PRÉVENUS par un message (« a »).
 // Le client, lui, écrit de SON numéro (parrainage, 🔒 Mes données) : c'est
 // lui qui parle, pas BMI — permis. L'administrateur garde le repli d'avant.
@@ -34,7 +34,16 @@ export const MOTIF_NUMERO_PERSONNEL =
   "Seul l'administrateur peut écrire à un client de son propre numéro WhatsApp : tout part du numéro BMI.";
 
 // Combien de temps un message gardé attend le réseau avant qu'on renonce.
-export const HEURES_FILE_ENVOI = 24;
+// ⏳ 72 h (29/12/2026, après la pause de Vercel : « passe à 72 h ») : un reçu qui arrive trois jours plus tard reste utile.
+export const HEURES_FILE_ENVOI = 72;
+// 🔌 UN SERVEUR EN PANNE N'EST PAS UN REFUS (29/12/2026) : 402 (projet en pause), 503, 504 — et un 502 de la PASSERELLE
+// (réponse sans le JSON de notre fonction : « Le serveur a répondu 502. »). Notre fonction rend elle-même un 502 quand
+// WhatsApp REFUSE un message (avec son `error`) : celui-là reste un refus. Le message est gardé et repart, il n'est pas abandonné.
+export const estPanneServeur = (rep) => {
+  const st = Number(rep && rep.statut);
+  if (st === 402 || st === 503 || st === 504) return true;
+  return st === 502 && /^Le serveur a répondu 502/.test(String((rep && rep.error) || ""));
+};
 
 // Une entrée de la file : ce qu'il faut pour REFAIRE l'envoi (jamais un
 // fichier : les PDF ne partent pas par ce chemin).
@@ -77,6 +86,6 @@ export const texteAlerteAdmins = ({ quoi, client, tel, par, motif, expire = fals
 
 // Ce que voit l'employé (jamais « WhatsApp s'ouvre »).
 export const texteEmployeGarde = (annonce) =>
-  `${annonce ? `${annonce}\n\n` : ""}📶 Le message n'a pas pu partir du numéro BMI (pas de réseau). Il est GARDÉ sur cet appareil et repartira tout seul du numéro BMI dès que la connexion reviendra. Gardez l'application ouverte quand vous retrouvez du réseau.`;
+  `${annonce ? `${annonce}\n\n` : ""}📶 Le message n'a pas pu partir du numéro BMI (pas de réseau, ou serveur momentanément indisponible). Il est GARDÉ sur cet appareil et repartira tout seul du numéro BMI dès que la connexion ou le serveur reviendra. Gardez l'application ouverte quand vous retrouvez du réseau.`;
 export const texteEmployeAdmins = (motif, annonce) =>
   `${annonce ? `${annonce}\n\n` : ""}⚠ Le message n'a pas pu partir du numéro BMI${motif ? ` : ${motif}` : "."}\n\nL'administrateur est prévenu et le renverra. ${MOTIF_NUMERO_PERSONNEL}`;

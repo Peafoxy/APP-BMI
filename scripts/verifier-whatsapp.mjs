@@ -399,7 +399,7 @@ test("la règle pure ne dépend de rien (le serveur la lit telle quelle)",
 titre("⑫ RIEN N'EST JAMAIS PERDU EN SILENCE");
 // ⚠ RETOURNÉ le 29/09/2026 : le repli passe par LA règle des fenêtres.
 test("★ tout refus ramène l'ouverture WhatsApp d'aujourd'hui (par la règle qui annonce AVANT)",
-  /const repli = async[\s\S]*ouvrirWhatsAppApresAnnonce\(\{ tel, texte: texteRepli/.test(srcWhatsapp));
+  /const repliInterne = async[\s\S]*ouvrirWhatsAppApresAnnonce\(\{ tel, texte: texteRepli/.test(srcWhatsapp));
 test("★ une panne du serveur aussi", /catch[\s\S]*return repli\(/.test(srcWhatsapp));
 test("★ une réponse en erreur aussi", /reponse\.error[\s\S]*return repli\(/.test(srcWhatsapp));
 // ⚠ RETOURNÉ le 23/10/2026 : le seul minuteur permis est celui d'`avecDelai`
@@ -473,7 +473,7 @@ test("★ le message de repli DIT ce qui s'est passé à la place",
   const wa = sansComm(lire("src/whatsapp.js"));
   // ⚠ RETOURNÉ le 07/11/2026 : `reessayable` en plus, et un employé qui
   // n'est pas administrateur ne passe JAMAIS par l'ouverture (garderOuSignaler).
-  const corpsRepli = (wa.match(/const repli = async \(motif, reseau = false, reessayable = false\) => \{[\s\S]*?\n  \};/) || [""])[0];
+  const corpsRepli = (wa.match(/const repliInterne = async \(motif, reseau = false, reessayable = false\) => \{[\s\S]*?\n  \};/) || [""])[0];
   test("★★★ 🚫 dans le repli, un employé (pas administrateur) est gardé ou signalé AVANT toute ouverture de WhatsApp",
     corpsRepli.indexOf("garderOuSignaler(") > 0 && corpsRepli.indexOf("garderOuSignaler(") < corpsRepli.indexOf("ouvrirWhatsAppApresAnnonce(")
     && /!peutEcrireDeSonNumero\(contexte\.profile\) && !espaceFormation/.test(corpsRepli));
@@ -7658,6 +7658,27 @@ titre("82 🚫 PERSONNE N'ÉCRIT DE SON PROPRE NUMÉRO, SAUF L'ADMINISTRATEUR (0
   test("★★★ « a » un REFUS de WhatsApp (pas le réseau) : rien ne s'ouvre, rien n'est gardé, l'administrateur reçoit un message qui mène au chantier, le technicien le lit",
     r2.admins === true && ouvertures === 0 && !stock.has("bmi_file_wa:AGBEKO") && alerte.length === 1
     && /KOFFIVI MASSA/.test(alerte[0].texte) && /AGBEKO/.test(alerte[0].texte) && alerte[0].vers?.ecran === "parc" && /administrateur est prévenu/.test(dits[0] || ""));
+  // 🔌 29/12/2026 (la pause de Vercel) : le serveur répond 402 — l'appareil a du réseau, c'est le serveur qui est en pause.
+  // Le message est GARDÉ (pas d'alerte aux administrateurs, rien ne s'ouvre), puis repart tout seul quand le serveur revient.
+  let partisPendantPanne = 0, rP = {}, partisP = 0, alertesAvant = 0, alertesApres = 0, ligneP = null;
+  if (W) {
+    W.poserContexteEnvoi({ profile: { id: "AGBEKO", nom: "AGBEKO", role: "technicien_bmi" }, save, prevenir });
+    stock.delete("bmi_file_wa:AGBEKO"); dits.length = 0;
+    alertesAvant = (etat.messages || []).filter((m) => m.a_id === "TIMO" && /NON PARTI du numéro BMI/.test(m.texte || "")).length;
+    globalThis.__repNP = { error: "Le serveur a répondu 402.", statut: 402 };
+    rP = await W.envoyerModele(lien);
+    var fileP402 = JSON.parse(stock.get("bmi_file_wa:AGBEKO") || "[]");
+    partisPendantPanne = await W.relancerEnvoisGardes();           // le serveur est TOUJOURS en pause : elle reste en file
+    var fileEncore = JSON.parse(stock.get("bmi_file_wa:AGBEKO") || "[]");
+    globalThis.__repNP = undefined; const avantP = (globalThis.__appelsNP || []).length;
+    partisP = await W.relancerEnvoisGardes();                       // le serveur est revenu
+    alertesApres = (etat.messages || []).filter((m) => m.a_id === "TIMO" && /NON PARTI du numéro BMI/.test(m.texte || "")).length;
+    ligneP = (etat.messages || []).filter((m) => m.wa_modele === "lien_signature_pv").pop();
+    globalThis.__repNP = { error: "The template is unavailable", statut: 502 };   // comme avant mon essai : le refus de WhatsApp
+  }
+  test("🔌 le serveur en PAUSE (402) n'est pas un refus : le message est gardé (rien ne s'ouvre, aucune alerte), il reste en file tant que le serveur est en pause, puis repart tout seul, la ligne entre dans 📲 WhatsApp",
+    rP.garde === true && fileP402.length === 1 && fileEncore.length === 1 && partisPendantPanne === 0 && partisP === 1 && !stock.has("bmi_file_wa:AGBEKO")
+    && alertesApres === alertesAvant && !!ligneP);
   if (W) {
     W.poserContexteEnvoi({ profile: { id: "TIMO", nom: "TIMO", role: "admin" }, save, prevenir });
     r3 = await W.envoyerModele(lien);
@@ -7720,7 +7741,7 @@ titre("82 🚫 PERSONNE N'ÉCRIT DE SON PROPRE NUMÉRO, SAUF L'ADMINISTRATEUR (0
   const corpsAuto = vt.slice(vt.indexOf("const envoyerRecuAutomatique"), vt.indexOf("const envoyerRecuLigne"));
   const corpsBon = vt.slice(vt.indexOf("const proposerBon"), vt.indexOf("const options = [\"🖨 Imprimer\""));
   test("★★★ le reçu AUTOMATIQUE sans réseau est gardé pour tous — l'administrateur aussi (plus de condition sur le rôle)",
-    /if \(r\.envoi && !infoBq\(vente\.boutique\)\.formation && \(r\.reseau \|\| !navigator\.onLine\)\)/.test(corpsAuto) && !/peutEcrireDeSonNumero/.test(corpsAuto) && /signalerEnvoiImpossible\(/.test(corpsAuto));
+    /if \(r\.envoi && !infoBq\(vente\.boutique\)\.formation && \(r\.reseau \|\| r\.reessayable \|\| !navigator\.onLine\)\)/.test(corpsAuto) /* RETOURNÉ le 29/12/2026 : + une panne du serveur */ && !/peutEcrireDeSonNumero/.test(corpsAuto) && /signalerEnvoiImpossible\(/.test(corpsAuto));
   test("★★★ le BON (reprise, retour) juste après le geste, sans réseau : gardé pour tous, la proposition « Envoyer par WhatsApp » ne revient pas, la note le dit",
     /signalerEnvoiImpossible\(\{ tel: bon\.tel/.test(corpsBon) && /if \(garde\) parti = true;/.test(corpsBon) && !/peutEcrireDeSonNumero/.test(corpsBon) && /est gardé et repartira tout seul/.test(corpsBon));
   test("★ la question est écrite UNE fois (CHOIX_SANS_RESEAU) et App.jsx lui passe uChoix",
@@ -7739,9 +7760,9 @@ titre("82 🚫 PERSONNE N'ÉCRIT DE SON PROPRE NUMÉRO, SAUF L'ADMINISTRATEUR (0
   stock.set("bmi_file_wa:AGBEKO", JSON.stringify([NP.entreeFile({ id: "x", tel: "90112233", modele: "lien_signature_pv", variables: ["KOFFIVI MASSA", "solaire", "AbC123xYz9"], nom: "KOFFIVI MASSA", le: "2026-01-01T00:00:00.000Z", par: "AGBEKO" })]));
   globalThis.__repNP = undefined; const avant = (globalThis.__appelsNP || []).length;
   if (W) await W.relancerEnvoisGardes();
-  test("★★ au-delà de 24 h, le message gardé n'est plus envoyé (trop tard) : l'administrateur est prévenu",
+  test("★★ au-delà de 72 h (RETOURNÉ le 29/12/2026 : c'était 24 h), le message gardé n'est plus envoyé (trop tard) : l'administrateur est prévenu",
     (globalThis.__appelsNP || []).length === avant && !stock.has("bmi_file_wa:AGBEKO")
-    && (etat.messages || []).some((m) => m.a_id === "TIMO" && /en 24 h/.test(m.texte || "")));
+    && (etat.messages || []).some((m) => m.a_id === "TIMO" && /en 72 h/.test(m.texte || "")));
   // Les liens et boutons d'écran qui ouvraient WhatsApp chez un employé.
   test("★★ les liens WhatsApp d'un représentant, d'un agent, d'un réparateur ne s'affichent qu'à qui peut écrire de son numéro",
     /representant_tel && peutEcrireDeSonNumero\(profile\) &&/.test(lire("src/screens/Fournisseurs.jsx"))
@@ -8739,6 +8760,20 @@ titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de Y
     AW.chercherArticles(stock, "buss barre", { motRare: true }).map((a) => a.nom).join("|") === "Busse BAR M10×2 150A|Busse BAR M10×6 300A|Busse BAR M10×6 600A");
   test("🔎 un mot COURANT (qui désigne plus de 5 articles) ne suffit jamais : « cable inconnu » ne rend rien ; un seul mot absent non plus",
     AW.chercherArticles(stock, "cable inconnu", { motRare: true }).length === 0 && AW.chercherArticles(stock, "buss barre").length === 0);
+}
+
+{
+  const NP2 = await import(pathToFileURL(join(process.cwd(), "src/lib/numeroPersonnel.js")).href + "?panne");
+  test("🔌 un serveur en panne n'est PAS un refus : 402 (pause), 503, 504 et un 502 de la passerelle (sans JSON de notre fonction) se réessaient ; un 502 de NOTRE fonction (WhatsApp refuse), un 403, un 409, un 500 restent des refus ; la garde dure 72 h",
+    NP2.estPanneServeur({ statut: 402, error: "x" }) && NP2.estPanneServeur({ statut: 503 }) && NP2.estPanneServeur({ statut: 504 })
+    && NP2.estPanneServeur({ statut: 502, error: "Le serveur a répondu 502." }) && !NP2.estPanneServeur({ statut: 502, error: "WhatsApp a refusé le message : template unavailable" })
+    && !NP2.estPanneServeur({ statut: 403 }) && !NP2.estPanneServeur({ statut: 409 }) && !NP2.estPanneServeur({ statut: 500 }) && !NP2.estPanneServeur(null) && !NP2.estPanneServeur({ reseau: true })
+    && NP2.HEURES_FILE_ENVOI === 72);
+  const wa5 = readFileSync("src/whatsapp.js", "utf8");
+  test("🔌 l'envoi ET la relance de la file traitent une panne du serveur comme une panne passagère ; envoyerModele rend `reessayable` ; les reçus de vente, bons et dépôts le lisent",
+    /estPanneServeur\(reponse\)\);/.test(wa5) && /\|\| estPanneServeur\(rep\)\) \{\s*reste\.push\(e\)/.test(wa5) && /reessayable: !!a\[2\]/.test(wa5)
+    && (readFileSync("src/screens/Ventes.jsx", "utf8").match(/reessayable: r\.reseau \|\| r\.reessayable/g) || []).length === 2
+    && /reessayable: r\.reseau \|\| r\.reessayable/.test(readFileSync("src/components/recuDepotWhatsapp.js", "utf8")));
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
