@@ -549,7 +549,7 @@ export function reservationsNeutralisees(db) {
   return { dettes, depenses };
 }
 
-const mouvementsEspeces = (db, boutique, totalVente) => {
+const mouvementsEspecesCalcul = (db, boutique, totalVente) => {
   const out = [];
   const neutres = reservationsNeutralisees(db);
   const quand = (x) => `${String(x.date || "").slice(0, 10)} ${x.heure || ""}`;
@@ -591,7 +591,23 @@ const mouvementsEspeces = (db, boutique, totalVente) => {
     else if (x.categorie === CATEGORIE_VERSEMENT) out.push({ ...base, type: "versement", montant: Number(x.montant || 0) });
     else out.push({ ...base, type: "sortie", montant: Number(x.montant || 0) });
   });
-  return out.sort((a, b) => a.q.localeCompare(b.q));
+  return out.sort((a, b) => (a.q < b.q ? -1 : a.q > b.q ? 1 : 0));
+};
+// ⚡ 31/12/2026 : un même affichage de 🔒 Caisse relit ces mouvements plusieurs
+// fois (carrés, résumé, clôture). On garde le dernier résultat TANT QUE les
+// listes d'où il vient sont les mêmes objets (l'application remplace une liste
+// à chaque écriture : un changement la rend neuve, la mémoire n'est jamais périmée).
+const memoMouvements = new WeakMap();
+const mouvementsEspeces = (db, boutique, totalVente) => {
+  if (!db || typeof db !== "object") return mouvementsEspecesCalcul(db, boutique, totalVente);
+  let m = memoMouvements.get(db);
+  if (!m) { m = new Map(); memoMouvements.set(db, m); }
+  const cle = `${boutique}`;
+  const e = m.get(cle);
+  if (e && e.ventes === db.ventes && e.dettes === db.dettes && e.depenses === db.depenses && e.tv === totalVente) return e.out;
+  const out = mouvementsEspecesCalcul(db, boutique, totalVente);
+  m.set(cle, { ventes: db.ventes, dettes: db.dettes, depenses: db.depenses, tv: totalVente, out });
+  return out;
 };
 
 // 💸 LES MOUVEMENTS VERSÉS À PART (10/10/2026 pour l'affichage, 25/10/2026
@@ -608,12 +624,26 @@ const mouvementsEspeces = (db, boutique, totalVente) => {
 // des deux.
 function mouvementsAPart(db, mouvements) {
   const aPart = new Set();
+  // ⚡ 31/12/2026 (l'écran 🔒 Caisse ramait à la frappe : 2,9 s par affichage
+  // avec 3 000 ventes) : on INDEXE une fois les versements d'origine et les
+  // mouvements « versement », au lieu de relire toute la table des dépenses
+  // et tous les mouvements pour CHAQUE vente. Même résultat (le premier gagne,
+  // comme `find`), calculé en un seul passage.
+  const parVente = new Map(), parReglement = new Map();
+  (db?.depenses || []).forEach((d) => {
+    if (!vivant(d)) return;
+    const o = d.versement.origine;
+    if (o.type === ORIGINE_VENTE && !parVente.has(o.vente_id)) parVente.set(o.vente_id, d);
+    else if (o.type === ORIGINE_REGLEMENT && !parReglement.has(o.reglement)) parReglement.set(o.reglement, d);
+  });
+  const sortieDe = new Map();
+  mouvements.forEach((x) => { if (x.type === "versement" && !sortieDe.has(x.src)) sortieDe.set(x.src, x); });
   mouvements.forEach((m) => {
     if (m.type !== "vente" && m.type !== "reglement") return;
     const v = m.type === "vente"
-      ? versementDeVente(db, m.src?.id)
-      : versementDeReglement(db, cleReglement(m.dette, m.src, m.place));
-    const sortie = v && mouvements.find((x) => x.type === "versement" && x.src === v);
+      ? parVente.get(m.src?.id)
+      : parReglement.get(cleReglement(m.dette, m.src, m.place));
+    const sortie = v && sortieDe.get(v);
     if (sortie) { aPart.add(m); aPart.add(sortie); }
   });
   return aPart;
