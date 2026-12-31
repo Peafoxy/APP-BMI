@@ -6741,7 +6741,7 @@ titre("💸 Versement des fonds par les boutiques (Timo, 09/09/2026 : Chez le DG
       // vaut `aVerser.aVerser` tant qu'on part du tiroir et le solde du compte
       // mobile sinon. Ce qui est protégé n'a pas bougé : le montant attendu du
       // FORMULAIRE reste un solde DEPUIS LE DÉBUT, jamais celui d'une période.
-      && /attendu: attenduVersement/.test(csR) && /montantDifferent\(vers\.montant, attenduVersement\)/.test(csR)
+      && /attendu: attenduVersement/.test(csR) && /montantDifferent\(montantAffiche, attenduVersement\)/.test(csR)
       && /const attenduVersement = mobileChoisi \? Math\.max\(0, mobileChoisi\.solde\) : aVerser\.aVerser;/.test(csR)
       && /const aVerser = fondsAVerser\(db, boutique, totalVente\);/.test(csR) /* 13/09/2026 : au-delà du fonds fixe, TOUJOURS depuis le début */
       && /value=\{resume \? "" : bq\} onChange=\{\(nom\) => \{ setBq\(nom\); setResume\(false\); \}\}/.test(csR) /* en mode RÉSUMÉ, aucune boutique allumée (capture 13/09/2026) */ && /historiqueVersements = resume \? boutiquesResume\.flatMap\(\(b\) => versementsDe\(db, b\)\)\.filter\(\(d\) => !periode/.test(csR));
@@ -6804,7 +6804,7 @@ titre("💸 Versement des fonds par les boutiques (Timo, 09/09/2026 : Chez le DG
       // ne sert plus qu'à le calculer et à afficher le tiroir dans la liste
       // « D'où part l'argent ? ». Ce qui est protégé est le même : jamais
       // `aVerser.montant`, jamais le mot « conservé ».
-      (csF.match(/aVerser\.aVerser/g) || []).length === 2 && (csF.match(/attenduVersement/g) || []).length === 4 && !/attendu: aVerser\.montant/.test(csF) && !/conservé/.test(csF) && /Le fonds de caisse est gardé à part : il n'est pas là-dedans/.test(csF) /* 18/11/2026 : la phrase est derrière le « i » du carré */ && !/au-delà du fonds de caisse/.test(csF) && /solde \{fmt\(l\.solde\)\}<\/div>/.test(csF) && !/fonds fixe \{fmt\(l\.fondsFixe\)\}/.test(csF)
+      (csF.match(/aVerser\.aVerser/g) || []).length === 2 && (csF.match(/attenduVersement/g) || []).length === 6 /* RETOURNÉ le 30/12/2026 : + le montant pré-rempli (montantAffiche) */ && !/attendu: aVerser\.montant/.test(csF) && !/conservé/.test(csF) && /Le fonds de caisse est gardé à part : il n'est pas là-dedans/.test(csF) /* 18/11/2026 : la phrase est derrière le « i » du carré */ && !/au-delà du fonds de caisse/.test(csF) && /solde \{fmt\(l\.solde\)\}<\/div>/.test(csF) && !/fonds fixe \{fmt\(l\.fondsFixe\)\}/.test(csF)
       && /refuserSaufAdmin\(profile, "Régler le fonds de caisse fixe d'une boutique"\)/.test(paF) && /\{!b\.depot && <button onClick=\{\(\) => modifierFondsFixe\(b\)\}/.test(paF) && /\{ \.\.\.x, fonds_caisse_fixe: plan\.fondsApres \}/.test(paF));
   }
   // Timo (14/09/2026), captures d'APESSITO : 348 000 d'entrées, 50 000 de
@@ -6979,8 +6979,8 @@ titre("💸 Versement des fonds par les boutiques (Timo, 09/09/2026 : Chez le DG
   test("★ écran Caisse : la note n'apparaît que si le montant diffère de l'attendu, avec la mention rouge ; l'attendu (fondsAVerser) part avec le versement ; le DG voit « Versement du … »",
     // ⚠ RETOURNÉ le 21/09/2026 : `attenduVersement` a remplacé `aVerser.aVerser`
     // aux trois endroits — il VAUT `aVerser.aVerser` quand on part du tiroir.
-    /\{vers\.montant !== "" && montantDifferent\(vers\.montant, attenduVersement\) && \(/.test(csV) && /text-red-600 mb-1">⚠ \{messageJustification\(attenduVersement\)\}/.test(csV)
-    && /construireVersement\(profile, \{ boutique, \.\.\.vers, attendu: attenduVersement \}\)/.test(csV) /* 13/09/2026 : l'attendu = au-delà du fonds de caisse fixe */ && /<b>\{libelleVersementDu\(d\)\}<\/b>/.test(csV) && (csV.match(/<Field label="Note[^"]*">/g) || []).length === 1);
+    /\{montantAffiche !== "" && montantDifferent\(montantAffiche, attenduVersement\) && \(/.test(csV) && /text-red-600 mb-1">⚠ \{messageJustification\(attenduVersement\)\}/.test(csV)
+    && /construireVersement\(profile, \{ boutique, \.\.\.vers, montant: montantAffiche, attendu: attenduVersement \}\)/.test(csV) /* 13/09/2026 : l'attendu = au-delà du fonds de caisse fixe */ && /<b>\{libelleVersementDu\(d\)\}<\/b>/.test(csV) && (csV.match(/<Field label="Note[^"]*">/g) || []).length === 1);
   test("★ un compte de formation n'a jamais « Chez le comptable » (réelle, sans jumelle) parmi les destinations",
     Vs.destinationsPour(true).join("|") === "Chez le DG|BANQUE" && Vs.destinationsPour(false).join("|") === "Chez le DG|BANQUE|Chez le comptable");
   const cs = readFileSync("src/screens/Caisse.jsx", "utf8");
@@ -14200,7 +14200,7 @@ titre("📱 FLOOZ ET MIXX/T-MONEY : LE SOLDE D'UN COMPTE MOBILE (Timo, 21/09/202
   const caisse = lit("src/screens/Caisse.jsx");
   test("★★ 🔒 Caisse : le montant ATTENDU suit le compte qui se vide, pas le tiroir",
     /const attenduVersement = mobileChoisi \? Math\.max\(0, mobileChoisi\.solde\) : aVerser\.aVerser;/.test(caisse)
-    && /attendu: attenduVersement/.test(caisse) && /montantDifferent\(vers\.montant, attenduVersement\)/.test(caisse)
+    && /attendu: attenduVersement/.test(caisse) && /montantDifferent\(montantAffiche, attenduVersement\)/.test(caisse)
     && /messageJustification\(attenduVersement\)/.test(caisse));
   test("★★ 🔒 Caisse : les destinations dépendent de la source",
     /destinationsPour\(espaceDuCompte\(db, profile\) === true, vers\.source\)/.test(caisse));
@@ -21597,6 +21597,14 @@ titre("Les avis « à valider et à payer » et « sortie validée, à remettre 
   test("📅 l'écran 📋 Dettes : la case Date n'est offerte qu'au gérant et à l'administrateur, grisée avec un acompte ; la dette porte la date retenue (numéro de série de CETTE année) ; l'acompte reste daté d'aujourd'hui (jamais dans une journée clôturée)",
     /ROLES_DATE_DETTE\.includes\(profile\.role\)/.test(dt) && /data-date-dette/.test(dt) && /disabled=\{Number\(f\.paye \|\| 0\) >= 1\}/.test(dt) && /max=\{today\(\)\}/.test(dt)
     && /prochainNumeroDette\(db, boutique, dd\.date\), date: dd\.date/.test(dt) && /id: uid\(\), date: today\(\), heure: heureCourte\(\),\s*montant: acompte/.test(dt));
+}
+
+{
+  const cs2 = readFileSync("src/screens/Caisse.jsx", "utf8");
+  test("💸 le montant d'un versement se PRÉ-REMPLIT avec l'attendu (le tiroir, ou le solde du compte mobile choisi) tant qu'on n'a rien tapé ; il suit la source ; dès qu'on tape, la saisie compte ; vide quand il n'y a rien à verser ; le versement part avec ce montant",
+    /const montantAffiche = vers\.montantTouche \? vers\.montant : \(attenduVersement > 0 \? String\(attenduVersement\) : ""\);/.test(cs2)
+    && /value=\{montantAffiche\} data-montant-verse onChange=\{\(e\) => setVers\(\{ \.\.\.vers, montant: e\.target\.value, montantTouche: true \}\)\}/.test(cs2)
+    && /montant: "", montantTouche: false \}\)\}>/.test(cs2) && /\.\.\.vers, montant: montantAffiche, attendu: attenduVersement/.test(cs2));
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);

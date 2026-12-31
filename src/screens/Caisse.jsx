@@ -143,7 +143,7 @@ export function Caisse({ db, save, profile, detailTiroirInitial = false, cible =
   // « Si on a des pastilles mix/flooz, le versement se fera comment ? » — le
   // MÊME geste, avec une case de plus. Les espèces d'office : rien ne change
   // pour qui n'y touche pas.
-  const [vers, setVers] = useState({ montant: "", source: SOURCE_ESPECES, destination: destinationDefaut, banque: "", bordereau: "", note: "" });
+  const [vers, setVers] = useState({ montant: "", montantTouche: false, source: SOURCE_ESPECES, destination: destinationDefaut, banque: "", bordereau: "", note: "" });
   // ➕ Le formulaire de versement est fermé d'office (FormulaireRepliable,
   // 06/10/2026) ; les carrés de la caisse et la liste des versements restent
   // visibles. Il se replie après un versement enregistré.
@@ -172,23 +172,27 @@ export function Caisse({ db, save, profile, detailTiroirInitial = false, cible =
   // affiché par LE composant commun d'archivage (10 lignes, archives).
   const historiqueVersements = resume ? boutiquesResume.flatMap((b) => versementsDe(db, b)).filter((d) => !periode || (String(d.date).slice(0, 10) >= periode.du && String(d.date).slice(0, 10) <= periode.au)) : [];
   const mesVersements = versementsDe(db, boutique);
+  // 💸 LE MONTANT SE PRÉ-REMPLIT (30/12/2026, Timo : « pour faire un versement, que le montant à verser se pré-remplisse
+  // automatiquement ») : le montant ATTENDU (le tiroir, ou le solde du compte mobile choisi) tant qu'on n'a rien tapé ;
+  // il suit la source choisie ; dès qu'on tape, c'est la saisie qui compte. Égal à l'attendu : aucune note à justifier.
+  const montantAffiche = vers.montantTouche ? vers.montant : (attenduVersement > 0 ? String(attenduVersement) : "");
   const verser = async () => {
     if (refuserSaufRoles(profile, ROLES_VERSEMENT, "Verser les fonds")) return;
     if (bloquerSiLecture(db, profile)) return;
     if (!destinations.includes(vers.destination)) { uAlert("Cette destination n'est pas disponible dans l'espace regardé."); return; }
-    const r = construireVersement(profile, { boutique, ...vers, attendu: attenduVersement });
+    const r = construireVersement(profile, { boutique, ...vers, montant: montantAffiche, attendu: attenduVersement });
     if (r.refus) { uAlert(r.refus); return; }
     const interne = vers.destination === DEST_TIROIR;
     const depuis = mobileChoisi ? `du compte ${mobileChoisi.court} de ${libelleCaisse(boutique)}` : `de ${libelleCaisse(boutique)}`;
-    if (!await uConfirm(`Enregistrer le versement de ${fmt(Number(vers.montant))} ${depuis} → ${libelleDestination(r.versement)} ?\n\n${interne
+    if (!await uConfirm(`Enregistrer le versement de ${fmt(Number(montantAffiche))} ${depuis} → ${libelleDestination(r.versement)} ?\n\n${interne
       ? "L'argent quitte le compte mobile et entre dans le tiroir : aucune validation n'est demandée, et la clôture du soir le verra."
       : `Il restera « en attente » jusqu'à sa validation par ${vers.destination === DEST_COMPTABLE ? "le comptable" : "le DG"}.`}`)) return;
     save({
       ...db,
       depenses: [r.sortie, ...(r.entree ? [r.entree] : []), ...(db.depenses || [])],
       messages: [...messagesVersement(db, profile, r.sortie), ...(db.messages || [])],
-    }, `Versement de fonds ${fmt(Number(vers.montant))} : ${libelleCaisse(boutique)} → ${libelleDestination(r.versement)} (par ${profile.nom})`);
-    setVers({ montant: "", source: SOURCE_ESPECES, destination: destinationDefaut, banque: "", bordereau: "", note: "" });
+    }, `Versement de fonds ${fmt(Number(montantAffiche))} : ${libelleCaisse(boutique)} → ${libelleDestination(r.versement)} (par ${profile.nom})`);
+    setVers({ montant: "", montantTouche: false, source: SOURCE_ESPECES, destination: destinationDefaut, banque: "", bordereau: "", note: "" });
     setVersementOuvert(false);
     uAlert(interne ? "Retrait enregistré : l'argent est passé du compte mobile au tiroir." : "Versement enregistré — en attente de validation.");
   };
@@ -632,7 +636,7 @@ export function Caisse({ db, save, profile, detailTiroirInitial = false, cible =
             {mobiles.some((m) => m.mouvements > 0 || m.numero) && (
               <Field label="D'où part l'argent ?">
                 <select className={inputCls} value={vers.source} data-choix="source-versement"
-                  onChange={(e) => setVers({ ...vers, source: e.target.value, destination: destinationDefaut, banque: "", bordereau: "", note: "" })}>
+                  onChange={(e) => setVers({ ...vers, source: e.target.value, destination: destinationDefaut, banque: "", bordereau: "", note: "", montant: "", montantTouche: false })}>
                   <option value={SOURCE_ESPECES}>Le tiroir (espèces) — {fmt(aVerser.aVerser)}</option>
                   {mobiles.filter((m) => m.mouvements > 0 || m.numero).map((m) => (
                     <option key={m.moyen} value={m.moyen}>📱 {m.court} — {fmt(m.solde)}</option>
@@ -640,7 +644,7 @@ export function Caisse({ db, save, profile, detailTiroirInitial = false, cible =
                 </select>
               </Field>
             )}
-            <Field label="Montant versé (F)"><input type="number" inputMode="numeric" className={inputCls} value={vers.montant} onChange={(e) => setVers({ ...vers, montant: e.target.value })} /></Field>
+            <Field label="Montant versé (F)"><input type="number" inputMode="numeric" className={inputCls} value={montantAffiche} data-montant-verse onChange={(e) => setVers({ ...vers, montant: e.target.value, montantTouche: true })} /></Field>
             <Field label="Destination">
               <select className={inputCls} value={vers.destination} onChange={(e) => setVers({ ...vers, destination: e.target.value })}>
                 {destinations.map((d) => <option key={d} value={d}>{d}</option>)}
@@ -669,7 +673,7 @@ export function Caisse({ db, save, profile, detailTiroirInitial = false, cible =
             )}
             {/* Timo (09/09/2026) : la Note n'apparaît que si le montant versé
                 diffère du montant attendu — avec, en rouge, la raison à donner. */}
-            {vers.montant !== "" && montantDifferent(vers.montant, attenduVersement) && (
+            {montantAffiche !== "" && montantDifferent(montantAffiche, attenduVersement) && (
               <div className="sm:col-span-2 lg:col-span-4">
                 <div className="text-sm font-bold text-red-600 mb-1">⚠ {messageJustification(attenduVersement)}</div>
                 <Field label="Note (justification)"><input className={inputCls} value={vers.note} onChange={(e) => setVers({ ...vers, note: e.target.value })} /></Field>
