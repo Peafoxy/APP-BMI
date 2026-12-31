@@ -6,7 +6,7 @@
 // ============================================================
 import { phraseRappelProforma } from "../lib/rappelProforma";
 import { useCible, useCibleBoutique } from "../components/cibleEcran";
-import { useState, useEffect, Fragment } from "react";
+import { useState, useEffect, useRef, useMemo, Fragment } from "react";
 import { maintenantISO } from "../lib/horloge";
 // 🔔 Prévenir le client quand l'article attendu arrive (05/12/2026).
 import { AttentesArticles } from "../components/AttentesArticles";
@@ -2084,6 +2084,161 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
   const nomsGeneral = enGeneral ? boutiquesVisibles(db, profile, [...boutiquesVente(db), ...(db.boutiques || []).filter((b) => b.terrain)]).map((b) => b.nom) : [];
   const formationRegardee = enGeneral ? afficheChiffresFormation(db, profile) : false;
 
+  // ⚡ 31/12/2026 (Timo : « quand on saisit dans un champ, que ce qu'on saisit
+  // apparaisse instantanément ») : les lignes de la liste ne se reconstruisent
+  // QUE si ce qui les concerne change (la base, la boutique, la recherche, la
+  // période, le moyen de paiement, la ligne dépliée) — plus à chaque chiffre
+  // tapé dans le panier. Les boutons d'une ligne appellent TOUJOURS la version à
+  // jour de leur fonction (`dernierGeste`), jamais celle du dernier affichage de
+  // la liste : aucun état périmé possible.
+  const dernierGeste = useRef({});
+  dernierGeste.current = { ajouterClientAVente, envoyerRecuLigne, ouvrirBons, ouvrirEchange, ouvrirReprise, ouvrirRetour, supprimerVente, transformerEnDevis, verserVente, remiseApresVente, onTransformerEnDevis };
+  const cleBornes = bornesPeriode ? `${bornesPeriode[0]}|${bornesPeriode[1]}` : "";
+  const lignesTableau = useMemo(() => {
+    const ajouterClientAVente = (...a) => dernierGeste.current.ajouterClientAVente(...a);
+    const envoyerRecuLigne = (...a) => dernierGeste.current.envoyerRecuLigne(...a);
+    const ouvrirBons = (...a) => dernierGeste.current.ouvrirBons(...a);
+    const ouvrirEchange = (...a) => dernierGeste.current.ouvrirEchange(...a);
+    const ouvrirReprise = (...a) => dernierGeste.current.ouvrirReprise(...a);
+    const ouvrirRetour = (...a) => dernierGeste.current.ouvrirRetour(...a);
+    const supprimerVente = (...a) => dernierGeste.current.supprimerVente(...a);
+    const transformerEnDevis = (...a) => dernierGeste.current.transformerEnDevis(...a);
+    const verserVente = (...a) => dernierGeste.current.verserVente(...a);
+    const remiseApresVente = (...a) => dernierGeste.current.remiseApresVente(...a);
+    const onTransformerEnDevis = dernierGeste.current.onTransformerEnDevis ? (...a) => dernierGeste.current.onTransformerEnDevis(...a) : undefined;
+    return (lignesAvecBandes.map(({ vente: v, i, bande: b }) => b ? (
+              /* 💸 La bande noire d'un versement, et ce qui s'est vendu depuis le précédent. */
+              <tr key={`bande-${b.id}`} data-bande-versement>
+                <td colSpan={10} className="px-3 py-2 bg-slate-900 text-white border-y-2 border-slate-900">
+                  <div className="text-sm font-bold">
+                    💸 Versement du {dFR(b.date)}{b.heure ? ` à ${b.heure}` : ""} — {fmt(b.montant)} → {b.destination}
+                    <span className={`ml-2 text-xs font-semibold ${b.valide ? "text-green-300" : "text-amber-300"}`}>{b.valide ? "✅ validé" : "⏳ en attente"}</span>
+                    {b.par && <span className="ml-2 text-xs font-normal text-slate-300">· par {b.par}</span>}
+                  </div>
+                  <div data-bande-resume className="text-xs text-slate-200 mt-0.5">
+                    🛒 {b.premiere ? "Depuis le début" : "Depuis le versement précédent"} : {resumeBande(b, fmt)}
+                    <span className="text-slate-400"> — toutes les ventes, quels que soient les filtres</span>
+                  </div>
+                  {b.reglesEspeces > 0 && <div data-bande-dettes className="text-xs text-slate-200">➕ Dettes réglées en espèces : {fmt(b.reglesEspeces)}</div>}
+                  {b.chantier?.nb > 0 && <div data-bande-chantier className="text-xs text-amber-200">🏗 Devis encaissés dans la caisse {LIBELLE_CAISSE_CHANTIER} : {b.chantier.nb} vente{b.chantier.nb > 1 ? "s" : ""}, {fmt(b.chantier.montant)} — pas dans ce tiroir</div>}
+                </td>
+              </tr>
+            ) : (
+              <Fragment key={v.id}>
+              <tr data-ligne={v.id} data-ligne-vente={v.id} data-vente-grisee={ventesGrisees.has(v.id) ? "" : undefined} onClick={() => setVenteDepliee((d) => (d === v.id ? null : v.id))} className={`border-t border-slate-100 align-middle cursor-pointer ${classeLigneDepliable(venteDepliee === v.id, i, ventesGrisees.has(v.id) ? FOND_GRISE : "")}`} title={lignesVente(v).length > ARTICLES_VISIBLES ? (venteDepliee === v.id ? "Cliquer pour replier" : "Cliquer pour voir tous les articles") : undefined}>
+                <td data-vente-client className={`px-3 py-2 min-w-[150px] ${celluleFigee(fondLigneDepliable(venteDepliee === v.id, i, ventesGrisees.has(v.id) ? FOND_GRISE : ""), venteDepliee === v.id)}${texteGrise(v)}`}>{v.client && v.client !== "Client non renseigné" ? <div className="font-semibold text-slate-800">{v.client}</div> : <div className="text-slate-400">—</div>}{v.tel ? <div className="text-xs text-slate-500">{v.tel}</div> : null}</td>
+                <td className={`px-3 py-2 whitespace-nowrap${texteGrise(v)}`}><div className="font-semibold text-slate-800">{dFR(v.date)}</div>{v.heure && <div className="text-xs text-slate-400">{v.heure}</div>}</td>
+                <td className={`px-3 py-2 whitespace-nowrap font-mono text-xs text-slate-600${texteGrise(v)}`}>{numeroRecu(v)}{v.numero_avant_collision && <span title={`Renuméroté après collision hors ligne — le reçu papier remis au client porte le n° ${v.numero_avant_collision}`} className="ml-1 px-1 rounded bg-amber-100 text-amber-800 font-sans font-semibold">ex {v.numero_avant_collision}</span>}</td>
+                <td className={`px-3 py-2 min-w-[260px]${texteGrise(v)}`}><ArticlesVente v={v} deplie={venteDepliee === v.id} /></td>
+                <td className={`px-3 py-2 tabular-nums text-right${texteGrise(v)}`}>{qteVente(v)}</td>
+                <td className={`px-3 py-2 tabular-nums text-right whitespace-nowrap${texteGrise(v)}`}>{(() => {
+                  /* 09/10/2026 (Timo, « tout est bon ») : UN chiffre en gras par ce qui compte.
+                     Une vente reprise → le RESTE en gras, le total en normal ; une vente à crédit →
+                     le total en normal, de la couleur du mot « Crédit », et l'AVANCE en gras EN BAS
+                     (« avance : 0 F » s'il n'y en a pas). Une vente ordinaire garde son total en gras. */
+                  const repris = montantRepris(v);
+                  const reprisOrdinaire = montantReprisHorsEchange(v);
+                  // ✏️ 29/10/2026 : la remise après-vente baisse le reste à payer tout
+                  // comme une reprise, sans qu'aucun article ne revienne.
+                  const remiseApres = montantRemiseApresVente(v);
+                  const resteNet = Math.max(0, totalVente(v) - reprisOrdinaire - remiseApres);
+                  const avance = avanceDeVente(db, v);
+                  const credit = avance !== null;
+                  const classeTotal = credit ? "text-amber-800" : (repris > 0 || remiseApres > 0) ? "text-slate-700" : "font-bold text-slate-900";
+                  return <>
+                    <div data-vente-total className={classeTotal}>{fmt(totalVente(v))}</div>
+                    {v.remise ? <div className="text-xs text-red-600">−{fmt(v.remise)}{v.remise_pct ? ` · ${v.remise_pct} %` : ""}</div> : null}
+                    {remiseApres > 0 ? <div data-vente-remise-apres className="text-xs text-pink-700">✏️ remise après-vente : −{fmt(remiseApres)}</div> : null}
+                    {repris > 0 ? (
+                      /* 07/10/2026 : ce qui a été repris et la valeur restante de la facture.
+                         🔄 14/10/2026 (Timo : « l'échange a rendu 45 000… pourquoi −110 000 ? ») :
+                         un ÉCHANGE dit où est partie la valeur de l'article rendu — le nouveau
+                         reçu, et l'argent qui a bougé (le chiffre en gras). « reste » ne se dit
+                         que s'il y a eu une reprise ordinaire (ou une remise après-vente). */
+                      <div data-vente-reprise>
+                        {reprisOrdinaire > 0 ? <div className="text-xs text-amber-700">↩ repris : −{fmt(reprisOrdinaire)}</div> : null}
+                        {echangesDeLaVente(liste, v).map((e) => (
+                          <div key={e.ref} data-vente-echangee className="text-xs text-teal-700">
+                            <div>🔄 article rendu : {fmt(e.valeur)}</div>
+                            {e.numero ? <div>→ nouveau reçu {e.numero} : {fmt(e.total)}</div> : null}
+                            {e.rendu > 0 ? <div className="font-bold text-slate-900">rendu au client : {fmt(e.rendu)}</div>
+                              : e.paye > 0 ? <div className="font-bold text-slate-900">payé en plus : {fmt(e.paye)}</div>
+                              : e.nouvelle ? <div>même valeur</div> : null}
+                          </div>
+                        ))}
+                        {reprisOrdinaire > 0 ? <div className="font-bold text-slate-900">reste : {fmt(resteNet)}</div> : null}
+                      </div>
+                    ) : null}
+                    {remiseApres > 0 && !(reprisOrdinaire > 0) ? <div className="font-bold text-slate-900">reste : {fmt(resteNet)}</div> : null}
+                    {Number(v.avoir_echange || 0) > 0 ? (
+                      /* 🔄 La vente née d'un échange : l'article rendu en a payé une part. */
+                      <div data-vente-avoir title={`Échange du reçu ${v.echange_de?.numero || ""}`}><div className="text-xs text-teal-700">🔄 avoir {v.echange_de?.numero || ""} : −{fmt(v.avoir_echange)}</div><div className="font-bold text-slate-900">payé : {fmt(Math.max(0, totalVente(v) - Number(v.avoir_echange || 0)))}</div></div>
+                    ) : null}
+                    {credit ? <div data-vente-avance className="font-bold text-slate-900">avance : {fmt(avance)}</div> : null}
+                  </>;
+                })()}</td>
+                <td className={`px-3 py-2 whitespace-nowrap${texteGrise(v)}`}><PastillePaiement paiement={v.paiement} />{v.caisse && v.caisse !== v.boutique && <div data-vente-caisse className="text-[11px] font-semibold text-amber-700 mt-0.5">caisse {libelleCaisse(v.caisse)}</div>}{estDepotChantier(v) && <div data-vente-depot className="text-[11px] font-semibold text-violet-700 mt-0.5">🏗 dépôt — pas une vente</div>}{(() => {
+                  // 💸 L'argent de CETTE vente remis au DG (Timo, 09/10/2026) : la trace se lit sous le paiement.
+                  const e = etatVersementOrigine(db, versementDeVente(db, v.id));
+                  // 09/10/2026 (Timo, « afficher juste versée… dès qu'on clique, le reste apparaît ») :
+                  // un mot court, le détail seulement sur la ligne dépliée — la colonne reste étroite
+                  // et « Reste à payer » se lit juste à côté du mode de paiement.
+                  // ⚠ Le détail ne doit JAMAIS élargir la colonne (Timo : « les colonnes ne doivent pas
+                  // bouger, c'est la ligne qui doit s'agrandir ») : `w-0 min-w-full` lui donne la largeur
+                  // de la cellule sans la pousser, `whitespace-normal` le fait passer à la ligne.
+                  const deplie = venteDepliee === v.id;
+                  if (e) return <div data-vente-versee title={e.texte} className={`text-[11px] font-semibold mt-0.5 ${e.valide ? "text-green-700" : "text-amber-700"}`}>💸 versée{deplie ? <div data-vente-versee-detail className="font-normal whitespace-normal w-0 min-w-full">{e.texte}</div> : null}</div>;
+                  const g = venteVersable(v) ? versementGeneralDe(v) : null;
+                  const mention = g ? mentionVersementGeneral(g) : "";
+                  return g ? <div data-vente-dans-versement title={mention} className="text-[11px] text-slate-400 mt-0.5">dans un versement{deplie ? <div data-vente-dans-versement-detail className="whitespace-normal w-0 min-w-full">{mention.replace(/^dans le versement /, "")}</div> : null}</div> : null;
+                })()}</td>
+                <td data-vente-reste className={`px-3 py-2 tabular-nums text-right whitespace-nowrap${texteGrise(v)}`}>{(() => {
+                  // Le reste d'AUJOURD'HUI sur SA dette (« b oui ») ; comptant → « — » (« a oui »).
+                  const r = resteAPayerVente(db, v);
+                  return r === null ? <span className="text-slate-300">—</span>
+                    : r > 0 ? <span className="font-bold text-red-600">{fmt(r)}</span>
+                    : <span className="text-xs font-semibold text-green-700">✅ Soldée</span>;
+                })()}</td>
+                <td className={`px-3 py-2 w-full text-slate-600${texteGrise(v)}`}>{v.commercial || <span className="text-slate-300">—</span>}</td>
+                <td className="px-3 py-2 whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
+                  {/* 22/11/2026 (Timo : « les ventes ont toujours les icônes ») : « À faire » = LE geste du moment, écrit en mots (🖨 Reçu), puis « ▸ Détail » qui ouvre TOUS les autres gestes en une grille de petits boutons. */}
+                  <div className="inline-flex flex-col items-end gap-1">
+                    <BoutonGeste data-geste-recu icone="🖨" nom="Reçu" teinte="bleu" onClick={() => imprimerRecuDeVente(db, v, infoBq(v.boutique), db.produits)} titre={estVenteACredit(v) ? "Imprimer le reçu de la dette (reçu de dette, de versement ou définitif)" : "Imprimer le reçu"} />
+                    {(() => {
+                      // ✓✓ Le dernier message parti du numéro BMI pour cette ligne,
+                      // et où il en est (lib/suiviEnvoi.js, 26/09/2026).
+                      const e = dernierEnvoiPour(db.messages, { vente_id: v.id });
+                      return e ? <span data-suivi-envoi className="text-xs font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap bg-white text-slate-600 border-slate-200">📲 n° BMI<CochesEnvoi statut={e.wa_statut} /></span> : null;
+                    })()}
+                    <button type="button" data-detail-vente-bouton onClick={() => setVenteDepliee((d) => (d === v.id ? null : v.id))} className="text-[11px] font-bold text-blue-700">{venteDepliee === v.id ? "▾ Détail" : "▸ Détail"}</button>
+                  </div>
+                </td>
+              </tr>
+              {venteDepliee === v.id && (
+                <tr data-detail-vente className="bg-sky-50">
+                  <td colSpan={10} className="px-3 py-2 shadow-[inset_6px_0_0_0_var(--color-sky-700)] border-b-[3px] border-slate-400">
+                    {/* 📱 Timo (23/11/2026) : sur téléphone le tableau défile de côté et ses boutons partaient sous la colonne figée (« erser », « primer ») : le bloc reste collé à gauche, à la largeur de l'écran. */}
+                    <div data-gestes-vente-cadre className="max-w-full" style={{ position: "sticky", left: 8, width: "calc(100vw - 4rem)" }}>
+                    <GrilleGestes data-gestes-vente>
+                      <BoutonGeste envoi data-geste-whatsapp icone={<IconeWhatsApp />} nom="Reçu WhatsApp" teinte="vert" onClick={() => envoyerRecuLigne(v)} titre="Envoyer le reçu par WhatsApp (du numéro BMI)" />
+                      {bonsDeVente(v).length > 0 && <BoutonGeste icone="🧾" nom="Bons" teinte="gris" onClick={() => ouvrirBons(v)} titre="🧾 Bon de reprise / bon de retour / reçu d'un échange : imprimer ou envoyer par WhatsApp" />}
+                      {peutVerserVente(v) && <BoutonGeste icone="💸" nom="Verser" teinte="vert" onClick={() => verserVente(v)} titre="💸 Verser : l'argent de cette vente est remis au DG, à la BANQUE ou au comptable (sans bande noire)" />}
+                      {peutTransformerEnDevis(v) && onTransformerEnDevis && <BoutonGeste icone="📋" nom="En devis" teinte="violet" onClick={() => transformerEnDevis(v)} titre="📋 Devis : reprendre cette vente pour en faire un devis d'installation" />}
+                      {ROLES_RETOUR_GARANTIE.includes(profile.role) && <BoutonGeste icone="🔁" nom="Retour garantie" teinte="ambre" onClick={() => ouvrirRetour(v)} titre="🔁 Retour : échange sous garantie, sortie de stock SANS vente ni facturation (ou frais partiels)" />}
+                      {peutEchanger(profile) && lignesReprenables(v).length > 0 && !v.depot_chantier && !v.travaux_id && <BoutonGeste data-bouton-echange icone="🔄" nom="Échanger" teinte="vert" onClick={() => ouvrirEchange(v)} titre="🔄 Échanger : le client rend un article et en prend un autre — il paie la différence, ou BMI la lui rend" />}
+                      {jeSuisPrincipal && lignesReprenables(v).length > 0 && <BoutonGeste icone="↩" nom="Reprise BMI" teinte="orange" onClick={() => ouvrirReprise(v)} titre="↩ Reprise de l'article par BMI : le client ne le prend pas — retour au stock, argent rendu ou dette réduite" />}
+                      {ROLES_REMISE_APRES_VENTE.includes(profile.role) && plafondRemiseApresVente(v) > 0 && <BoutonGeste data-bouton-remise-apres-vente icone="✏️" nom="Remise" teinte="rose" onClick={() => remiseApresVente(v)} titre="✏️ Remise après-vente : réduit le montant d'une vente déjà encaissée, sans article rendu — la dette diminue, ou l'argent est rendu" />}
+                      {["admin", "gerant"].includes(profile.role) && numeroManquant(v.tel) && <BoutonGeste data-bouton-ajouter-client icone="📞" nom="Ajouter le client" teinte="bleu" onClick={() => ajouterClientAVente(v)} titre="📞 Ajouter le nom et le numéro du client : le reçu pourra lui être envoyé — le total et la caisse ne changent pas" />}
+                      {profile.role === "admin" && <BoutonGeste icone="🗑" nom="Supprimer" teinte="rouge" onClick={() => supprimerVente(v)} titre="Supprimer cette vente" />}
+                    </GrilleGestes>
+                    </div>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
+            )));
+  }, [db, profile, boutique, venteDepliee, qListe, filtrePaiement, cleBornes]);
+
   // ⚠ Cloisonnement : aucune boutique de l'espace du compte connecté —
   // on n'affiche PAS le formulaire, plutôt que de le laisser écrire dans la
   // boutique de repli (voir boutiqueParDefaut dans lib/calculs.js).
@@ -2531,137 +2686,7 @@ export function Ventes({ db, save, profile, preRempli, onPreRempliConsomme, onTr
           </tr></thead>
           <tbody>
             {listeFiltree.length === 0 && <tr><td colSpan={10} className="px-4 py-6 text-center text-slate-400">{qListe ? "Aucune vente ne correspond à la recherche." : "Aucune vente pour l'instant."}</td></tr>}
-            {lignesAvecBandes.map(({ vente: v, i, bande: b }) => b ? (
-              /* 💸 La bande noire d'un versement, et ce qui s'est vendu depuis le précédent. */
-              <tr key={`bande-${b.id}`} data-bande-versement>
-                <td colSpan={10} className="px-3 py-2 bg-slate-900 text-white border-y-2 border-slate-900">
-                  <div className="text-sm font-bold">
-                    💸 Versement du {dFR(b.date)}{b.heure ? ` à ${b.heure}` : ""} — {fmt(b.montant)} → {b.destination}
-                    <span className={`ml-2 text-xs font-semibold ${b.valide ? "text-green-300" : "text-amber-300"}`}>{b.valide ? "✅ validé" : "⏳ en attente"}</span>
-                    {b.par && <span className="ml-2 text-xs font-normal text-slate-300">· par {b.par}</span>}
-                  </div>
-                  <div data-bande-resume className="text-xs text-slate-200 mt-0.5">
-                    🛒 {b.premiere ? "Depuis le début" : "Depuis le versement précédent"} : {resumeBande(b, fmt)}
-                    <span className="text-slate-400"> — toutes les ventes, quels que soient les filtres</span>
-                  </div>
-                  {b.reglesEspeces > 0 && <div data-bande-dettes className="text-xs text-slate-200">➕ Dettes réglées en espèces : {fmt(b.reglesEspeces)}</div>}
-                  {b.chantier?.nb > 0 && <div data-bande-chantier className="text-xs text-amber-200">🏗 Devis encaissés dans la caisse {LIBELLE_CAISSE_CHANTIER} : {b.chantier.nb} vente{b.chantier.nb > 1 ? "s" : ""}, {fmt(b.chantier.montant)} — pas dans ce tiroir</div>}
-                </td>
-              </tr>
-            ) : (
-              <Fragment key={v.id}>
-              <tr data-ligne={v.id} data-ligne-vente={v.id} data-vente-grisee={ventesGrisees.has(v.id) ? "" : undefined} onClick={() => setVenteDepliee((d) => (d === v.id ? null : v.id))} className={`border-t border-slate-100 align-middle cursor-pointer ${classeLigneDepliable(venteDepliee === v.id, i, ventesGrisees.has(v.id) ? FOND_GRISE : "")}`} title={lignesVente(v).length > ARTICLES_VISIBLES ? (venteDepliee === v.id ? "Cliquer pour replier" : "Cliquer pour voir tous les articles") : undefined}>
-                <td data-vente-client className={`px-3 py-2 min-w-[150px] ${celluleFigee(fondLigneDepliable(venteDepliee === v.id, i, ventesGrisees.has(v.id) ? FOND_GRISE : ""), venteDepliee === v.id)}${texteGrise(v)}`}>{v.client && v.client !== "Client non renseigné" ? <div className="font-semibold text-slate-800">{v.client}</div> : <div className="text-slate-400">—</div>}{v.tel ? <div className="text-xs text-slate-500">{v.tel}</div> : null}</td>
-                <td className={`px-3 py-2 whitespace-nowrap${texteGrise(v)}`}><div className="font-semibold text-slate-800">{dFR(v.date)}</div>{v.heure && <div className="text-xs text-slate-400">{v.heure}</div>}</td>
-                <td className={`px-3 py-2 whitespace-nowrap font-mono text-xs text-slate-600${texteGrise(v)}`}>{numeroRecu(v)}{v.numero_avant_collision && <span title={`Renuméroté après collision hors ligne — le reçu papier remis au client porte le n° ${v.numero_avant_collision}`} className="ml-1 px-1 rounded bg-amber-100 text-amber-800 font-sans font-semibold">ex {v.numero_avant_collision}</span>}</td>
-                <td className={`px-3 py-2 min-w-[260px]${texteGrise(v)}`}><ArticlesVente v={v} deplie={venteDepliee === v.id} /></td>
-                <td className={`px-3 py-2 tabular-nums text-right${texteGrise(v)}`}>{qteVente(v)}</td>
-                <td className={`px-3 py-2 tabular-nums text-right whitespace-nowrap${texteGrise(v)}`}>{(() => {
-                  /* 09/10/2026 (Timo, « tout est bon ») : UN chiffre en gras par ce qui compte.
-                     Une vente reprise → le RESTE en gras, le total en normal ; une vente à crédit →
-                     le total en normal, de la couleur du mot « Crédit », et l'AVANCE en gras EN BAS
-                     (« avance : 0 F » s'il n'y en a pas). Une vente ordinaire garde son total en gras. */
-                  const repris = montantRepris(v);
-                  const reprisOrdinaire = montantReprisHorsEchange(v);
-                  // ✏️ 29/10/2026 : la remise après-vente baisse le reste à payer tout
-                  // comme une reprise, sans qu'aucun article ne revienne.
-                  const remiseApres = montantRemiseApresVente(v);
-                  const resteNet = Math.max(0, totalVente(v) - reprisOrdinaire - remiseApres);
-                  const avance = avanceDeVente(db, v);
-                  const credit = avance !== null;
-                  const classeTotal = credit ? "text-amber-800" : (repris > 0 || remiseApres > 0) ? "text-slate-700" : "font-bold text-slate-900";
-                  return <>
-                    <div data-vente-total className={classeTotal}>{fmt(totalVente(v))}</div>
-                    {v.remise ? <div className="text-xs text-red-600">−{fmt(v.remise)}{v.remise_pct ? ` · ${v.remise_pct} %` : ""}</div> : null}
-                    {remiseApres > 0 ? <div data-vente-remise-apres className="text-xs text-pink-700">✏️ remise après-vente : −{fmt(remiseApres)}</div> : null}
-                    {repris > 0 ? (
-                      /* 07/10/2026 : ce qui a été repris et la valeur restante de la facture.
-                         🔄 14/10/2026 (Timo : « l'échange a rendu 45 000… pourquoi −110 000 ? ») :
-                         un ÉCHANGE dit où est partie la valeur de l'article rendu — le nouveau
-                         reçu, et l'argent qui a bougé (le chiffre en gras). « reste » ne se dit
-                         que s'il y a eu une reprise ordinaire (ou une remise après-vente). */
-                      <div data-vente-reprise>
-                        {reprisOrdinaire > 0 ? <div className="text-xs text-amber-700">↩ repris : −{fmt(reprisOrdinaire)}</div> : null}
-                        {echangesDeLaVente(liste, v).map((e) => (
-                          <div key={e.ref} data-vente-echangee className="text-xs text-teal-700">
-                            <div>🔄 article rendu : {fmt(e.valeur)}</div>
-                            {e.numero ? <div>→ nouveau reçu {e.numero} : {fmt(e.total)}</div> : null}
-                            {e.rendu > 0 ? <div className="font-bold text-slate-900">rendu au client : {fmt(e.rendu)}</div>
-                              : e.paye > 0 ? <div className="font-bold text-slate-900">payé en plus : {fmt(e.paye)}</div>
-                              : e.nouvelle ? <div>même valeur</div> : null}
-                          </div>
-                        ))}
-                        {reprisOrdinaire > 0 ? <div className="font-bold text-slate-900">reste : {fmt(resteNet)}</div> : null}
-                      </div>
-                    ) : null}
-                    {remiseApres > 0 && !(reprisOrdinaire > 0) ? <div className="font-bold text-slate-900">reste : {fmt(resteNet)}</div> : null}
-                    {Number(v.avoir_echange || 0) > 0 ? (
-                      /* 🔄 La vente née d'un échange : l'article rendu en a payé une part. */
-                      <div data-vente-avoir title={`Échange du reçu ${v.echange_de?.numero || ""}`}><div className="text-xs text-teal-700">🔄 avoir {v.echange_de?.numero || ""} : −{fmt(v.avoir_echange)}</div><div className="font-bold text-slate-900">payé : {fmt(Math.max(0, totalVente(v) - Number(v.avoir_echange || 0)))}</div></div>
-                    ) : null}
-                    {credit ? <div data-vente-avance className="font-bold text-slate-900">avance : {fmt(avance)}</div> : null}
-                  </>;
-                })()}</td>
-                <td className={`px-3 py-2 whitespace-nowrap${texteGrise(v)}`}><PastillePaiement paiement={v.paiement} />{v.caisse && v.caisse !== v.boutique && <div data-vente-caisse className="text-[11px] font-semibold text-amber-700 mt-0.5">caisse {libelleCaisse(v.caisse)}</div>}{estDepotChantier(v) && <div data-vente-depot className="text-[11px] font-semibold text-violet-700 mt-0.5">🏗 dépôt — pas une vente</div>}{(() => {
-                  // 💸 L'argent de CETTE vente remis au DG (Timo, 09/10/2026) : la trace se lit sous le paiement.
-                  const e = etatVersementOrigine(db, versementDeVente(db, v.id));
-                  // 09/10/2026 (Timo, « afficher juste versée… dès qu'on clique, le reste apparaît ») :
-                  // un mot court, le détail seulement sur la ligne dépliée — la colonne reste étroite
-                  // et « Reste à payer » se lit juste à côté du mode de paiement.
-                  // ⚠ Le détail ne doit JAMAIS élargir la colonne (Timo : « les colonnes ne doivent pas
-                  // bouger, c'est la ligne qui doit s'agrandir ») : `w-0 min-w-full` lui donne la largeur
-                  // de la cellule sans la pousser, `whitespace-normal` le fait passer à la ligne.
-                  const deplie = venteDepliee === v.id;
-                  if (e) return <div data-vente-versee title={e.texte} className={`text-[11px] font-semibold mt-0.5 ${e.valide ? "text-green-700" : "text-amber-700"}`}>💸 versée{deplie ? <div data-vente-versee-detail className="font-normal whitespace-normal w-0 min-w-full">{e.texte}</div> : null}</div>;
-                  const g = venteVersable(v) ? versementGeneralDe(v) : null;
-                  const mention = g ? mentionVersementGeneral(g) : "";
-                  return g ? <div data-vente-dans-versement title={mention} className="text-[11px] text-slate-400 mt-0.5">dans un versement{deplie ? <div data-vente-dans-versement-detail className="whitespace-normal w-0 min-w-full">{mention.replace(/^dans le versement /, "")}</div> : null}</div> : null;
-                })()}</td>
-                <td data-vente-reste className={`px-3 py-2 tabular-nums text-right whitespace-nowrap${texteGrise(v)}`}>{(() => {
-                  // Le reste d'AUJOURD'HUI sur SA dette (« b oui ») ; comptant → « — » (« a oui »).
-                  const r = resteAPayerVente(db, v);
-                  return r === null ? <span className="text-slate-300">—</span>
-                    : r > 0 ? <span className="font-bold text-red-600">{fmt(r)}</span>
-                    : <span className="text-xs font-semibold text-green-700">✅ Soldée</span>;
-                })()}</td>
-                <td className={`px-3 py-2 w-full text-slate-600${texteGrise(v)}`}>{v.commercial || <span className="text-slate-300">—</span>}</td>
-                <td className="px-3 py-2 whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
-                  {/* 22/11/2026 (Timo : « les ventes ont toujours les icônes ») : « À faire » = LE geste du moment, écrit en mots (🖨 Reçu), puis « ▸ Détail » qui ouvre TOUS les autres gestes en une grille de petits boutons. */}
-                  <div className="inline-flex flex-col items-end gap-1">
-                    <BoutonGeste data-geste-recu icone="🖨" nom="Reçu" teinte="bleu" onClick={() => imprimerRecuDeVente(db, v, infoBq(v.boutique), db.produits)} titre={estVenteACredit(v) ? "Imprimer le reçu de la dette (reçu de dette, de versement ou définitif)" : "Imprimer le reçu"} />
-                    {(() => {
-                      // ✓✓ Le dernier message parti du numéro BMI pour cette ligne,
-                      // et où il en est (lib/suiviEnvoi.js, 26/09/2026).
-                      const e = dernierEnvoiPour(db.messages, { vente_id: v.id });
-                      return e ? <span data-suivi-envoi className="text-xs font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap bg-white text-slate-600 border-slate-200">📲 n° BMI<CochesEnvoi statut={e.wa_statut} /></span> : null;
-                    })()}
-                    <button type="button" data-detail-vente-bouton onClick={() => setVenteDepliee((d) => (d === v.id ? null : v.id))} className="text-[11px] font-bold text-blue-700">{venteDepliee === v.id ? "▾ Détail" : "▸ Détail"}</button>
-                  </div>
-                </td>
-              </tr>
-              {venteDepliee === v.id && (
-                <tr data-detail-vente className="bg-sky-50">
-                  <td colSpan={10} className="px-3 py-2 shadow-[inset_6px_0_0_0_var(--color-sky-700)] border-b-[3px] border-slate-400">
-                    {/* 📱 Timo (23/11/2026) : sur téléphone le tableau défile de côté et ses boutons partaient sous la colonne figée (« erser », « primer ») : le bloc reste collé à gauche, à la largeur de l'écran. */}
-                    <div data-gestes-vente-cadre className="max-w-full" style={{ position: "sticky", left: 8, width: "calc(100vw - 4rem)" }}>
-                    <GrilleGestes data-gestes-vente>
-                      <BoutonGeste envoi data-geste-whatsapp icone={<IconeWhatsApp />} nom="Reçu WhatsApp" teinte="vert" onClick={() => envoyerRecuLigne(v)} titre="Envoyer le reçu par WhatsApp (du numéro BMI)" />
-                      {bonsDeVente(v).length > 0 && <BoutonGeste icone="🧾" nom="Bons" teinte="gris" onClick={() => ouvrirBons(v)} titre="🧾 Bon de reprise / bon de retour / reçu d'un échange : imprimer ou envoyer par WhatsApp" />}
-                      {peutVerserVente(v) && <BoutonGeste icone="💸" nom="Verser" teinte="vert" onClick={() => verserVente(v)} titre="💸 Verser : l'argent de cette vente est remis au DG, à la BANQUE ou au comptable (sans bande noire)" />}
-                      {peutTransformerEnDevis(v) && onTransformerEnDevis && <BoutonGeste icone="📋" nom="En devis" teinte="violet" onClick={() => transformerEnDevis(v)} titre="📋 Devis : reprendre cette vente pour en faire un devis d'installation" />}
-                      {ROLES_RETOUR_GARANTIE.includes(profile.role) && <BoutonGeste icone="🔁" nom="Retour garantie" teinte="ambre" onClick={() => ouvrirRetour(v)} titre="🔁 Retour : échange sous garantie, sortie de stock SANS vente ni facturation (ou frais partiels)" />}
-                      {peutEchanger(profile) && lignesReprenables(v).length > 0 && !v.depot_chantier && !v.travaux_id && <BoutonGeste data-bouton-echange icone="🔄" nom="Échanger" teinte="vert" onClick={() => ouvrirEchange(v)} titre="🔄 Échanger : le client rend un article et en prend un autre — il paie la différence, ou BMI la lui rend" />}
-                      {jeSuisPrincipal && lignesReprenables(v).length > 0 && <BoutonGeste icone="↩" nom="Reprise BMI" teinte="orange" onClick={() => ouvrirReprise(v)} titre="↩ Reprise de l'article par BMI : le client ne le prend pas — retour au stock, argent rendu ou dette réduite" />}
-                      {ROLES_REMISE_APRES_VENTE.includes(profile.role) && plafondRemiseApresVente(v) > 0 && <BoutonGeste data-bouton-remise-apres-vente icone="✏️" nom="Remise" teinte="rose" onClick={() => remiseApresVente(v)} titre="✏️ Remise après-vente : réduit le montant d'une vente déjà encaissée, sans article rendu — la dette diminue, ou l'argent est rendu" />}
-                      {["admin", "gerant"].includes(profile.role) && numeroManquant(v.tel) && <BoutonGeste data-bouton-ajouter-client icone="📞" nom="Ajouter le client" teinte="bleu" onClick={() => ajouterClientAVente(v)} titre="📞 Ajouter le nom et le numéro du client : le reçu pourra lui être envoyé — le total et la caisse ne changent pas" />}
-                      {profile.role === "admin" && <BoutonGeste icone="🗑" nom="Supprimer" teinte="rouge" onClick={() => supprimerVente(v)} titre="Supprimer cette vente" />}
-                    </GrilleGestes>
-                    </div>
-                  </td>
-                </tr>
-              )}
-              </Fragment>
-            ))}
+            {lignesTableau}
           </tbody>
         </table>
         )}
