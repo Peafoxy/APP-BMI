@@ -105,7 +105,7 @@ export const CHAPITRE = {
       ["h3", "G. Mettre à jour l'application"],
       ["etapes", [
         { titre: "« 🔄 Nouvelle version prête »", texte: "La bande, en bas de l'écran, laisse travailler et donne le numéro de la version. Elle apparaît à l'ouverture, au retour sur l'application, ou au bout de 15 minutes." },
-        { titre: "« Mettre à jour »", texte: "L'application se recharge sur la nouvelle version. Ce qui attendait d'être envoyé reste sur l'appareil. ⚠ Un panier de 💰 Ventes ou de 🛒 Commandes en cours serait effacé : la bande le dit et demande confirmation." },
+        { titre: "« Mettre à jour »", texte: "L'application se recharge tout de suite sur la nouvelle version. En ligne, elle vide d'abord la copie du code gardée sur l'appareil (jamais vos données) et recharge depuis Internet, pour que la dernière version revienne à coup sûr, même si la page est restée ouverte très longtemps. Hors ligne, elle garde la copie locale. Ce qui attendait d'être envoyé reste sur l'appareil. ⚠ Un panier de 💰 Ventes ou de 🛒 Commandes en cours serait effacé : la bande le dit et demande confirmation." },
       ]],
       ["note", "La version en cours s'affiche en haut de l'écran : comparez-la avec celle annoncée pour savoir si l'appareil est à jour."],
     ]},

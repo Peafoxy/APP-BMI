@@ -49,6 +49,25 @@ const majSW = registerSW({
 // facile à manquer) — avec le NUMÉRO de la nouvelle version, récupéré sur le
 // réseau (jamais via le cache : version.json n'est volontairement PAS mis en
 // cache par le service worker, voir vite.config.js) pour être toujours juste.
+// Vide la copie du CODE gardée par l'appareil (le service worker et ses caches),
+// puis recharge. Les tuiles de la carte (`tuiles-carte`) et toutes les données
+// (IndexedDB, localStorage) restent. Chaque étape est bornée : un appareil qui ne
+// répond pas ne doit jamais empêcher le rechargement.
+async function appliquerEtRecharger() {
+  const borne = (p, ms) => Promise.race([Promise.resolve(p).catch(() => null), new Promise((ok) => setTimeout(ok, ms))]);
+  try {
+    if ("serviceWorker" in navigator) {
+      const regs = await borne(navigator.serviceWorker.getRegistrations(), 1500);
+      await borne(Promise.all((regs || []).map((r) => r.unregister())), 1500);
+    }
+    if (window.caches) {
+      const noms = await borne(caches.keys(), 1500);
+      await borne(Promise.all((noms || []).filter((n) => n !== "tuiles-carte").map((n) => caches.delete(n))), 2000);
+    }
+  } catch { /* on recharge quand même */ }
+  window.location.reload();
+}
+
 async function afficherFenetreMaj(recharger) {
   if (document.getElementById("bmi-maj")) return;
   let version = "";
@@ -103,6 +122,21 @@ async function afficherFenetreMaj(recharger) {
     btn.style.opacity = "0.6";
     btn.style.cursor = "wait";
     btn.textContent = "⏳ En cours…";
+    // 🔄 MISE À JOUR ET RECHARGEMENT EN MÊME TEMPS (Timo, 31/12/2026 : « la mise à
+    // jour inclut une fonction de recharge de la page simultanément »). Avant, le
+    // bouton demandait seulement à la nouvelle version de prendre la place de
+    // l'ancienne, puis rechargeait 3 s après. Quand cette demande se perdait (page
+    // ouverte très longtemps, appareil en veille, autre fenêtre), le rechargement
+    // était servi par l'ANCIENNE version : même version, même bandeau — reproduit
+    // dans un navigateur. Désormais, EN LIGNE : on vide la copie du code gardée sur
+    // l'appareil (jamais les données : elles vivent ailleurs) et on recharge tout de
+    // suite, depuis Internet — la version qui revient est forcément la dernière.
+    // HORS LIGNE : le chemin d'avant (on ne peut rien télécharger, la copie locale
+    // reste la seule version utilisable).
+    if (navigator.onLine !== false) {
+      appliquerEtRecharger();
+      return;
+    }
     recharger();
     // FILET : sur certains Android la bascule automatique ne se produit pas
     // (« la recharge ne marche pas, il faut actualiser la page »). Si rien
