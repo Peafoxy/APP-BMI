@@ -291,7 +291,7 @@ export function decisionAssistant({ fil, proprietaireId = "", actif = true, main
   for (let i = liste.length - 2; i >= 0; i--) {
     const m = liste[i];
     if (estMarqueRendu(m)) { precedent = m; break; }
-    if (m && !m.wa_entrant && !m.wa_systeme) { precedent = m; break; }
+    if (m && !m.wa_entrant && !m.wa_systeme && !estMessageAutomatique(m)) { precedent = m; break; }
   }
   if (!precedent) return { repondre: true, etape: null, pourquoi: "nouvelle conversation" };
   const t = Date.parse(maintenant || entrant.ts || "");
@@ -349,8 +349,33 @@ export function messageDepasse(fil, ligne) {
 // message de la personne passe seul. Ses propres lignes ne comptent pas.
 export function bmiAEcritApres(fil, ligne) {
   if (!ligne) return false;
-  return (Array.isArray(fil) ? fil : []).some((m) => m && !m.wa_entrant && !m.wa_systeme && m.canal !== "whatsapp_entete" && !estLigneAssistant(m) && m.id !== ligne.id && apres(m, ligne));
+  return (Array.isArray(fil) ? fil : []).some((m) => m && !m.wa_entrant && !m.wa_systeme && m.canal !== "whatsapp_entete" && !estLigneAssistant(m) && !estMessageAutomatique(m) && m.id !== ligne.id && apres(m, ligne));
 }
+
+// ---- 🤖 UN MESSAGE AUTOMATIQUE N'EST PAS UN MOT DE BMI POUR LE SILENCE (31/12/2026) ----
+// Timo (« limite le silence aux messages écrits par une personne ») : un reçu, un
+// bon, une campagne de vœux, un accès, un rappel envoyé tout seul ne sont PAS
+// une conversation — un client qui écrit ensuite une vraie question doit être
+// entendu par l'assistant, au lieu de rester sans réponse 24 h parce qu'un reçu
+// est parti la veille au soir. ⚠ Un devis, une proforma, une relance de devis ou
+// de dette, un mot envoyé à un prospect restent des messages de PERSONNES : la
+// réponse du client va à l'équipe, pas à l'assistant.
+export const MODELES_SANS_DISCUSSION = new Set([
+  "recu_vente", "recu_vente_detail", "recu_reglement", "recu_reservation", "recu_depot_chantier", "recu_pdf",
+  "bon_reprise", "bon_retour", "remise_apres_vente",
+  "espace", "espace_portail", "attestation_disponible",
+  "voeux_image", "offre_image", "mot_fidelite", "mot_fidelite_simple", "demande_avis", "suivi_installation",
+  "rappel_entretien", "rappel_installation", "rappel_rendez_vous", "rappel_rendez_vous_prive", "rappel_anniversaire", "rappel_confirmation_salaire",
+  "rappel_loyer_disponible", "rappel_proforma_expiration", "loyer_disponible", "relance_devis_expiration",
+  "virement_salaire", "virement_salaire_credit", "avancement_employe", "commission_due", "commission_payee", "prime_installation_payee",
+  "fonds_remis", "depense_rejetee4", "depense_validee", "tache_assignee", "tache_validee", "dotation_caisse", "dotation_caisse_recue",
+  "intervention_ouverte", "intervention_resolue", "installation_programmee", "installation_deplacee", "affectation_chantier", "changement_affectation",
+  "rendez_vous_equipe", "rendez_vous_modifie", "visite_client", "visite_chef", "nouveau_contact", "alerte_conseiller", "anniversaire_employe",
+  "lien_signature_pv", "avenant_reserves",
+]);
+export const estMessageAutomatique = (m) => !!m && !m.wa_telephone && (!!m.wa_acces || !!m.wa_campagne || MODELES_SANS_DISCUSSION.has(String(m.wa_modele || "")));
+// Un modèle envoyé par le serveur d'envoi compte comme « une personne a écrit » (repère) sauf ceux-là.
+export const modeleSansDiscussion = (nom) => MODELES_SANS_DISCUSSION.has(String(nom || ""));
 
 // ---- 📍 LE REPÈRE « BMI A ÉCRIT À CE NUMÉRO » POSÉ PAR LE SERVEUR (31/12/2026) ----
 // Timo, deux captures : un client remercie ou retourne ses vœux dix secondes
@@ -413,7 +438,7 @@ export function conversationIAEnCours(fil) {
     if (!m || m.wa_entrant || m.canal === "whatsapp_entete") continue;
     // 🤖 Rendue à l'assistant (21/10/2026) : c'est lui qui a la main.
     if (estMarqueRendu(m)) return true;
-    if (m.wa_systeme) continue;
+    if (m.wa_systeme || estMessageAutomatique(m)) continue;
     // 🤖 Une relance (17/10/2026) appartient à la conversation de l'IA, même
     // écrite par la phrase de repli.
     return !!(m.wa_assistant && (m.wa_assistant.ia || m.wa_assistant.relance) && m.wa_assistant.etape !== ETAPE_CONSEILLER);
@@ -677,7 +702,7 @@ export function attenteConseiller(fil) {
     if (!m || m.wa_entrant) continue;
     // 🤖 Rendue à l'assistant : le client n'attend plus personne.
     if (estMarqueRendu(m)) return null;
-    if (m.wa_systeme) continue;
+    if (m.wa_systeme || estMessageAutomatique(m)) continue;
     if (!estLigneAssistant(m)) return null;
     return m.wa_assistant.etape === ETAPE_CONSEILLER ? { depuis: String(m.ts || "") } : null;
   }

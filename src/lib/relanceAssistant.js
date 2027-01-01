@@ -31,7 +31,7 @@
 // le serveur (api/_relanceAssistant.js). Il ne connaît pas le réseau.
 // ⚠ Il est lu par le serveur tel quel : ses imports portent `.js`.
 // ============================================================
-import { estLigneAssistant, ETAPE_CONSEILLER, SIGNATURE_BMI, ligneAssistant, renduActif } from "./assistantWhatsapp.js";
+import { estLigneAssistant, estMessageAutomatique, ETAPE_CONSEILLER, SIGNATURE_BMI, ligneAssistant, renduActif } from "./assistantWhatsapp.js";
 import { estMessageWa } from "./whatsappConversations.js";
 import { messagesPourIA, ETAPE_IA, garderReponse, MAX_MESSAGES_MEMOIRE } from "./assistantIA.js";
 
@@ -124,7 +124,7 @@ export function relanceAFaire({ fil, maintenant, proprietaireId = "", sujet = tr
   if (age > HEURES_FENETRE_RELANCE * MS_H - MINUTES_MARGE_FENETRE * 60000) return { relancer: false, pourquoi: "la fenêtre de 24 h est (presque) fermée" };
   // Un EMPLOYÉ (réponse libre, modèle parti de l'application) a écrit dans
   // les dernières 24 h : la conversation est entre humains.
-  const employeRecent = liste.some((m) => !m.wa_entrant && !estSysteme(m) && !estLigneAssistant(m) && t - tsDe(m) < HEURES_FENETRE_RELANCE * MS_H);
+  const employeRecent = liste.some((m) => !m.wa_entrant && !estSysteme(m) && !estLigneAssistant(m) && !estMessageAutomatique(m) && t - tsDe(m) < HEURES_FENETRE_RELANCE * MS_H);
   if (employeRecent && !rendu) return { relancer: false, pourquoi: "un employé a écrit dans les dernières 24 h" };
   const apres = liste.slice(i + 1).filter((m) => !estSysteme(m));
   if (!apres.length) return { relancer: false, pourquoi: "l'assistant n'a pas répondu au dernier message" };

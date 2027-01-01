@@ -8896,10 +8896,29 @@ titre("90 🤫 L'ASSISTANT NE RÉPOND PAS À UN REMERCIEMENT NI APRÈS UN ENVOI 
   test("★★ la consigne autorise [SILENCE] pour une politesse seulement, jamais pour un bonjour ni une question ; `estSilenceIA` ne reconnaît que le mot seul",
     /\[SILENCE\]/.test(IA.consignePour({ client: null, nouvelle: false })) && /Jamais \[SILENCE\] pour un bonjour/.test(IA.consignePour({ client: null, nouvelle: false }))
     && IA.estSilenceIA("[SILENCE]") && IA.estSilenceIA(" [silence] ") && !IA.estSilenceIA("Très bien. [SILENCE]") && !IA.estSilenceIA("silence") && !IA.estSilenceIA(""));
-  // ── Le serveur d'envoi pose le repère APRÈS l'accord de WhatsApp, jamais avant ; et les campagnes écrivent par paquets de 5
   const WH = sansC(lire("api/whatsapp.js"));
+  // ── Seuls les mots de PERSONNES font taire l'assistant (31/12/2026, « limite le silence aux messages écrits par une personne »)
+  const recu = { id: "r1", canal: "whatsapp", wa_tel: CLE, ts: "2027-01-01T18:00:00.000Z", de_id: "u1", wa_modele: "recu_vente" };
+  const devisL = { id: "d1", canal: "whatsapp", wa_tel: CLE, ts: "2027-01-01T18:00:00.000Z", de_id: "u1", wa_modele: "devis_disponible" };
+  const libre = { id: "l1", canal: "whatsapp", wa_tel: CLE, ts: "2027-01-01T18:00:00.000Z", de_id: "u1", texte: "Bonjour, je vous appelle demain." };
+  const camp = { id: "c1", canal: "whatsapp", wa_tel: CLE, ts: "2027-01-01T18:00:00.000Z", de_id: "u1", wa_modele: "voeux_image", wa_campagne: "camp-x" };
+  const echoTel = { id: "t1", canal: "whatsapp", wa_tel: CLE, ts: "2027-01-01T18:00:00.000Z", de_id: "telephone-bmi-wa", wa_telephone: true, texte: "Ok" };
+  const acces = { id: "a1", canal: "whatsapp", wa_tel: CLE, ts: "2027-01-01T18:00:00.000Z", de_id: "u1", wa_acces: { client_id: "c" }, wa_modele: "espace" };
+  const question = { id: "q1", canal: "whatsapp", wa_tel: CLE, wa_entrant: true, ts: "2027-01-01T19:00:00.000Z", texte: "Vous installez aussi des portails ?" };
+  const dec = (ligneBmi) => AW.decisionAssistant({ fil: [ligneBmi, question], proprietaireId: "", actif: true, maintenant: question.ts });
+  test("★★★ un reçu, une campagne ou des accès envoyés tout seuls NE font PAS taire l'assistant (le client qui pose une vraie question est entendu) ; un devis, un mot écrit à la main, un écho du téléphone BMI, SI",
+    dec(recu).repondre === true && dec(camp).repondre === true && dec(acces).repondre === true
+    && dec(devisL).repondre === false && dec(libre).repondre === false && dec(echoTel).repondre === false
+    && AW.estMessageAutomatique(recu) && AW.estMessageAutomatique(camp) && AW.estMessageAutomatique(acces) && !AW.estMessageAutomatique(devisL) && !AW.estMessageAutomatique(libre) && !AW.estMessageAutomatique(echoTel)
+    && !AW.estMessageAutomatique({ wa_modele: "prise_de_contact" }) && !AW.estMessageAutomatique({ wa_modele: "relance_devis" }) && !AW.estMessageAutomatique({ wa_modele: "rappel_dette" }));
+  test("★★ pendant l'attente, un reçu parti entre-temps ne fait pas taire l'assistant ; un mot écrit à la main, si",
+    AW.bmiAEcritApres([recu, { ...question, ts: "2027-01-01T17:59:00.000Z" }], { ...question, ts: "2027-01-01T17:59:00.000Z" }) === false
+    && AW.bmiAEcritApres([libre, { ...question, ts: "2027-01-01T17:59:00.000Z" }], { ...question, ts: "2027-01-01T17:59:00.000Z" }) === true);
+  test("★★ le serveur d'envoi ne pose le repère que pour une réponse libre ou un modèle qui n'est pas automatique (devis, proforma, relances restent des mots de personnes)",
+    /if \(reponseLibre \|\| !modeleSansDiscussion\(nom\)\)/.test(WH) && AW.modeleSansDiscussion("recu_vente") && AW.modeleSansDiscussion("voeux_image") && !AW.modeleSansDiscussion("devis_disponible") && !AW.modeleSansDiscussion("proforma_pdf") && !AW.modeleSansDiscussion("rappel_dette") && !AW.modeleSansDiscussion("prise_de_contact"));
+  // ── Le serveur d'envoi pose le repère APRÈS l'accord de WhatsApp, jamais avant ; et les campagnes écrivent par paquets de 5
   test("★★ api/whatsapp.js pose le repère juste après l'accord de WhatsApp (jamais pour un refus), avant le rangement d'une note vocale",
-    /if \(!resultat\.ok\) \{[\s\S]*?\}\s*await marquerEnvoiBmi\(admin, cleConversation\(tel\), tel\);/.test(WH)
+    /if \(!resultat\.ok\) \{[\s\S]*?\}\s*if \(reponseLibre \|\| !modeleSansDiscussion\(nom\)\) await marquerEnvoiBmi\(admin, cleConversation\(tel\), tel\);/.test(WH)
     && WH.indexOf("await marquerEnvoiBmi(") > WH.indexOf("if (!resultat.ok)") && WH.indexOf("await marquerEnvoiBmi(") < WH.indexOf("rangerVocal(admin"));
   const EN90 = sansC(lire("api/whatsapp-entrant.js"));
   test("★★ le remerciement est écarté AVANT toute attente et tout appel ; le repère entre dans les TROIS lectures (première décision, après l'attente, juste avant l'envoi)",
