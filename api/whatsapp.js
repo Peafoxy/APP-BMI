@@ -34,6 +34,7 @@ import { MODELES, LANGUE_MODELES, critiqueModele, numeroWhatsApp, texteVariable,
 import { CANAL_WA, cleConversation, fenetre, filDeLaConversation, libelleFenetre, critiqueFichier, typeEnvoiFichier, TAILLE_MAX_ENVOI, estNoteVocale } from "../src/lib/whatsappConversations.js";
 // ⚠ La porte vers YCloud est écrite UNE fois (api/_ycloud.js) : l'assistant
 // du webhook envoie par la même — la clé et la lecture du refus y vivent.
+import { marquerEnvoiBmi } from "./_marqueEnvoi.js";
 import { configYCloud, envoyerYCloud, corpsTexte, televerserYCloud, corpsMedia, composantDocument, composantImage } from "./_ycloud.js";
 import { rangerVocal } from "./_vocauxStockes.js";
 import { enregistrerContactGoogle } from "./_contactGoogle.js";
@@ -204,6 +205,10 @@ export default async function handler(req, res) {
       // anglaise que Meta peut réécrire quand elle veut.
       return res.status(502).json({ error: resultat.motif, statut_whatsapp: resultat.statut_whatsapp, code_whatsapp: resultat.code_whatsapp });
     }
+    // 📍 Le serveur NOTE tout de suite que BMI vient d'écrire à ce numéro
+    // (31/12/2026) : l'assistant se tait pendant 24 h, même si la ligne du fil
+    // n'est écrite que plus tard par un navigateur (campagne de vœux).
+    await marquerEnvoiBmi(admin, cleConversation(tel), tel);
     // 🎤 LA NOTE VOCALE PARTIE SE RANGE 30 JOURS (21/10/2026, « AVEC l'espace
     // de fichiers privé de Supabase, il faut lancer pour 30 jours ») : APRÈS
     // l'accord de WhatsApp, jamais avant. Son chemin repart avec la réponse,

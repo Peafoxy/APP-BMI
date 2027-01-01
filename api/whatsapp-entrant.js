@@ -28,16 +28,17 @@ import { estSupprime } from "../src/lib/corbeille.js";
 import { rechercheGoogleAFaire, traceContactAuto } from "../src/lib/contactGoogle.js";
 import { chercherNomGoogle } from "./_contactGoogle.js";
 import { lireConversation } from "./_tables.js";
+import { lireFiche } from "./_marqueEnvoi.js";
 import { numeroComparable } from "../src/lib/identiteClient.js";
 import { estCompteFormation } from "../src/lib/espace.js";
 import { numeroWhatsApp, conseillersAlerte, critiqueNumeroAlerte, variablesAlerte, LANGUE_MODELES } from "../src/lib/whatsappModeles.js";
 // 🤖 L'assistant (24/09/2026) : la règle vit dans lib/assistantWhatsapp.js,
 // ce fichier ne fait que l'appeler, envoyer, et écrire ce qui est parti.
-import { decisionAssistant, reponseAssistant, ligneAssistant, articlesPourAssistant, construireDemandeDevis, assistantActif, interpreterEntree, conversationIAEnCours, ETAPE_MENU, ETAPE_PRODUIT, ATTENTE_GROUPEMENT_MS, messageDepasse, filPourReponse, bmiAEcritApres } from "../src/lib/assistantWhatsapp.js";
+import { decisionAssistant, reponseAssistant, ligneAssistant, articlesPourAssistant, construireDemandeDevis, assistantActif, interpreterEntree, conversationIAEnCours, ETAPE_MENU, ETAPE_PRODUIT, ATTENTE_GROUPEMENT_MS, messageDepasse, filPourReponse, bmiAEcritApres , avecRepere, estSimpleRemerciement} from "../src/lib/assistantWhatsapp.js";
 // 🤖 Niveau 3 (24/09/2026, « Lance avec ces trois réponses ») : l'assistant
 // qui DISCUTE. La règle (consigne, outils, juge) vit dans lib/assistantIA.js,
 // la porte réseau dans api/_assistantIA.js ; le menu reste le repli.
-import { consignePour, messagesPourIA, executerOutil, converserAvecJuge, reponseDepuisIA, REPONSE_REPRISE_IA, ETAPE_IA, conversationNouvelle, modeAssistant, demandeDevisIA, derniereEstimation, domainesPourIA, memoAssistant, dejaPresente } from "../src/lib/assistantIA.js";
+import { consignePour, messagesPourIA, executerOutil, converserAvecJuge, reponseDepuisIA, REPONSE_REPRISE_IA, ETAPE_IA, conversationNouvelle, modeAssistant, demandeDevisIA, derniereEstimation, domainesPourIA, memoAssistant, dejaPresente , estSilenceIA} from "../src/lib/assistantIA.js";
 // L'estimation solaire lit LA règle du vendeur et LA liste des appareils.
 import { idDomaineSolaireDes, prixRailDesBoutiques, longueurRailDesBoutiques } from "../src/lib/choixSolaire.js";
 import { fusionnerCatalogue } from "../src/lib/catalogueAppareils.js";
@@ -484,7 +485,12 @@ async function envoyerAlerteConseiller({ boutiques, client, numero }) {
 // Exportée pour le banc seul (la chaîne jouée sur une base jouée) ; Vercel ne
 // sert que la fonction par défaut.
 export async function repondreParAssistant({ admin, boutiques, fil: filRecu, proprietaireId, cle, from, client, ligne, entete = null, attente = ATTENTE_GROUPEMENT_MS }) {
-  const premiere = decisionAssistant({ fil: filRecu, proprietaireId, actif: assistantActif(boutiques), maintenant: ligne.ts });
+  // 🙏 Un simple remerciement (« merci », 👍, un vœu retourné) n'attend rien :
+  // aucun appel à l'IA, aucun message payant (31/12/2026).
+  if (estSimpleRemerciement(ligne)) return { repondu: false, pourquoi: "simple remerciement : rien à répondre" };
+  // 📍 Le repère posé par le SERVEUR à chaque envoi du numéro BMI : il compte
+  // comme un mot de BMI (campagne de vœux : la ligne du fil arrive plus tard).
+  const premiere = decisionAssistant({ fil: avecRepere(filRecu, entete), proprietaireId, actif: assistantActif(boutiques), maintenant: ligne.ts });
   if (!premiere.repondre) return { repondu: false, pourquoi: premiere.pourquoi };
   // ⏳ PLUSIEURS MESSAGES RAPIDES = UNE SEULE RÉPONSE (18/10/2026) : on attend
   // un peu, on relit la conversation ; si le client a réécrit entre-temps,
@@ -494,11 +500,13 @@ export async function repondreParAssistant({ admin, boutiques, fil: filRecu, pro
   };
   if (attente > 0) await new Promise((ok) => setTimeout(ok, attente));
   const filFrais = await relireFil();
+  // Le repère est RELU après l'attente : l'envoi a pu partir entre-temps.
+  const enteteFrais = (await lireFiche(admin, cle)) || entete;
   if (messageDepasse(filFrais, ligne)) return { repondu: false, groupe: true, pourquoi: "le client a réécrit : une seule réponse partira" };
   // 👨‍💼 Une personne de BMI a répondu pendant l'attente (« b », 19/10/2026) : elle passe seule.
-  if (bmiAEcritApres(filFrais, ligne)) return { repondu: false, pourquoi: "une personne de BMI a répondu entre-temps" };
+  if (bmiAEcritApres(avecRepere(filFrais, enteteFrais), ligne)) return { repondu: false, pourquoi: "une personne de BMI a répondu entre-temps" };
   const fil = filPourReponse(filFrais, ligne);
-  const decision = decisionAssistant({ fil, proprietaireId, actif: assistantActif(boutiques), maintenant: ligne.ts });
+  const decision = decisionAssistant({ fil: filPourReponse(avecRepere(filFrais, enteteFrais), ligne), proprietaireId, actif: assistantActif(boutiques), maintenant: ligne.ts });
   if (!decision.repondre) return { repondu: false, pourquoi: decision.pourquoi };
   const nouvelle = conversationNouvelle(decision);
   // 👋 La présentation (« Bonjour et bienvenue… ») ne se pose qu'UNE fois pour
@@ -599,6 +607,12 @@ export async function repondreParAssistant({ admin, boutiques, fil: filRecu, pro
           ...(nom === "estimer_solaire" ? await contexteSolaire() : {}),
         }),
       });
+      // 🤫 L'IA a jugé qu'une politesse n'attend aucune réponse : rien ne part,
+      // et le menu ne reprend PAS la parole (31/12/2026). Jamais quand un outil
+      // a agi (demande de devis, main passée, attente notée).
+      if (estSilenceIA(conv.texte) && !conv.effets?.demandeDevis && !conv.effets?.conseiller && !conv.effets?.attente) {
+        return { repondu: false, silence: true, pourquoi: "l'assistant a jugé qu'aucune réponse n'était utile" };
+      }
       const juge = conv.juge;
       if (conv.reecrit) console.error("[whatsapp-entrant] IA : première réponse jetée —", conv.motifPremier, "(réécrite une fois)");
       r = reponseDepuisIA({ texte: conv.texte, effets: conv.effets, juge, nouvelle, presentation, nom: clientIA?.nom || "" });
@@ -642,7 +656,7 @@ export async function repondreParAssistant({ admin, boutiques, fil: filRecu, pro
   const filAvantEnvoi = await relireFil();
   if (messageDepasse(filAvantEnvoi, ligne)) return { repondu: false, groupe: true, pourquoi: "le client a réécrit pendant la préparation : une seule réponse partira" };
   // 👨‍💼 Un conseiller a répondu pendant que la réponse se préparait (« b ») : l'assistant se tait.
-  if (bmiAEcritApres(filAvantEnvoi, ligne)) return { repondu: false, pourquoi: "une personne de BMI a répondu pendant la préparation" };
+  if (bmiAEcritApres(avecRepere(filAvantEnvoi, (await lireFiche(admin, cle)) || enteteFrais), ligne)) return { repondu: false, pourquoi: "une personne de BMI a répondu pendant la préparation" };
   const envoi = await envoyerYCloud(cleYCloud, corpsTexte(expediteur, destinataire, r.texte));
   if (!envoi.ok) {
     // ⚠ Le motif part dans le journal du serveur (en anglais, tel que Meta

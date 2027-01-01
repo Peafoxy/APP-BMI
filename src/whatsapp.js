@@ -353,6 +353,9 @@ export async function deposerImageCampagne(fichier) {
 // approuvé, limite de Meta, session tombée) — insister abîmerait le numéro.
 export const REFUS_D_AFFILEE_MAX = 5;
 const PAUSE_ENTRE_ENVOIS_MS = 250;
+// 📣 La trace des envois d'une campagne s'écrit par paquets de 5 (31/12/2026, avant : 40) :
+// plus tôt le serveur sait que BMI a écrit, moins l'assistant risque de répondre à un vœu retourné.
+export const PAQUET_LIGNES_CAMPAGNE = 5;
 export async function envoyerLotCampagne({ lot, construire, mediaId, campagne, nomCampagne = "", profile, save, progression, doitArreter }) {
   let envoyes = 0, tampon = [], affilee = 0;
   const refus = [];
@@ -371,7 +374,7 @@ export async function envoyerLotCampagne({ lot, construire, mediaId, campagne, n
     if (r && r.auto && r.parti) {
       envoyes++; affilee = 0;
       tampon.push({ profile, tel: d.tel, nom: d.nom, modele: envoi.modele, variables: envoi.variables, ref: { campagne, campagne_nom: nomCampagne, campagne_media: mediaId, campagne_vars: envoi.modele === "voeux_image" ? envoi.variables.slice(1) : [] }, envoi: r });
-      if (tampon.length >= 40) vider();
+      if (tampon.length >= PAQUET_LIGNES_CAMPAGNE) vider();
     } else {
       refus.push({ d, motif: (r && r.motif) || "Refusé." });
       if (!(r && r.stop)) affilee++;

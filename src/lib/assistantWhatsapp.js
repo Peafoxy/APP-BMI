@@ -352,6 +352,48 @@ export function bmiAEcritApres(fil, ligne) {
   return (Array.isArray(fil) ? fil : []).some((m) => m && !m.wa_entrant && !m.wa_systeme && m.canal !== "whatsapp_entete" && !estLigneAssistant(m) && m.id !== ligne.id && apres(m, ligne));
 }
 
+// ---- 📍 LE REPÈRE « BMI A ÉCRIT À CE NUMÉRO » POSÉ PAR LE SERVEUR (31/12/2026) ----
+// Timo, deux captures : un client remercie ou retourne ses vœux dix secondes
+// après une campagne, et l'assistant répond (même présentation complète) —
+// parce que la ligne de la campagne n'arrivait dans la base qu'après, écrite
+// par un navigateur. Désormais le SERVEUR note, à chaque envoi du numéro BMI,
+// l'heure sur la fiche légère de la conversation (`wa_envoi_bmi_le`) : ce
+// repère compte comme un mot de BMI, dans la décision de se taire.
+export const ligneDuRepere = (entete) => {
+  const ts = String(entete?.wa_envoi_bmi_le || "");
+  if (!ts) return null;
+  return { id: `repere-${entete.wa_tel || ""}`, canal: "whatsapp", wa_tel: entete.wa_tel, ts, de_id: "serveur-bmi", wa_repere: true, texte: "" };
+};
+// Le fil, repère compris, remis dans l'ordre du temps (le repère d'hier ne
+// passe pas devant une ligne d'aujourd'hui). Jamais lu par l'IA : seulement par la décision.
+export const avecRepere = (fil, entete) => {
+  const liste = Array.isArray(fil) ? fil : [];
+  const repere = ligneDuRepere(entete);
+  if (!repere) return liste;
+  return [...liste, repere].sort((a, b) => String(a.ts || "").localeCompare(String(b.ts || "")));
+};
+
+// ---- 🙏 UN SIMPLE REMERCIEMENT N'ATTEND PAS DE RÉPONSE (31/12/2026) ----
+// « merci », « ok », 👍, 🙏, un vœu retourné : rien à répondre, donc aucun
+// appel à l'IA et aucun message payant. ⚠ « bonjour » n'y est PAS : un premier
+// bonjour reçoit toujours l'accueil ; une question non plus.
+const MOTS_REMERCIEMENT = new Set([
+  "merci", "mrc", "mci", "thanks", "thank", "you", "beaucoup", "bcp", "infiniment", "encore", "ok", "okay", "oki", "okk", "d", "accord", "daccord", "dac",
+  "parfait", "super", "top", "cool", "genial", "compris", "entendu", "bien", "recu", "note", "vu", "bravo", "felicitations",
+  "je", "vous", "remercie", "aussi", "egalement", "pareillement", "idem", "de", "meme", "a", "et", "pour", "les", "mes", "nos", "voeux", "voeu",
+  "reciproque", "reciproques", "reciprok", "bonne", "annee", "sante", "meilleurs", "tous", "toute", "equipe", "lequipe", "vos", "votre", "amen", "dieu", "vous", "benisse",
+]);
+export function estSimpleRemerciement(m) {
+  if (!m || m.wa_media) return false;
+  const brut = String(m.texte || "").trim();
+  if (!brut) return false;
+  // Rien que des emojis et de la ponctuation : un geste, pas une question.
+  if (!/[\p{L}\p{N}]/u.test(brut)) return true;
+  const mots = brut.toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+  if (!mots.length || mots.length > 12 || /\?/.test(brut)) return false;
+  return mots.every((w) => MOTS_REMERCIEMENT.has(w));
+}
+
 // La conversation telle que la décision et l'IA doivent la lire : la version
 // relue, le message du client EN DERNIER (une réponse de BMI rangée un peu
 // après lui ne doit pas faire croire que le client n'a rien dit).

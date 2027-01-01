@@ -92,7 +92,7 @@ export const messagesApresCorrectionDevis = (messages, idDevis) =>
 // (`wa_profil`) ne vivent QUE sur elle — une fiche réécrite sans eux les
 // perdrait en silence au message suivant. `profil` / `nom_donne` passés
 // explicitement l'emportent (`nom_donne: ""` retire le nom donné).
-export function construireEntete({ cle, tel, nom, proprietaire_id, proprietaire_nom, derniere, entete = null, profil, nom_donne, contact_google, google_cherche_le } = {}) {
+export function construireEntete({ cle, tel, nom, proprietaire_id, proprietaire_nom, derniere, entete = null, profil, nom_donne, contact_google, google_cherche_le, envoi_bmi_le } = {}) {
   const k = String(cle || "");
   if (!k) return null;
   const donne = nom_donne !== undefined ? nettoyerNomContact(nom_donne) : String(entete?.wa_nom_donne || "");
@@ -103,6 +103,8 @@ export function construireEntete({ cle, tel, nom, proprietaire_id, proprietaire_
   // 🔎 La date de la dernière recherche automatique chez Google (16/10/2026,
   // « a et b ») : gardée elle aussi, sinon chaque message relancerait Google.
   const cherche = String(google_cherche_le || entete?.wa_google_cherche_le || "");
+  // 📍 Le repère « BMI a écrit à ce numéro » posé par le serveur (31/12/2026) : gardé, le plus récent l'emporte.
+  const envoi = [String(envoi_bmi_le || ""), String(entete?.wa_envoi_bmi_le || "")].sort().pop();
   return {
     id: idEntete(k),
     canal: CANAL_WA_ENTETE,
@@ -113,6 +115,7 @@ export function construireEntete({ cle, tel, nom, proprietaire_id, proprietaire_
     ...(prof ? { wa_profil: prof } : {}),
     ...(contact ? { wa_contact_google: contact } : {}),
     ...(cherche ? { wa_google_cherche_le: cherche } : {}),
+    ...(envoi ? { wa_envoi_bmi_le: envoi } : {}),
     ...(proprietaire_id ? { proprietaire_id, proprietaire_nom: proprietaire_nom || "" } : {}),
     derniere: String(derniere || ""),
     ts: String(derniere || ""),

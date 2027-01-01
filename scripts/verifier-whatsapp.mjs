@@ -1877,7 +1877,7 @@ titre("⑳ 🤖 L'ASSISTANT DU NUMÉRO WHATSAPP BMI (24/09/2026, « Lance »)");
     corpsR.indexOf("envoyerYCloud(") > 0 && corpsR.indexOf("envoyerYCloud(") < corpsR.indexOf('.from("messages").insert(')
     && /if \(!envoi\.ok\) \{[\s\S]{0,400}return \{ repondu: false/.test(corpsR));
   test("★★ il reçoit le PROPRIÉTAIRE de la conversation et le réglage — le silence est décidé par la règle",
-    /decisionAssistant\(\{ fil, proprietaireId, actif: assistantActif\(boutiques\)/.test(corpsR)
+    /decisionAssistant\(\{ fil: avecRepere\(filRecu, entete\), proprietaireId, actif: assistantActif\(boutiques\)/.test(corpsR)
     && /repondreParAssistant\(\{[^}]*proprietaireId: proprietaire\.id/.test(entrantA));
   // ⚠ RETOURNÉ le 24/09/2026 (capture Timo, « la règle est trop rigide ») : le
   // stock se charge pour tout message LIBRE au menu aussi — jamais pour un
@@ -5261,8 +5261,8 @@ titre("57 🗣 L'ASSISTANT S'HUMANISE : UNE RÉPONSE AUX MESSAGES RAPIDES, LA PR
   const EN = sansComm(lire("api/whatsapp-entrant.js"));
   const corps = EN.slice(EN.indexOf("export async function repondreParAssistant"), EN.indexOf("// ✓✓ LE SUIVI") > 0 ? EN.indexOf("// ✓✓ LE SUIVI") : undefined);
   test("★★ le serveur attend, relit la conversation, s'efface si le client a réécrit, et revérifie juste AVANT d'envoyer",
-    /if \(attente > 0\) await new Promise\(\(ok\) => setTimeout\(ok, attente\)\);\s*const filFrais = await relireFil\(\);\s*if \(messageDepasse\(filFrais, ligne\)\) return \{ repondu: false, groupe: true/.test(corps)
-    && /const fil = filPourReponse\(filFrais, ligne\);\s*const decision = decisionAssistant\(\{ fil,/.test(corps)
+    /if \(attente > 0\) await new Promise\(\(ok\) => setTimeout\(ok, attente\)\);\s*const filFrais = await relireFil\(\);[\s\S]{0,200}?if \(messageDepasse\(filFrais, ligne\)\) return \{ repondu: false, groupe: true/.test(corps)
+    && /const fil = filPourReponse\(filFrais, ligne\);\s*const decision = decisionAssistant\(\{ fil: filPourReponse\(avecRepere\(filFrais, enteteFrais\), ligne\), proprietaireId,/.test(corps)
     && /const filAvantEnvoi = await relireFil\(\);\s*if \(messageDepasse\(filAvantEnvoi, ligne\)\)/.test(corps) && corps.lastIndexOf("messageDepasse(filAvantEnvoi, ligne)") < corps.indexOf("envoyerYCloud(cleYCloud, corpsTexte("));
   test("★★ « B a » : la présentation dépend de l'histoire ENTIÈRE du client (`presentation = nouvelle && !dejaPresente(fil)`), passée à la consigne ET à la réponse",
     /const presentation = nouvelle && !dejaPresente\(fil\);/.test(corps) && /consignePour\(\{ client: clientIA, nouvelle, presentation,/.test(corps) && /reponseDepuisIA\(\{[^}]*nouvelle, presentation,/.test(corps));
@@ -5302,7 +5302,7 @@ titre("57 🗣 L'ASSISTANT S'HUMANISE : UNE RÉPONSE AUX MESSAGES RAPIDES, LA PR
     process.env.ANTHROPIC_API_KEY = "cle-de-banc"; process.env.ASSISTANT_IA_MODELE = "modele-de-banc";
     process.env.YCLOUD_API_KEY = "yc-de-banc"; process.env.WHATSAPP_NUMERO_BMI = "22899968488";
     // Deux messages rapides : les deux appels ont écrit leur ligne avant la fin de l'attente.
-    const m1 = ent("wa-1-a", "2026-10-18T09:00:00.000Z", "Okay"), m2 = ent("wa-2-b", "2026-10-18T09:00:02.000Z", "Comment vous allez");
+    const m1 = ent("wa-1-a", "2026-10-18T09:00:00.000Z", "Je cherche un panneau"), m2 = ent("wa-2-b", "2026-10-18T09:00:02.000Z", "Comment vous allez");
     tA = { messages: [lt(m1), lt(m2)] };
     const appel = (ligne, tables) => repondreParAssistant({ admin: fauxAdmin(tables), boutiques: bqs, fil: [ligne], proprietaireId: "", cle: CLE, from: `228${CLE}`, client: null, ligne, attente: 0 });
     g1 = await appel(m1, tA);
@@ -5327,7 +5327,7 @@ titre("57 🗣 L'ASSISTANT S'HUMANISE : UNE RÉPONSE AUX MESSAGES RAPIDES, LA PR
     g1?.repondu === false && g1?.groupe === true && g2?.repondu === true && envois.length >= 1
     && (tA?.messages || []).filter((l) => l.data?.wa_assistant).length === 1);
   test("★★ l'IA a lu les DEUX messages, et la réponse porte la présentation UNE fois, sans « Comment puis-je vous aider » en double",
-    JSON.stringify(tA?.corpsIA?.[0]?.messages || []).includes("Okay") && JSON.stringify(tA?.corpsIA?.[0]?.messages || []).includes("Comment vous allez")
+    JSON.stringify(tA?.corpsIA?.[0]?.messages || []).includes("Je cherche un panneau") && JSON.stringify(tA?.corpsIA?.[0]?.messages || []).includes("Comment vous allez")
     && texteParti.startsWith(I.PHRASE_PRESENTATION) && (texteParti.match(/Comment puis-je vous aider/g) || []).length === 1 && texteParti.endsWith("Très bien, merci !"));
   test("★★ « B a » : un client déjà présenté qui revient 3 jours après — pas de présentation, la consigne lui dit de saluer une fois sans se présenter",
     g3?.repondu === true && !(tB?.envoi?.[0]?.text?.body || "").includes(I.DEBUT_PRESENTATION)
@@ -5817,8 +5817,8 @@ titre("65 👨‍💼 L'ASSISTANT RECONNAÎT CE QU'UN CONSEILLER A ÉCRIT, SE TA
   const EN = sansComm(lire("api/whatsapp-entrant.js"));
   const corps = EN.slice(EN.indexOf("export async function repondreParAssistant"));
   test("★★ le serveur se tait si une personne a répondu pendant l'attente, et revérifie juste AVANT d'envoyer",
-    /if \(messageDepasse\(filFrais, ligne\)\)[^\n]*\n\s*if \(bmiAEcritApres\(filFrais, ligne\)\) return \{ repondu: false/.test(corps)
-    && corps.indexOf("bmiAEcritApres(filAvantEnvoi, ligne)") > 0 && corps.indexOf("bmiAEcritApres(filAvantEnvoi, ligne)") < corps.indexOf("envoyerYCloud(cleYCloud, corpsTexte("));
+    /if \(messageDepasse\(filFrais, ligne\)\)[^\n]*\n[^\n]*\n\s*if \(bmiAEcritApres\(avecRepere\(filFrais, enteteFrais\), ligne\)\) return \{ repondu: false/.test(corps)
+    && corps.indexOf("bmiAEcritApres(avecRepere(filAvantEnvoi,") > 0 && corps.indexOf("bmiAEcritApres(avecRepere(filAvantEnvoi,") < corps.indexOf("envoyerYCloud(cleYCloud, corpsTexte("));
   // ── La VRAIE chaîne, sur une base jouée
   const { repondreParAssistant } = await import("../api/whatsapp-entrant.js");
   const fauxAdmin = (tables) => ({
@@ -8481,7 +8481,7 @@ titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de Y
     const grandLot = Array.from({ length: 90 }, (_, i) => ({ cle: `9200${String(1000 + i)}`, tel: `9200${String(1000 + i)}`, nom: `G${i}` }));
     saves.length = 0;
     await W89.envoyerLotCampagne({ lot: grandLot, construire: (d) => MM.envoiOffreImage({ client: d.nom }), mediaId: "MEDIA123", campagne: "camp-offre_image-gros", profile: principal, save });
-    test("★★★ JOUÉ : 90 envois s'écrivent PAR PAQUETS de 40 (le serveur refuse plus de 200 opérations d'un coup : une ligne et sa fiche légère font deux opérations)", saves.length === 3);
+    test("★★★ JOUÉ : 90 envois s'écrivent PAR PAQUETS de 5 (31/12/2026, avant : 40 — le serveur sait plus vite que BMI a écrit ; 5 lignes = 10 opérations, loin des 200 refusées d'un coup)", saves.length === 18 && W89.PAQUET_LIGNES_CAMPAGNE === 5);
   } else test("★★★ src/whatsapp.js se construit pour le banc (campagnes)", false);
   try { rmSync(dossier89, { recursive: true, force: true }); } catch {}
   delete globalThis.__appels89;
@@ -8774,6 +8774,140 @@ titre("87 🔑 « ENVOYER SES ACCÈS » EN TEXTE LIBRE (17/12/2026, capture de Y
     /estPanneServeur\(reponse\)\);/.test(wa5) && /\|\| estPanneServeur\(rep\)\) \{\s*reste\.push\(e\)/.test(wa5) && /reessayable: !!a\[2\]/.test(wa5)
     && (readFileSync("src/screens/Ventes.jsx", "utf8").match(/reessayable: r\.reseau \|\| r\.reessayable/g) || []).length === 2
     && /reessayable: r\.reseau \|\| r\.reessayable/.test(readFileSync("src/components/recuDepotWhatsapp.js", "utf8")));
+}
+
+titre("90 🤫 L'ASSISTANT NE RÉPOND PAS À UN REMERCIEMENT NI APRÈS UN ENVOI DU NUMÉRO BMI (31/12/2026, deux captures : 🙏🏼🙏🏼 et « mes vœux réciproques » après la campagne de vœux) — le repère posé par le SERVEUR, la règle, le silence choisi par l'IA : la vraie chaîne jouée");
+{
+  const AW = await import(pathToFileURL(join(process.cwd(), "src/lib/assistantWhatsapp.js")).href);
+  const CV = await import(pathToFileURL(join(process.cwd(), "src/lib/whatsappConversations.js")).href);
+  const IA = await import(pathToFileURL(join(process.cwd(), "src/lib/assistantIA.js")).href);
+  const { repondreParAssistant } = await import("../api/whatsapp-entrant.js");
+  const { marquerEnvoiBmi, lireFiche } = await import("../api/_marqueEnvoi.js");
+  const sansC = (t) => t.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  // ── La règle du simple remerciement
+  const oui = ["🙏🏼🙏🏼", "Merci", "mes vœux réciproques 😇🙏", "Merci beaucoup, bonne année à vous aussi", "👍", "d accord", "Okay", "Je vous remercie"];
+  const non = ["Bonjour", "Bonjour, combien coûte un panneau ?", "ok pour le devis", "Merci, combien pour le portail ?", "Comment allez-vous ?", "Salut", ""];
+  test("★★ la règle : merci, ok, emojis seuls et vœux retournés n'attendent rien ; un bonjour, une question, un mot de plus sur un sujet : si",
+    oui.every((t) => AW.estSimpleRemerciement({ texte: t })) && non.every((t) => !AW.estSimpleRemerciement({ texte: t }))
+    && AW.estSimpleRemerciement({ texte: "Merci", wa_media: { media_id: "x" } }) === false);
+  // ── Le repère
+  const f1 = CV.construireEntete({ cle: "90561234", tel: "22890561234", derniere: "2027-01-01T00:13:00.000Z", envoi_bmi_le: "2027-01-01T00:13:10.000Z" });
+  const f2 = CV.construireEntete({ cle: "90561234", tel: "22890561234", derniere: "2027-01-01T00:20:00.000Z", entete: f1 });
+  const f3 = CV.construireEntete({ cle: "90561234", tel: "22890561234", derniere: "2027-01-01T00:20:00.000Z", entete: f1, envoi_bmi_le: "2026-12-01T00:00:00.000Z" });
+  test("★★ le repère « BMI a écrit » vit sur la fiche légère : gardé quand la fiche est réécrite, le plus récent l'emporte",
+    f1.wa_envoi_bmi_le === "2027-01-01T00:13:10.000Z" && f2.wa_envoi_bmi_le === f1.wa_envoi_bmi_le && f3.wa_envoi_bmi_le === f1.wa_envoi_bmi_le
+    && AW.ligneDuRepere(f1).ts === f1.wa_envoi_bmi_le && AW.ligneDuRepere({ wa_tel: "1" }) === null);
+  const bmi = { id: "b1", canal: "whatsapp", wa_tel: "90561234", ts: "2027-01-01T00:13:00.000Z", de_id: "x", wa_modele: "voeux_image" };
+  const avant = [bmi];
+  test("★★ le repère se remet à sa place dans le temps (celui d'hier ne passe pas devant un mot d'aujourd'hui)",
+    AW.avecRepere(avant, { wa_tel: "90561234", wa_envoi_bmi_le: "2026-12-30T00:00:00.000Z" }).map((m) => m.id).join() === "repere-90561234,b1"
+    && AW.avecRepere(avant, f1).map((m) => m.id).join() === "b1,repere-90561234" && AW.avecRepere(avant, null) === avant);
+  // ── La base jouée (avec maybeSingle, comme le serveur le lit)
+  const fauxAdmin = (tables) => ({
+    from(t) {
+      const q = { op: "select", charge: null, filtres: [], de: 0, a: Infinity };
+      const valeur = (l, col) => (col === "id" ? String(l.id) : col.startsWith("data->>") ? String(l.data?.[col.slice(7)] ?? "") : String(l[col] ?? ""));
+      const exec = () => {
+        if (q.op === "insert") { (tables[t] ||= []).push(structuredClone(q.charge)); return { data: null, error: null }; }
+        if (q.op === "upsert") { const l = (tables[t] ||= []); const i = l.findIndex((x) => x.id === q.charge.id); if (i >= 0) l[i] = structuredClone(q.charge); else l.push(structuredClone(q.charge)); return { data: null, error: null }; }
+        const lignes = (tables[t] || []).filter((l) => q.filtres.every(([c, v]) => valeur(l, c) === String(v)));
+        return { data: structuredClone(lignes.slice(q.de, q.a + 1)), error: null };
+      };
+      const b = { select() { return b; }, eq(c, v) { q.filtres.push([c, v]); return b; }, order() { return b; }, range(de, a) { q.de = de; q.a = a; return b; }, insert(c) { q.op = "insert"; q.charge = c; return b; }, upsert(c) { q.op = "upsert"; q.charge = c; return b; },
+        maybeSingle() { const r = exec(); return Promise.resolve({ data: (r.data || [])[0] || null, error: null }); }, then(ok2, ko2) { return Promise.resolve(exec()).then(ok2, ko2); } };
+      return b;
+    },
+  });
+  const CLE = "90561234";
+  const lt = (m) => ({ id: m.id, data: m, updated_at: m.ts });
+  const ent = (id, ts, texte) => ({ id, canal: "whatsapp", wa_tel: CLE, wa_numero: `228${CLE}`, wa_entrant: true, ts, texte });
+  // marquerEnvoiBmi : crée la fiche d'un numéro neuf, garde celle qui existe, ne ressuscite pas une conversation à la corbeille
+  const tM = { messages: [] };
+  const a1 = await marquerEnvoiBmi(fauxAdmin(tM), CLE, `228${CLE}`, "2027-01-01T00:13:10.000Z");
+  const a2 = await marquerEnvoiBmi(fauxAdmin(tM), CLE, `228${CLE}`, "2027-01-01T00:15:00.000Z");
+  const tN = { messages: [lt({ ...CV.construireEntete({ cle: CLE, tel: `228${CLE}`, nom: "KOFFI", derniere: "2026-12-01T00:00:00.000Z" }), wa_nom_donne: "Koffi Mensah", proprietaire_id: "u9", proprietaire_nom: "AMA" })] };
+  await marquerEnvoiBmi(fauxAdmin(tN), CLE, `228${CLE}`, "2027-01-01T00:13:10.000Z");
+  const fN = tN.messages[0].data;
+  const tC = { messages: [lt({ ...CV.construireEntete({ cle: CLE, tel: `228${CLE}`, derniere: "2026-12-01T00:00:00.000Z" }), supprime_le: "2026-12-05" })] };
+  const a3 = await marquerEnvoiBmi(fauxAdmin(tC), CLE, `228${CLE}`, "2027-01-01T00:13:10.000Z");
+  test("★★ le serveur pose le repère : fiche créée pour un numéro neuf, le plus récent gardé, la fiche existante intacte (nom, propriétaire), une conversation à la corbeille jamais ressuscitée",
+    a1 === true && tM.messages.length === 1 && tM.messages[0].data.wa_envoi_bmi_le === "2027-01-01T00:15:00.000Z" && a2 === true
+    && fN.wa_envoi_bmi_le === "2027-01-01T00:13:10.000Z" && fN.wa_nom_donne === "Koffi Mensah" && fN.proprietaire_id === "u9" && fN.derniere === "2026-12-01T00:00:00.000Z"
+    && a3 === false && !tC.messages[0].data.wa_envoi_bmi_le
+    && (await lireFiche(fauxAdmin(tN), CLE))?.wa_envoi_bmi_le === "2027-01-01T00:13:10.000Z");
+  // La chaîne : trois clients après la campagne
+  const envAvant = { a: process.env.ANTHROPIC_API_KEY, b: process.env.ASSISTANT_IA_MODELE, c: process.env.YCLOUD_API_KEY, d: process.env.WHATSAPP_NUMERO_BMI };
+  const fetchAvant = globalThis.fetch;
+  let envois = [], appelsIA = 0, reponseIA = "Bien sûr, je vous écoute.";
+  globalThis.fetch = async (url, opts) => {
+    const c = JSON.parse(opts?.body || "{}");
+    if (String(url).includes("anthropic")) { appelsIA++; return new Response(JSON.stringify({ content: [{ type: "text", text: reponseIA }], stop_reason: "end_turn" }), { status: 200 }); }
+    envois.push(c);
+    return new Response(JSON.stringify({ id: `yc_${envois.length}`, wamid: "wamid.X", status: "accepted" }), { status: 200 });
+  };
+  const bqs = [{ nom: "BMI DEMAKPOE" }];
+  const jouer = (ligne, tables, entete = null) => repondreParAssistant({ admin: fauxAdmin(tables), boutiques: bqs, fil: [ligne], proprietaireId: "", cle: CLE, from: `228${CLE}`, client: null, ligne, entete, attente: 0 });
+  let r1, r2, r3, r4, r5, r6;
+  let n1 = 0, n2 = 0, n3 = 0, n4 = 0;
+  try {
+    process.env.ANTHROPIC_API_KEY = "cle-de-banc"; process.env.ASSISTANT_IA_MODELE = "modele-de-banc";
+    process.env.YCLOUD_API_KEY = "yc-de-banc"; process.env.WHATSAPP_NUMERO_BMI = "22899968488";
+    // 1. « 🙏🏼🙏🏼 » : rien à répondre, aucun appel à l'IA, aucun envoi
+    const m1 = ent("wa-1", "2027-01-01T00:13:59.000Z", "🙏🏼🙏🏼");
+    r1 = await jouer(m1, { messages: [lt(m1)] }); n1 = appelsIA + envois.length;
+    // 2. Un vrai message, 10 s après un envoi du numéro BMI : le REPÈRE (fiche) le fait taire, SANS ligne de campagne dans le fil — la course de vitesse des deux captures
+    const m2 = ent("wa-2", "2027-01-01T00:13:59.000Z", "Bonjour, vous faites aussi les portails ?");
+    const tab2 = { messages: [lt(m2), lt(CV.construireEntete({ cle: CLE, tel: `228${CLE}`, derniere: "2027-01-01T00:13:00.000Z", envoi_bmi_le: "2027-01-01T00:13:50.000Z" }))] };
+    r2 = await jouer(m2, tab2, null); n2 = appelsIA + envois.length - n1;
+    // 3. Le repère est écrit PENDANT l'attente (l'entête reçue à l'arrivée n'en porte pas encore) : relu, il fait taire
+    const m3 = ent("wa-3", "2027-01-01T00:13:59.000Z", "Bonjour, vous faites aussi les portails ?");
+    const tab3 = { messages: [lt(m3), lt(CV.construireEntete({ cle: CLE, tel: `228${CLE}`, derniere: "2027-01-01T00:13:00.000Z", envoi_bmi_le: "2027-01-01T00:14:02.000Z" }))] };
+    r3 = await jouer(m3, tab3, CV.construireEntete({ cle: CLE, tel: `228${CLE}`, derniere: "2027-01-01T00:13:00.000Z" })); n3 = appelsIA + envois.length - n1 - n2;
+    // 4. Repère vieux de plus de 24 h : une nouvelle conversation, l'assistant répond
+    const m4 = ent("wa-4", "2027-01-01T00:13:59.000Z", "Bonjour, vous faites aussi les portails ?");
+    const tab4 = { messages: [lt(m4), lt(CV.construireEntete({ cle: CLE, tel: `228${CLE}`, derniere: "2026-12-25T03:00:00.000Z", envoi_bmi_le: "2026-12-25T03:00:00.000Z" }))] };
+    const av4 = appelsIA + envois.length;
+    r4 = await jouer(m4, tab4, null); n4 = appelsIA + envois.length - av4;
+    // 5. L'IA juge qu'un message poli n'attend rien : [SILENCE] → rien ne part, le menu ne reprend pas la parole, rien n'est écrit
+    reponseIA = "[SILENCE]";
+    const m5 = ent("wa-5", "2027-01-01T00:13:59.000Z", "Très bien, je vous tiens au courant lundi");
+    const tab5 = { messages: [lt(m5)] };
+    const av5 = envois.length;
+    r5 = await jouer(m5, tab5, null);
+    r5.envoisApres = envois.length - av5; r5.ecrites = tab5.messages.filter((l) => l.data?.wa_assistant).length;
+    // 6. [SILENCE] n'est JAMAIS pris pour une réponse à envoyer ni pour un menu : un texte normal repart
+    reponseIA = "Très bien, à lundi !";
+    const m6 = ent("wa-6", "2027-01-01T00:13:59.000Z", "Très bien, je vous tiens au courant lundi");
+    const tab6 = { messages: [lt(m6)] };
+    const av6 = envois.length;
+    r6 = await jouer(m6, tab6, null);
+    r6.envoisApres = envois.length - av6;
+  } catch (e) { console.log("    (erreur de la chaîne jouée :", e?.message || e, ")"); }
+  finally {
+    globalThis.fetch = fetchAvant;
+    for (const [k, v] of Object.entries({ ANTHROPIC_API_KEY: envAvant.a, ASSISTANT_IA_MODELE: envAvant.b, YCLOUD_API_KEY: envAvant.c, WHATSAPP_NUMERO_BMI: envAvant.d })) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+  test("★★★ JOUÉ : « 🙏🏼🙏🏼 » ne déclenche ni appel à l'IA ni message", r1?.repondu === false && /remerciement/.test(r1?.pourquoi || "") && n1 === 0);
+  test("★★★ JOUÉ : un vrai message 10 s après un envoi du numéro BMI (repère sur la fiche, AUCUNE ligne de campagne dans le fil) : l'assistant se tait, sans appel à l'IA", r2?.repondu === false && n2 === 0, JSON.stringify(r2));
+  test("★★★ JOUÉ : le repère posé PENDANT l'attente (fiche relue) fait taire aussi, avant tout envoi", r3?.repondu === false && n3 === 0, JSON.stringify(r3));
+  test("★★★ JOUÉ : un repère de plus de 24 h ne fait pas taire : le client reçoit sa réponse", r4?.repondu === true && n4 >= 2, JSON.stringify(r4));
+  test("★★★ JOUÉ : l'IA écrit [SILENCE] pour une politesse : rien ne part, rien n'est écrit, le menu ne reprend pas la parole", r5?.repondu === false && r5?.silence === true && r5?.envoisApres === 0 && r5?.ecrites === 0, JSON.stringify(r5));
+  test("★★★ JOUÉ : une vraie réponse de l'IA repart normalement", r6?.repondu === true && r6?.envoisApres === 1, JSON.stringify(r6));
+  test("★★ la consigne autorise [SILENCE] pour une politesse seulement, jamais pour un bonjour ni une question ; `estSilenceIA` ne reconnaît que le mot seul",
+    /\[SILENCE\]/.test(IA.consignePour({ client: null, nouvelle: false })) && /Jamais \[SILENCE\] pour un bonjour/.test(IA.consignePour({ client: null, nouvelle: false }))
+    && IA.estSilenceIA("[SILENCE]") && IA.estSilenceIA(" [silence] ") && !IA.estSilenceIA("Très bien. [SILENCE]") && !IA.estSilenceIA("silence") && !IA.estSilenceIA(""));
+  // ── Le serveur d'envoi pose le repère APRÈS l'accord de WhatsApp, jamais avant ; et les campagnes écrivent par paquets de 5
+  const WH = sansC(lire("api/whatsapp.js"));
+  test("★★ api/whatsapp.js pose le repère juste après l'accord de WhatsApp (jamais pour un refus), avant le rangement d'une note vocale",
+    /if \(!resultat\.ok\) \{[\s\S]*?\}\s*await marquerEnvoiBmi\(admin, cleConversation\(tel\), tel\);/.test(WH)
+    && WH.indexOf("await marquerEnvoiBmi(") > WH.indexOf("if (!resultat.ok)") && WH.indexOf("await marquerEnvoiBmi(") < WH.indexOf("rangerVocal(admin"));
+  const EN90 = sansC(lire("api/whatsapp-entrant.js"));
+  test("★★ le remerciement est écarté AVANT toute attente et tout appel ; le repère entre dans les TROIS lectures (première décision, après l'attente, juste avant l'envoi)",
+    EN90.indexOf("estSimpleRemerciement(ligne)") > 0 && EN90.indexOf("estSimpleRemerciement(ligne)") < EN90.indexOf("if (attente > 0)")
+    && (EN90.match(/avecRepere\(/g) || []).length >= 4 && /await lireFiche\(admin, cle\)/.test(EN90)
+    && EN90.indexOf("estSilenceIA(conv.texte)") > 0 && EN90.indexOf("estSilenceIA(conv.texte)") < EN90.indexOf("const juge = conv.juge"));
+  test("★★ la fiche légère n'est jamais lue par l'IA : le repère n'entre que dans les décisions (messagesPourIA reçoit le fil sans lui)",
+    /messagesPourIA\(fil\)/.test(EN90) && !/messagesPourIA\(avecRepere/.test(EN90));
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);
