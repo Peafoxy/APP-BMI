@@ -30,7 +30,11 @@ const sansAccents = (t) => String(t ?? "")
 // pompes sont rangées dans domaine forage, catégorie pompe »). Se fier au nom
 // ferait d'un « tuyau de pompe » ou d'un « câble de pompe » une pompe, et le
 // formulaire lui demanderait sa profondeur maximale.
-export const MOT_POMPE = "pompe";
+// ⚠ 01/01/2027 (Timo : une autre session a renommé « Pompage » en « Pompes » dans
+// le réel, la formation était restée sur « Pompage » — 14 pompes n'y étaient
+// plus reconnues) : la racine « pomp » couvre « Pompe », « Pompes », « Pompage »,
+// « Pompes immergées ». Toujours la CATÉGORIE, jamais le nom.
+export const MOT_POMPE = "pomp";
 export const estPompe = (p) => sansAccents(p?.categorie).includes(MOT_POMPE);
 export const pompesDuStock = (produits) => (Array.isArray(produits) ? produits : []).filter(estPompe);
 

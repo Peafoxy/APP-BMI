@@ -13970,6 +13970,8 @@ titre("💧 LES POMPES : CE QU'ON EN SAIT, ET CE QU'ON NE PROMET PAS (Timo, 20/0
   test("★★ un « Tuyau de pompe » n'est PAS une pompe (c'est la catégorie qui décide)",
     !Pmp.estPompe(stock[4]) && Pmp.estPompe(stock[0]));
   test("★ les accents et majuscules ne gênent pas", Pmp.estPompe({ categorie: "POMPES IMMERGÉES" }));
+  test("★ « Pompe », « Pompes » et « Pompage » sont toutes des pompes (catégorie renommée d'un espace à l'autre, 01/01/2027) ; un nom ne suffit toujours pas",
+    ["Pompe", "Pompes", "Pompage", "Pompes solaires"].every((c) => Pmp.estPompe({ categorie: c })) && !Pmp.estPompe({ categorie: "Câbles", nom: "Pompe de forage 0,75 kW" }) && !Pmp.estPompe({ categorie: "Accessoires", nom: "Tuyau de pompage" }));
   test("le stock rend ses 4 pompes, pas le tuyau", Pmp.pompesDuStock(stock).length === 4);
 
   // ── LA FICHE LISIBLE — le point de départ de la demande de Timo.

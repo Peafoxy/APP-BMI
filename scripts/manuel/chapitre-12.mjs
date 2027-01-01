@@ -124,7 +124,7 @@ export const CHAPITRE = {
       ]],
       ["h3", "E. Le forage : « 💧 Quelle pompe pour ce forage ? »"],
       ["etapes", [
-        { titre: "Ouvrir le cadre", texte: "Dans le volet du forage, **« ▼ Ouvrir »**. Le cadre n'apparaît que si le métier ouvert a des pompes (catégorie qui contient « pompe ») dans le stock de la boutique." },
+        { titre: "Ouvrir le cadre", texte: "Dans le volet du forage, **« ▼ Ouvrir »**. Le cadre n'apparaît que si le métier ouvert a des pompes (catégorie « Pompe », « Pompes » ou « Pompage ») dans le stock de la boutique." },
         { titre: "Les quatre questions", texte: "**Niveau dynamique (m)**, **Hauteur du réservoir (m)**, **Longueur de tuyau (m)**, **Besoin en eau (litres / jour)**. ⚠ Le **niveau dynamique**, pas la profondeur du forage : la profondeur où l'eau se stabilise **pendant** le pompage. **C'est le foreur qui le donne.** Sans lui, l'écran refuse de calculer et le dit." },
         { titre: "Lire le résultat", texte: "**Hauteur totale à vaincre** = l'eau + le réservoir + les frottements (**estimés** à 5 % de la longueur du tuyau d'office). **Débit nécessaire** = les litres ÷ 6 heures de soleil, en m³/h." },
         { titre: "Lire les pompes", texte: "« Pompes de … qui montent à … m ou plus » : celles qui conviennent, de la plus juste à la plus forte, avec leur fiche et leur prix. En dessous : celles **écartées** parce qu'elles ne montent pas assez haut, et en ambre celles **non renseignées** (sans profondeur maximale), qui ne peuvent pas être proposées." },
