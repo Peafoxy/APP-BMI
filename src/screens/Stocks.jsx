@@ -1410,7 +1410,7 @@ export function Stocks({ db, save, profile, cible = null, telephoneInitial = fal
               demandent pas ce champ »). Reconnaissance par mots-clés dans
               la catégorie saisie, les mêmes que ceux utilisés pour
               proposer les équipements en dimensionnement. */}
-          {/(batterie|battery|lifepo4|lithium|convertisseur|onduleur|inverter|inverseur)/i.test((f.categorie || "").trim()) && (
+          {/(batterie|battery|lifepo4|lithium|convertisseur|onduleur|inverter)/i.test((f.categorie || "").trim()) && (
             <Field label="Tension">
               <select className={inputCls} value={f.tension} onChange={(e) => setF({ ...f, tension: e.target.value })}>
                 <option value="">— Non applicable —</option>

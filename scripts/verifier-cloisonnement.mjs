@@ -1726,7 +1726,7 @@ titre("Le stock est reconnu même quand le nom comporte une faute");
 {
   const MOTS_BAT = ["batterie", "battery", "lifepo4", "lithium"];
   const MOTS_PAN = ["panneau", "panel", "photovolta", "pv "];
-  const MOTS_CONV = ["convertisseur", "onduleur", "inverter", "inverseur"];
+  const MOTS_CONV = ["convertisseur", "onduleur", "inverter"];
   const MOTS_REG = ["régulateur", "regulateur", "mppt"];
 
   // Les noms REELS du stock de Timo, qui n'etaient pas reconnus.
@@ -1766,7 +1766,7 @@ titre("Un convertisseur qui mentionne MPPT l'a intégré : pas de régulateur en
 {
   // Reprise EXACTE de estHybrideTexte (Solaire.jsx).
   const estHybride = (t) => /hybride|hybrid|mppt/i.test(t || "");
-  const MOTS_CONV = ["convertisseur", "onduleur", "inverter", "inverseur"];
+  const MOTS_CONV = ["convertisseur", "onduleur", "inverter"];
   const MOTS_REG = ["régulateur", "regulateur", "mppt", "chargeur solaire", "controller"];
 
   test("« SOSEN 5.5KVA MPPT » : régulateur déjà intégré, pas de ligne en plus",
@@ -8114,6 +8114,12 @@ titre("🔒 Caisse non clôturée = ventes bloquées le lendemain (décision Tim
   test("★ Mise à jour (31/12/2026, « la mise à jour inclut une fonction de recharge simultanée ») : EN LIGNE, « Mettre à jour » vide la copie du code (service worker et caches, jamais `tuiles-carte` ni les données) puis recharge tout de suite depuis Internet ; HORS LIGNE, le chemin d'avant (demande + filet de 3 s) reste",
     (() => { const m = readFileSync("src/main.jsx", "utf8"); return /async function appliquerEtRecharger\(\)/.test(m) && /getRegistrations\(\)/.test(m) && /\.unregister\(\)/.test(m) && /caches\.keys\(\)/.test(m) && /n !== "tuiles-carte"/.test(m) && !/indexedDB|localStorage|clear\(\)/.test(m.slice(m.indexOf("async function appliquerEtRecharger"), m.indexOf("async function afficherFenetreMaj")))
       && /if \(navigator\.onLine !== false\) \{\s*appliquerEtRecharger\(\);\s*return;\s*\}\s*recharger\(\);/.test(m) && /setTimeout\(\(\) => window\.location\.reload\(\), 3000\)/.test(m); })());
+  const CSv = await import(pathToFileURL(join(process.cwd(), "src/lib/choixSolaire.js")).href);
+  test("★ Inverseurs = ATS (01/01/2027) : le mot « inverseur » ne fait plus d'une catégorie ou d'un nom un convertisseur (ni la fiche triphasé / parallèle, ni la ligne du devis) ; les « Onduleurs » ne deviennent PAS la catégorie de la ligne « Convertisseur » (« laisser le 2 »)",
+    (() => { const c = readFileSync("src/lib/choixSolaire.js", "utf8"); const st = readFileSync("src/screens/Stocks.jsx", "utf8");
+      return /estCategorieConvertisseur = \(categorie\) => \/\(convertisseur\|onduleur\|inverter\)\/i/.test(c) && /mots: \["convertisseur", "onduleur", "inverter"\], unites/.test(c) && !/inverseur\)\/i\.test/.test(st)
+        && !/aussi:|roleAccepteCategorie/.test(c) && /memeFamille\(p\.categorie, role\.label\)/.test(c); })()
+    && !CSv.estCategorieConvertisseur("Inverseurs") && CSv.estCategorieConvertisseur("Convertisseurs") && CSv.estCategorieConvertisseur("Onduleurs"));
   // Le libellé long du 09/09 est RETOURNÉ : « Montant du tiroir », point.
   test("★ Caisse : le champ dit « Montant du tiroir » (plus de commentaire dans le libellé), l'alerte recette/tiroir s'affiche sous le champ ET dans la confirmation, la confirmation détaille fonds d'hier + recette − sorties LIGNE À LIGNE (⚠ RETOURNÉ le 15/09/2026 : c'était une seule phrase où le fonds de caisse se lisait comme de la recette), et « ne créent pas d'écart » est écrit sous les sorties",
     /<Field label="Montant du tiroir">/.test(csC) && !/tout ce qu'il contient, compté/.test(csC) && /const alerteRecette = alerteSaisieRecette\(compte, jour, fmt\);/.test(csC) && /\{alerteRecette && <div/.test(csC)

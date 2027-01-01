@@ -100,7 +100,10 @@ export const estHybrideTexte = (texte) => /hybride|hybrid|mppt/i.test(texte || "
 export const ROLES_EQUIPEMENT = [
   { id: "panneau", label: "Panneaux solaires", mots: ["panneau", "panel", "photovolta", "pv "], unites: ["w", "wc"] },
   { id: "batterie", label: "Batteries", mots: ["batterie", "battery", "lifepo4", "lithium"], unites: ["ah"] },
-  { id: "convertisseur", label: "Convertisseur", mots: ["convertisseur", "onduleur", "inverter", "inverseur"], unites: ["w", "va"] },
+  // ⚠ 01/01/2027 (Timo : « les Inverseurs sont des ATS (automatic transfer switch) ») :
+  // « inverseur » n'est PLUS un convertisseur. Et « laisser le 2 : les onduleurs ne sont pas
+  // des convertisseurs » — la catégorie « Onduleurs » ne compte PAS sur cette ligne.
+  { id: "convertisseur", label: "Convertisseur", mots: ["convertisseur", "onduleur", "inverter"], unites: ["w", "va"] },
   { id: "regulateur", label: "Régulateur MPPT", mots: ["régulateur", "regulateur", "mppt", "chargeur solaire", "controller"], unites: ["a"] },
 ];
 
@@ -135,7 +138,7 @@ export const RACCORDEMENT_DEFAUT = RACCORDEMENT_MONO;
 export const estTriphase = (r) => r === RACCORDEMENT_TRI;
 export const raccordementSur = (r) => (estTriphase(r) ? RACCORDEMENT_TRI : RACCORDEMENT_MONO);
 export const LIBELLE_RACCORDEMENT = { mono: "Monophasé", tri: "Triphasé" };
-export const estCategorieConvertisseur = (categorie) => /(convertisseur|onduleur|inverter|inverseur)/i.test(String(categorie || "").trim());
+export const estCategorieConvertisseur = (categorie) => /(convertisseur|onduleur|inverter)/i.test(String(categorie || "").trim());
 // Un convertisseur PEUT-il servir sur ce raccordement ? (la liste du devis)
 export const convertisseurPourRaccordement = (p, raccordement) => (estTriphase(raccordement)
   ? !!(p?.triphase || p?.parallele)
