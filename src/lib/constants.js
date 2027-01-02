@@ -70,7 +70,7 @@ export const SEED = {
 // 🎄 Le décor de Noël de l'écran de connexion (22/12/2026) : du 20/12 au 02/01
 // seulement (lib/decorNoel.js). `false` le coupe pour de bon.
 export const DECOR_NOEL = true;
-export const VERSION = "2.101.944";
+export const VERSION = "2.101.945";
 
 // ⚡ LA CONNEXION RAPIDE (10/11/2026, Timo : « les 4… si un souci se passe à
 // l'usage, on revient à la vieille méthode »). Vrai : le téléphone ne refait
@@ -80,6 +80,9 @@ export const VERSION = "2.101.944";
 // méthode, telle qu'elle était, sans rien d'autre à toucher (« b » a son
 // propre repli, côté serveur).
 export const CONNEXION_RAPIDE = true;
+// 🔌 03/01/2027 : l'arrêt de l'appareil (ou du navigateur) ferme la session.
+// Retour à l'ancien comportement : false.
+export const FERMER_AU_REDEMARRAGE = true;
 
 // 🔍 Timo (21/11/2026) : sur ordinateur, la recherche est une BARRE arrondie au milieu de l'en-tête.
 // « Avec possibilité de revenir à la loupe si ça ne tenait pas » : à `false`, l'ancien bouton

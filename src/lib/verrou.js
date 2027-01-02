@@ -106,3 +106,12 @@ export const MESSAGE_SESSION_PERDUE = "Session sécurisée expirée : entrez vot
 export const emailDeSession = (id) => `${id}@bmi.internal`.toLowerCase();
 export const sessionEtrangere = (session, id) =>
   !!session && String(session?.user?.email || "").toLowerCase() !== emailDeSession(id);
+
+// 🔌 03/01/2027 (Timo : « dès que l'appareil est éteint, le compte doit se
+// déconnecter »). Une page web ne sait pas qu'un appareil a redémarré ; mais
+// `sessionStorage` est vidé quand le navigateur est fermé ou l'appareil
+// éteint, et gardé par un F5 ou une mise à jour. L'application y pose un
+// repère à la connexion ; une session gardée SANS ce repère = navigateur
+// fermé ou appareil redémarré : on ne la restaure pas.
+export const CLE_REPERE_OUVERTURE = "bmi_session_ouverte";
+export const sessionRestaurable = (repereAbsent, fermerAuRedemarrage) => !(fermerAuRedemarrage && repereAbsent);

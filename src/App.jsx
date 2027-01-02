@@ -110,7 +110,7 @@ import { compterTransfertsStockAValider } from "./lib/transfertsStock";
 import { genererPDF, genererDevis, genererProforma } from "./pdf";
 import { LOGO_CLAIR, SEED, VERSION, PAIEMENTS, CATEGORIES, SALARIES, SALARIES_BOUTIQUE, PALETTE, COMPTE_TRESORERIE, COMPTE_CHARGE, TYPES_INSTALLATION,
   BARRE_RECHERCHE,
-  BANDEAU_A_BUTEES,
+  BANDEAU_A_BUTEES, FERMER_AU_REDEMARRAGE,
 } from "./lib/constants";
 import { uid, normPaiement, lignesJournal, lignesVente, brutVente, qteVente, resumeArticles, totalVente, hacher, PBKDF2_ITERATIONS, genererSelHex, hacherFort, definirMotDePasse, verifierMotDePasse, prefixeBoutique, prochainNumeroVente, repararNumerosVentes, numeroRecu, fmt, today, dFR, telDigits, inP, COLORS, col, light, setColors } from "./lib/core";
 import { adminPrincipal, utilisateursDeLEspace } from "./lib/calculs";
@@ -119,7 +119,7 @@ import { poserNumerosStop, numerosStop } from "./lib/stopCommercial";
 import { poserContexteEnvoi, relancerEnvoisGardes } from "./whatsapp";
 import { posesAEncaisser } from "./lib/poseSeule";
 import { CLES_CORBEILLE, aPurger, purgerCorbeille, nomDeLaFiche } from "./lib/corbeille";
-import { doitVerrouiller, doitDeconnecter, apresErreur } from "./lib/verrou";
+import { doitVerrouiller, doitDeconnecter, apresErreur, CLE_REPERE_OUVERTURE, sessionRestaurable } from "./lib/verrou";
 // 👆 L'empreinte qui ouvre le verrou d'inactivité (Timo, 16/09/2026, « lance
 // le niveau 1 sur le verrou »). Les règles sont pures (lib/empreinte.js) ;
 // tout ce qui parle au capteur vit dans src/empreinte.js, et nulle part
@@ -688,13 +688,16 @@ export default function App() {
           }
           // ⚠ Timo (09/09/2026) : 30 min sans geste = déconnexion, même
           // verrouillée. Une session plus vieille que ça ne se restaure pas.
-          if (u && u.actif !== false && !accesFerme(u, maintenantMs()) && !doitDeconnecter(ts, Date.now())) {
+          let repereAbsent = false;
+          try { repereAbsent = !sessionStorage.getItem(CLE_REPERE_OUVERTURE); } catch {}
+          if (u && u.actif !== false && !accesFerme(u, maintenantMs()) && !doitDeconnecter(ts, Date.now()) && sessionRestaurable(repereAbsent, FERMER_AU_REDEMARRAGE)) {
             // ⚠ 07/10/2026 : la session sécurisée gardée par l'appareil doit
             // être la SIENNE. Celle d'un autre compte se ferme avant la
             // première lecture ; le verrou demandera son mot de passe.
             // Ce que cette session étrangère a fait effacer revient en entier :
             // tout se relit dès que son mot de passe a rouvert la sienne.
             if (await fermerSessionEtrangere(u.id)) { try { await forcerResynchronisation(); } catch {} }
+            try { sessionStorage.setItem(CLE_REPERE_OUVERTURE, "1"); } catch {}
             setProfile(u);
             if (etaitVerrouillee || doitVerrouiller(ts, Date.now(), UA)) verrouiller();
             // Notifications : l'appareil reste rattaché à la personne (un
@@ -1244,7 +1247,7 @@ export default function App() {
     // mémorisée plutôt que de forcer « false » : c'est elle qui fait
     // autorité, et on évite deux vérités contradictoires dans le même code.
     restaurerEspaceRegarde(u.id);
-    try { localStorage.setItem("bmi_session", JSON.stringify({ id: u.id, ts: Date.now() })); } catch {}
+    try { localStorage.setItem("bmi_session", JSON.stringify({ id: u.id, ts: Date.now() })); sessionStorage.setItem(CLE_REPERE_OUVERTURE, "1"); } catch {}
     // Notifications : cet appareil est désormais celui de `u` (la session
     // sécurisée vient d'être établie par l'écran de connexion).
     enregistrerAppareil(u).then(() => viderFilePush()).catch(() => {});

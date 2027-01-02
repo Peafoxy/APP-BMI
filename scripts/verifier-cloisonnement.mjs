@@ -6279,7 +6279,7 @@ titre("🔒 Le verrou d'inactivité remplace la déconnexion automatique (Timo, 
     && V.DELAI_DECONNEXION_MS === 1800000 && V.doitDeconnecter(0, 1799999) === false && V.doitDeconnecter(0, 1800000) === true && V.doitDeconnecter(undefined, 1e12) === false);
   // ⚠ RETOURNÉ le 14/10/2026 : ni non plus un accès fermé après la sortie (accesFerme).
   test("★ la session restaurée après F5 ROUVRE VERROUILLÉE si elle l'était ou si le délai est dépassé, et ne se restaure plus du tout après 30 min sans geste (ni après la fermeture d'un employé sorti)",
-    /if \(u && u\.actif !== false && !accesFerme\(u, maintenantMs\(\)\) && !doitDeconnecter\(ts, Date\.now\(\)\)\) \{\n(?:\s+\/\/[^\n]*\n|\s+if \(await fermerSessionEtrangere\(u\.id\)\)[^\n]*\n)*\s+setProfile\(u\);\n\s+if \(etaitVerrouillee \|\| doitVerrouiller\(ts, Date\.now\(\), UA\)\) verrouiller\(\);/.test(app)
+    /if \(u && u\.actif !== false && !accesFerme\(u, maintenantMs\(\)\) && !doitDeconnecter\(ts, Date\.now\(\)\) && sessionRestaurable\(repereAbsent, FERMER_AU_REDEMARRAGE\)\) \{\n(?:\s+\/\/[^\n]*\n|\s+if \(await fermerSessionEtrangere\(u\.id\)\)[^\n]*\n)*\s+(?:try \{ sessionStorage\.setItem\(CLE_REPERE_OUVERTURE, "1"\); \} catch \{\}\n\s+)?setProfile\(u\);\n\s+if \(etaitVerrouillee \|\| doitVerrouiller\(ts, Date\.now\(\), UA\)\) verrouiller\(\);/.test(app)
     && /const verrouiller = \(motif = "inactivite"\) => \{ setMotifVerrou\(motif\); setVerrouille\(true\); setErreursVerrou\(0\); ecrireSession\(\{ verrouille: true \}\); \};/.test(app));
   test("★ le mot de passe est vérifié contre la fiche ACTUELLE du compte (verifierMotDePasse, sur l'appareil) ; 5 erreurs → déconnexion ; les gestes ne comptent plus quand c'est verrouillé",
     /const compte = \(dbRef\.current\?\.users \|\| \[\]\)\.find\(\(x\) => x\.id === profile\?\.id\) \|\| profile;\n\s+const \{ ok \} = await verifierMotDePasse\(compte, saisie\);/.test(app)
@@ -6353,6 +6353,17 @@ titre("🔒 Le verrou d'inactivité remplace la déconnexion automatique (Timo, 
       return veilles >= 30 && veilles === avec && /<div className="anim-ecran"><PageIcones /.test(app)
         && /opacity/.test(bloc) && /translateY/.test(bloc) && !/blur|filter/.test(bloc)
         && /prefers-reduced-motion: reduce\) \{\s*\.anim-ecran \{ animation: none/.test(cssIdx) && /@media print \{\s*\.anim-ecran \{ animation: none/.test(cssIdx);
+    })());
+  // Timo (03/01/2027) : « dès que l'appareil est éteint, le compte doit se déconnecter ».
+  test("★ 🔌 une session gardée SANS le repère de sessionStorage (navigateur fermé, appareil redémarré) ne se restaure pas ; F5 et mise à jour la gardent ; un interrupteur ramène l'ancien comportement",
+    (() => {
+      const v = readFileSync("src/lib/verrou.js", "utf8"), c = readFileSync("src/lib/constants.js", "utf8");
+      const sc = app.replace(/\/\/.*$/gm, "");
+      return /sessionRestaurable = \(repereAbsent, fermerAuRedemarrage\) => !\(fermerAuRedemarrage && repereAbsent\)/.test(v)
+        && /FERMER_AU_REDEMARRAGE = true/.test(c)
+        && /sessionRestaurable\(repereAbsent, FERMER_AU_REDEMARRAGE\)/.test(sc)
+        && (sc.match(/sessionStorage\.setItem\(CLE_REPERE_OUVERTURE/g) || []).length === 2
+        && /repereAbsent = !sessionStorage\.getItem\(CLE_REPERE_OUVERTURE\)/.test(sc);
     })());
   // Timo (03/01/2027, « l'affichage n'est pas instantané d'onglet à onglet » → « b ») : l'apparition dure 0,12 s, plus une demi-seconde.
   test("★ l'apparition d'un écran est quasi instantanée : 0,12 s au plus, jamais la demi-seconde d'avant",
@@ -17150,7 +17161,7 @@ titre("🏗 La caisse CHANTIER (08/10/2026, « lance l'étape 1, clôture facult
       && !/locaux\.set\(e\.id, await idb\.table\(t\)\.get\(e\.id\)\)/.test(sy) && !/const local = await idb\.table\(t\)\.get\(ligne\.id\)/.test(sy));
   }
   test("★ au retour (F5), une session étrangère se ferme avant la première lecture, et tout se relit",
-    /if \(await fermerSessionEtrangere\(u\.id\)\) \{ try \{ await forcerResynchronisation\(\); \} catch \{\} \}\s*setProfile\(u\)/.test(app));
+    /if \(await fermerSessionEtrangere\(u\.id\)\) \{ try \{ await forcerResynchronisation\(\); \} catch \{\} \}\s*(?:try \{ sessionStorage\.setItem\(CLE_REPERE_OUVERTURE, "1"\); \} catch \{\}\s*)?setProfile\(u\)/.test(app));
 }
 
 

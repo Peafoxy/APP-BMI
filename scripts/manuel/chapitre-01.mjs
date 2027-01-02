@@ -141,6 +141,7 @@ export const CHAPITRE = {
     { titre: "Ce qui se passe automatiquement derrière", blocs: [
       ["table", { entetes: ["Quand", "Ce que l'application fait toute seule"], largeurs: [2900, 6460], lignes: [
         ["**20 minutes** sans aucun geste", "La carte de verrouillage couvre l'écran (téléphone et ordinateur). Elle survit à un rechargement de la page : on rouvre verrouillé."],
+        ["**L'appareil redémarre** ou le navigateur / l'application est fermé complètement", "La session se ferme : au retour, on retape son identifiant et son mot de passe. Un simple F5 ou une mise à jour ne déconnecte pas. Ce qui était en attente d'envoi reste sur l'appareil et repart à la reconnexion."],
         ["**30 minutes** sans aucun geste", "La session se ferme, verrouillée ou non. Message : « Session expirée : 30 minutes sans activité. Reconnectez-vous. » Le mot de passe ne la rouvre pas : on se reconnecte."],
         ["**5 mots de passe faux** dans la carte", "La session se ferme. Chaque erreur dit combien d'essais restent."],
         ["Trop d'essais à la **connexion**", "Le serveur bloque l'appareil quelques minutes : 5 échecs → 1 minute, 10 → 15 minutes, 20 → 1 heure. Message : « Trop d'essais. Réessayez dans N minute(s). » Une heure sans échec remet le compteur à zéro."],
