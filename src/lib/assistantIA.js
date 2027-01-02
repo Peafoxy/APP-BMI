@@ -195,7 +195,7 @@ ${TEXTE_QUE_FAISONS_NOUS}
 // l'assistant virtuel — on ne laisse jamais croire à une personne.
 export const CONSIGNE_RENDU = "LA REPRISE : un membre de l'équipe BMI TOGO vient de te rendre cette conversation. Le client a peut-être parlé avec une personne juste avant : tiens compte de ce qu'elle a écrit, ne la contredis pas, ne répète pas ce qu'elle a déjà dit. Ne redis pas bonjour et ne repose pas « Comment puis-je vous aider ? ».";
 export const CONSIGNE_RENDU_PRESENTATION = "Ce client ne t'a encore jamais lu : commence par UNE courte phrase qui dit que tu es l'assistant virtuel de BMI TOGO (un programme, pas une personne) et qu'il peut écrire « conseiller » pour retrouver un membre de l'équipe, puis réponds à son dernier message.";
-export const consignePour = ({ client = null, nouvelle = false, presentation = nouvelle, metiers = [], memo = "", rendu = false, dejaVu = true } = {}) => {
+export const consignePour = ({ client = null, nouvelle = false, presentation = nouvelle, metiers = [], memo = "", rendu = false, dejaVu = true, courtoisieAvecProjet = false, avecDates = false } = {}) => {
   const qui = client?.nom
     ? `LE CLIENT : il s'appelle ${client.nom} et a un compte chez BMI TOGO (tu peux l'appeler par son nom). Pour une demande de devis, son nom est connu : ne le redemande pas.`
     : `LE CLIENT : ce numéro n'a pas de compte chez BMI TOGO, son nom est inconnu. Pour une demande de devis, demande-lui son nom avant d'enregistrer.`;
@@ -231,7 +231,15 @@ export const consignePour = ({ client = null, nouvelle = false, presentation = n
   const choix = m
     ? `\n\nLES CHOIX DE BMI TOGO (écrits par la direction de BMI TOGO — ce sont des faits de BMI, tu peux les dire) :\n${m}\nQuand l'un de ces choix répond à la question du client, tu conseilles SELON LUI, plutôt qu'en général, en disant que c'est ce que BMI TOGO recommande ou installe. Tu n'en tires jamais un prix, un délai ou une promesse : les montants ne viennent que des outils.`
     : "";
-  return `${CONSIGNE_IA}\n\n${qui}\n\n${salut}${met}${choix}`;
+  // 🧭 01/01/2027 : le client écrit une simple politesse (merci, vœux) ET l'historique montre un projet
+  // resté en suspens — on remercie, puis UNE phrase pour savoir s'il est toujours intéressé.
+  const courtoisie = courtoisieAvecProjet
+    ? `\n\nCE MESSAGE EST UNE SIMPLE POLITESSE, MAIS LE CLIENT S'ÉTAIT RENSEIGNÉ AVANT : remercie-le brièvement (et rends-lui ses vœux s'il t'en adresse), puis, en UNE seule phrase douce, demande-lui s'il est toujours intéressé par ce dont il parlait — cite l'article ou le projet et, si tu la connais, la date (« vous vous étiez renseigné sur le convertisseur 5 kW en novembre : avez-vous toujours ce projet ? »). N'écris JAMAIS [SILENCE] ici. Ne dis aucun prix de mémoire : un prix ne se donne que si le client le redemande, avec l'outil. Tu ne sais pas s'il a acheté entre-temps : reste discret (« si vous avez toujours besoin de… »). Si l'historique ne montre rien de précis, remercie seulement.`
+    : "";
+  const dates = avecDates
+    ? "\n\nLES DATES : un repère entre crochets au début d'un échange, comme [12/11/2026], dit QUAND il a eu lieu. Sers-t'en pour situer ce que le client a demandé avant, jamais pour le recopier tel quel : tu écris « en novembre » ou « il y a quelques semaines »."
+    : "";
+  return `${CONSIGNE_IA}\n\n${qui}\n\n${salut}${courtoisie}${dates}${met}${choix}`;
 };
 
 // Le filet derrière la consigne : sur une conversation NOUVELLE, une réponse
@@ -421,10 +429,11 @@ export function marqueEquipe(m) {
 export const sansMarqueEquipe = (texte) => String(texte || "")
   .replace(/\[Message de [^\]\n]{1,80}, de l'équipe BMI TOGO\]\s*/g, "")
   .replace(/\[Message automatique de BMI TOGO\]\s*/g, "")
+  .replace(/\[\d{2}\/\d{2}\/\d{4}\]\s*/g, "")
   .replace(/\[Message d'une personne de l'équipe BMI TOGO, écrit depuis le téléphone BMI\]\s*/g, "")
   .trim();
 
-export function messagesPourIA(fil, { max = MAX_MESSAGES_MEMOIRE } = {}) {
+export function messagesPourIA(fil, { max = MAX_MESSAGES_MEMOIRE, dates = false } = {}) {
   const lignes = (Array.isArray(fil) ? fil : []).filter((m) => m && !m.wa_systeme && m.canal !== "whatsapp_entete").slice(-max);
   const texteDe = (m) => {
     const t = String(m.texte || "").trim();
@@ -437,6 +446,7 @@ export function messagesPourIA(fil, { max = MAX_MESSAGES_MEMOIRE } = {}) {
     return t;
   };
   const suite = [];
+  let dernierJour = "";
   for (const m of lignes) {
     const role = m.wa_entrant ? "user" : "assistant";
     const brut = texteDe(m);
@@ -449,8 +459,12 @@ export function messagesPourIA(fil, { max = MAX_MESSAGES_MEMOIRE } = {}) {
     // parti tout seul (reçu, relance, rappel).
     const t = role === "user" || estLigneAssistant(m) ? brut : `${marqueEquipe(m)} ${brut}`;
     const dernier = suite[suite.length - 1];
-    if (dernier && dernier.role === role) dernier.content += `\n${t}`;
-    else suite.push({ role, content: t });
+    // 📅 Chaque changement de jour porte son repère [JJ/MM/AAAA] (lu par la consigne, jamais renvoyé au client).
+    const jour = String(m.ts || "").slice(0, 10);
+    const repere = dates && jour && jour !== dernierJour ? `[${jour.slice(8, 10)}/${jour.slice(5, 7)}/${jour.slice(0, 4)}] ` : "";
+    if (jour) dernierJour = jour;
+    if (dernier && dernier.role === role) dernier.content += `\n${repere}${t}`;
+    else suite.push({ role, content: `${repere}${t}` });
   }
   while (suite.length && suite[0].role !== "user") suite.shift();
   while (suite.length && suite[suite.length - 1].role !== "user") suite.pop();

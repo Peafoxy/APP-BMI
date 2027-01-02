@@ -34,7 +34,7 @@ import { estCompteFormation } from "../src/lib/espace.js";
 import { numeroWhatsApp, conseillersAlerte, critiqueNumeroAlerte, variablesAlerte, LANGUE_MODELES } from "../src/lib/whatsappModeles.js";
 // 🤖 L'assistant (24/09/2026) : la règle vit dans lib/assistantWhatsapp.js,
 // ce fichier ne fait que l'appeler, envoyer, et écrire ce qui est parti.
-import { decisionAssistant, reponseAssistant, ligneAssistant, articlesPourAssistant, construireDemandeDevis, assistantActif, interpreterEntree, conversationIAEnCours, ETAPE_MENU, ETAPE_PRODUIT, ATTENTE_GROUPEMENT_MS, messageDepasse, filPourReponse, bmiAEcritApres , avecRepere, estSimpleRemerciement} from "../src/lib/assistantWhatsapp.js";
+import { decisionAssistant, reponseAssistant, ligneAssistant, articlesPourAssistant, construireDemandeDevis, assistantActif, interpreterEntree, conversationIAEnCours, ETAPE_MENU, ETAPE_PRODUIT, ATTENTE_GROUPEMENT_MS, messageDepasse, filPourReponse, bmiAEcritApres , avecRepere, estSimpleRemerciement, projetEnSuspens} from "../src/lib/assistantWhatsapp.js";
 // 🤖 Niveau 3 (24/09/2026, « Lance avec ces trois réponses ») : l'assistant
 // qui DISCUTE. La règle (consigne, outils, juge) vit dans lib/assistantIA.js,
 // la porte réseau dans api/_assistantIA.js ; le menu reste le repli.
@@ -487,7 +487,11 @@ async function envoyerAlerteConseiller({ boutiques, client, numero }) {
 export async function repondreParAssistant({ admin, boutiques, fil: filRecu, proprietaireId, cle, from, client, ligne, entete = null, attente = ATTENTE_GROUPEMENT_MS }) {
   // 🙏 Un simple remerciement (« merci », 👍, un vœu retourné) n'attend rien :
   // aucun appel à l'IA, aucun message payant (31/12/2026).
-  if (estSimpleRemerciement(ligne)) return { repondu: false, pourquoi: "simple remerciement : rien à répondre" };
+  // 🧭 …sauf si le client s'était renseigné avant (un projet resté en suspens) : l'IA le remercie ET lui
+  // demande s'il est toujours intéressé (01/01/2027).
+  const politesse = estSimpleRemerciement(ligne);
+  const courtoisieAvecProjet = politesse && projetEnSuspens(filRecu, ligne);
+  if (politesse && !courtoisieAvecProjet) return { repondu: false, pourquoi: "simple remerciement : rien à répondre" };
   // 📍 Le repère posé par le SERVEUR à chaque envoi du numéro BMI : il compte
   // comme un mot de BMI (campagne de vœux : la ligne du fil arrive plus tard).
   const premiere = decisionAssistant({ fil: avecRepere(filRecu, entete), proprietaireId, actif: assistantActif(boutiques), maintenant: ligne.ts });
@@ -590,8 +594,8 @@ export async function repondreParAssistant({ admin, boutiques, fil: filRecu, pro
     try {
       // Une réponse jetée par le juge se RÉÉCRIT une fois (01/10/2026).
       const conv = await converserAvecJuge({
-        consigne: consignePour({ client: clientIA, nouvelle, presentation, metiers: domainesPourIA(boutiques), memo: memoAssistant(boutiques), rendu: !!decision.rendu, dejaVu: dejaPresente(fil) || fil.some((m) => m && m.wa_assistant) }),
-        messages: messagesPourIA(fil),
+        consigne: consignePour({ client: clientIA, nouvelle, presentation, courtoisieAvecProjet, avecDates: true, metiers: domainesPourIA(boutiques), memo: memoAssistant(boutiques), rendu: !!decision.rendu, dejaVu: dejaPresente(fil) || fil.some((m) => m && m.wa_assistant) }),
+        messages: messagesPourIA(fil, { dates: true }),
         appeler: (corps) => appelerIA(corps, ia),
         executer: async (nom, entree) => executerOutil(nom, entree, {
           // 🧮 Le total (calculer_total) lit le MÊME stock que la recherche.

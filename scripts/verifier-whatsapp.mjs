@@ -2204,7 +2204,7 @@ titre("㉒ 🗣 L'ASSISTANT QUI DISCUTE — l'IA bridée par les outils et par l
   // ⚠ RETOURNÉ le 21/10/2026 : la consigne reçoit aussi `rendu` / `dejaVu` (une conversation rendue à l'assistant).
   test("★★ l'IA reçoit la consigne, la mémoire du fil, et exécute les outils par `executerOutil` avec les articles RÉELS chargés à la demande ; sa réponse passe par le juge puis `reponseDepuisIA`",
     // ⚠ RETOURNÉ le 01/10/2026 : converserAvecJuge (une réponse jetée se réécrit une fois), le juge vient de lui.
-    /converserAvecJuge\(\{\s*consigne: consignePour\(\{ client: clientIA, nouvelle, presentation, metiers: domainesPourIA\(boutiques\), memo: memoAssistant\(boutiques\), rendu: !!decision\.rendu, dejaVu: [^}]* \}\),\s*messages: messagesPourIA\(fil\),\s*appeler: \(corps\) => appelerIA\(corps, ia\),/.test(corpsR)
+    /converserAvecJuge\(\{\s*consigne: consignePour\(\{ client: clientIA, nouvelle, presentation, courtoisieAvecProjet, avecDates: true, metiers: domainesPourIA\(boutiques\), memo: memoAssistant\(boutiques\), rendu: !!decision\.rendu, dejaVu: [^}]* \}\),\s*messages: messagesPourIA\(fil, \{ dates: true \}\),\s*appeler: \(corps\) => appelerIA\(corps, ia\),/.test(corpsR)
     && /executerOutil\(nom, entree, \{[^}]*?articles: \["chercher_article", "calculer_total", "choisir_pompe", "panneaux_pour_pompe", "noter_attente_article"\]\.includes\(nom\)\s*\? await chargerArticles\(\{ avecReserve: [^}]*\}\)\s*: \[\],/.test(corpsR) /* RETOURNÉ le 05/12/2026 */
     && /const juge = conv\.juge;[\s\S]{0,200}r = reponseDepuisIA\(\{ texte: conv\.texte, effets: conv\.effets, juge, nouvelle, presentation, nom: clientIA\?\.nom \|\| "" \}\);/.test(corpsR)
     && /articlesPourAssistant\(\{[\s\S]{0,300}boutiques,/.test(corpsR));
@@ -2410,7 +2410,7 @@ titre("㉓ ☀️ L'ESTIMATION SOLAIRE DE L'ASSISTANT (24/09/2026, « 1 valeur p
     && I.reponseDepuisIA({ texte: "Bonjour 👋 Je ne peux pas lire les vidéos.", effets: { prix: [] }, juge: { ok: true }, nouvelle: true }).texte === `${I.PHRASE_PRESENTATION}\n\nJe ne peux pas lire les vidéos.`
     && I.reponseDepuisIA({ texte: "Bonjour !", effets: { prix: [] }, juge: { ok: true }, nouvelle: true }).texte === I.PHRASE_PRESENTATION
     && I.reponseDepuisIA({ texte: "Bonjour Kossi", effets: { prix: [] }, juge: { ok: true }, nouvelle: false }).texte === "Bonjour Kossi"
-    && /consignePour\(\{ client: clientIA, nouvelle, presentation, metiers: domainesPourIA\(boutiques\), memo: memoAssistant\(boutiques\), rendu: !!decision\.rendu, dejaVu: [^}]* \}\)/.test(entrantS) && /nouvelle, presentation, nom: clientIA\?\.nom/.test(entrantS));
+    && /consignePour\(\{ client: clientIA, nouvelle, presentation, courtoisieAvecProjet, avecDates: true, metiers: domainesPourIA\(boutiques\), memo: memoAssistant\(boutiques\), rendu: !!decision\.rendu, dejaVu: [^}]* \}\)/.test(entrantS) && /nouvelle, presentation, nom: clientIA\?\.nom/.test(entrantS));
   test("★ LA QUANTITÉ SE DEMANDE : pour le solaire, la consigne exige le NOMBRE de chaque appareil avant d'estimer, et interdit de supposer qu'il y en a un seul",
     /COMBIEN il y en a \(le nombre\)/.test(I.CONSIGNE_IA) && /Ne suppose jamais qu'il y en a un seul/.test(I.CONSIGNE_IA));
   // 24/09/2026 au soir, Timo : « retire les guillemets ».
@@ -2589,7 +2589,7 @@ titre("㊳ L'ASSISTANT NE DIT JAMAIS CE QUE BMI NE FAIT PAS (30/09/2026, capture
       const m = I.domainesPourIA(bq); const c = I.consignePour({ metiers: m });
       return m.map((d) => d.nom).join("|") === "Solaire|Forage" && /RÉGLÉS DANS L'APPLICATION, avec leurs familles d'articles : Solaire ; Forage/.test(c) && !/Entraînement/.test(c); })());
   test("★ le serveur les passe à la consigne",
-    /consignePour\(\{ client: clientIA, nouvelle, presentation, metiers: domainesPourIA\(boutiques\), memo: memoAssistant\(boutiques\), rendu: !!decision\.rendu, dejaVu: [^}]* \}\)/.test(lire("api/whatsapp-entrant.js")));
+    /consignePour\(\{ client: clientIA, nouvelle, presentation, courtoisieAvecProjet, avecDates: true, metiers: domainesPourIA\(boutiques\), memo: memoAssistant\(boutiques\), rendu: !!decision\.rendu, dejaVu: [^}]* \}\)/.test(lire("api/whatsapp-entrant.js")));
 }
 
 // ──────────────────────────────────────────────────────────────
@@ -5265,7 +5265,7 @@ titre("57 🗣 L'ASSISTANT S'HUMANISE : UNE RÉPONSE AUX MESSAGES RAPIDES, LA PR
     && /const fil = filPourReponse\(filFrais, ligne\);\s*const decision = decisionAssistant\(\{ fil: filPourReponse\(avecRepere\(filFrais, enteteFrais\), ligne\), proprietaireId,/.test(corps)
     && /const filAvantEnvoi = await relireFil\(\);\s*if \(messageDepasse\(filAvantEnvoi, ligne\)\)/.test(corps) && corps.lastIndexOf("messageDepasse(filAvantEnvoi, ligne)") < corps.indexOf("envoyerYCloud(cleYCloud, corpsTexte("));
   test("★★ « B a » : la présentation dépend de l'histoire ENTIÈRE du client (`presentation = nouvelle && !dejaPresente(fil)`), passée à la consigne ET à la réponse",
-    /const presentation = nouvelle && !dejaPresente\(fil\);/.test(corps) && /consignePour\(\{ client: clientIA, nouvelle, presentation,/.test(corps) && /reponseDepuisIA\(\{[^}]*nouvelle, presentation,/.test(corps));
+    /const presentation = nouvelle && !dejaPresente\(fil\) && !decision\.dejaContacte;/.test(corps) && /consignePour\(\{ client: clientIA, nouvelle, presentation,/.test(corps) && /reponseDepuisIA\(\{[^}]*nouvelle, presentation,/.test(corps));
   // ── La VRAIE chaîne, sur une base jouée
   const { repondreParAssistant } = await import("../api/whatsapp-entrant.js");
   const fauxAdmin = (tables) => ({
@@ -8838,15 +8838,15 @@ titre("90 🤫 L'ASSISTANT NE RÉPOND PAS À UN REMERCIEMENT NI APRÈS UN ENVOI 
   // La chaîne : trois clients après la campagne
   const envAvant = { a: process.env.ANTHROPIC_API_KEY, b: process.env.ASSISTANT_IA_MODELE, c: process.env.YCLOUD_API_KEY, d: process.env.WHATSAPP_NUMERO_BMI };
   const fetchAvant = globalThis.fetch;
-  let envois = [], appelsIA = 0, reponseIA = "Bien sûr, je vous écoute.";
+  let envois = [], appelsIA = 0, corpsIA90 = null, reponseIA = "Bien sûr, je vous écoute.";
   globalThis.fetch = async (url, opts) => {
     const c = JSON.parse(opts?.body || "{}");
-    if (String(url).includes("anthropic")) { appelsIA++; return new Response(JSON.stringify({ content: [{ type: "text", text: reponseIA }], stop_reason: "end_turn" }), { status: 200 }); }
+    if (String(url).includes("anthropic")) { appelsIA++; corpsIA90 = c; return new Response(JSON.stringify({ content: [{ type: "text", text: reponseIA }], stop_reason: "end_turn" }), { status: 200 }); }
     envois.push(c);
     return new Response(JSON.stringify({ id: `yc_${envois.length}`, wamid: "wamid.X", status: "accepted" }), { status: 200 });
   };
   const bqs = [{ nom: "BMI DEMAKPOE" }];
-  const jouer = (ligne, tables, entete = null) => repondreParAssistant({ admin: fauxAdmin(tables), boutiques: bqs, fil: [ligne], proprietaireId: "", cle: CLE, from: `228${CLE}`, client: null, ligne, entete, attente: 0 });
+  const jouer = (ligne, tables, entete = null) => repondreParAssistant({ admin: fauxAdmin(tables), boutiques: bqs, fil: (tables.messages || []).map((l) => l.data).filter((m) => m && m.canal === "whatsapp" && m.wa_tel === CLE).sort((a, b) => String(a.ts).localeCompare(String(b.ts))), proprietaireId: "", cle: CLE, from: `228${CLE}`, client: null, ligne, entete, attente: 0 });
   let r1, r2, r3, r4, r5, r6;
   let n1 = 0, n2 = 0, n3 = 0, n4 = 0;
   try {
@@ -8893,6 +8893,59 @@ titre("90 🤫 L'ASSISTANT NE RÉPOND PAS À UN REMERCIEMENT NI APRÈS UN ENVOI 
   test("★★★ JOUÉ : un repère de plus de 24 h ne fait pas taire : le client reçoit sa réponse", r4?.repondu === true && n4 >= 2, JSON.stringify(r4));
   test("★★★ JOUÉ : l'IA écrit [SILENCE] pour une politesse : rien ne part, rien n'est écrit, le menu ne reprend pas la parole", r5?.repondu === false && r5?.silence === true && r5?.envoisApres === 0 && r5?.ecrites === 0, JSON.stringify(r5));
   test("★★★ JOUÉ : une vraie réponse de l'IA repart normalement", r6?.repondu === true && r6?.envoisApres === 1, JSON.stringify(r6));
+  // ── 01/01/2027 — L'HISTORIQUE, PAS LES 24 H (Timo : un client qui s'était renseigné sur un convertisseur répond « merci » à une campagne trois jours plus tard)
+  const campagne = { id: "cmp", canal: "whatsapp", wa_tel: CLE, ts: "2026-12-29T10:00:00.000Z", de_id: "u1", wa_modele: "voeux_image", wa_campagne: "camp-x", texte: "📲 Envoyé du numéro BMI — 📣 Campagne : vœux" };
+  const ancienneQ = ent("old-q", "2026-11-12T09:00:00.000Z", "Bonjour, quel est le prix du convertisseur hybride 5 kW ?");
+  const ancienneR = { ...AW.ligneAssistant({ cle: CLE, tel: `228${CLE}`, nom: "", texte: "Le convertisseur hybride 5 kW est à 850 000 F.", etape: "ia", ts: "2026-11-12T09:00:20.000Z", ia: true }), id: "old-r" };
+  let rP1, rP2, rP3, rP4, rP5, cP = {};
+  const fetchAvant2 = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => {
+    const c = JSON.parse(opts?.body || "{}");
+    if (String(url).includes("anthropic")) { appelsIA++; corpsIA90 = c; return new Response(JSON.stringify({ content: [{ type: "text", text: reponseIA }], stop_reason: "end_turn" }), { status: 200 }); }
+    envois.push(c);
+    return new Response(JSON.stringify({ id: `yc_${envois.length}`, wamid: "wamid.X", status: "accepted" }), { status: 200 });
+  };
+  try {
+    process.env.ANTHROPIC_API_KEY = "cle-de-banc"; process.env.ASSISTANT_IA_MODELE = "modele-de-banc";
+    process.env.YCLOUD_API_KEY = "yc-de-banc"; process.env.WHATSAPP_NUMERO_BMI = "22899968488";
+    reponseIA = "Bonjour ! Merci pour vos vœux, je vous écoute.";
+    const p1 = ent("p1", "2027-01-02T07:54:00.000Z", "Bonjour, vous vendez des panneaux ?");
+    const a1 = envois.length; rP1 = await jouer(p1, { messages: [lt(p1)] }); cP.p1 = envois[a1]?.text?.body || "";
+    const p2 = ent("p2", "2027-01-02T07:54:00.000Z", "Bonjour, vous vendez des panneaux ?");
+    const a2 = envois.length; rP2 = await jouer(p2, { messages: [lt(campagne), lt(p2)] }); cP.p2 = envois[a2]?.text?.body || ""; cP.consigne2 = JSON.stringify(corpsIA90?.system || "");
+    const p3 = ent("p3", "2027-01-02T07:54:00.000Z", "Bonjour BMI\nMerci\nHNY27");
+    const av3 = appelsIA + envois.length; rP3 = await jouer(p3, { messages: [lt(campagne), lt(p3)] }); cP.n3 = appelsIA + envois.length - av3;
+    reponseIA = "Merci, et très bonne année ! Vous vous étiez renseigné sur le convertisseur hybride 5 kW en novembre : avez-vous toujours ce projet ?";
+    const p4 = ent("p4", "2027-01-02T07:54:00.000Z", "Merci");
+    const a4 = envois.length; rP4 = await jouer(p4, { messages: [lt(ancienneQ), lt(ancienneR), lt(campagne), lt(p4)] });
+    cP.p4 = envois[a4]?.text?.body || ""; cP.corpsP4 = corpsIA90;
+    reponseIA = "[12/11/2026] Merci, bonne année !";
+    const p5 = ent("p5", "2027-01-02T07:54:00.000Z", "Merci");
+    const a5 = envois.length; rP5 = await jouer(p5, { messages: [lt(ancienneQ), lt(ancienneR), lt(campagne), lt(p5)] }); cP.p5 = envois[a5]?.text?.body || "";
+  } catch (e) { console.log("    (erreur des scénarios d'historique :", e?.message || e, ")"); }
+  finally {
+    globalThis.fetch = fetchAvant2;
+    for (const [k2, v] of Object.entries({ ANTHROPIC_API_KEY: envAvant.a, ASSISTANT_IA_MODELE: envAvant.b, YCLOUD_API_KEY: envAvant.c, WHATSAPP_NUMERO_BMI: envAvant.d })) { if (v === undefined) delete process.env[k2]; else process.env[k2] = v; }
+  }
+  test("★★★ JOUÉ : un client qui écrit pour la PREMIÈRE fois et que BMI n'a jamais contacté reçoit la présentation", rP1?.repondu === true && cP.p1.startsWith(IA.PHRASE_PRESENTATION), cP.p1);
+  test("★★★ JOUÉ : un client DÉJÀ contacté par BMI (campagne quatre jours avant, jamais parlé à l'assistant) ne reçoit PLUS la présentation — salué « comme une personne qui le retrouve »", rP2?.repondu === true && !cP.p2.includes("assistant virtuel") && /ravi de vous relire/.test(cP.consigne2), cP.p2);
+  test("★★★ JOUÉ : « Bonjour BMI / Merci / HNY27 » après la campagne, sans projet dans l'historique : silence, aucun appel à l'IA", rP3?.repondu === false && cP.n3 === 0, JSON.stringify(rP3));
+  const contenuP4 = JSON.stringify(cP.corpsP4?.messages || []);
+  test("★★★ JOUÉ : « Merci » d'un client qui s'était renseigné en novembre : l'IA est appelée, voit l'historique DATÉ ([12/11/2026]) et la consigne « simple politesse, s'était renseigné », et la réponse part",
+    rP4?.repondu === true && contenuP4.includes("[12/11/2026]") && contenuP4.includes("convertisseur hybride 5 kW") && /SIMPLE POLITESSE, MAIS LE CLIENT S'ÉTAIT RENSEIGNÉ/.test(JSON.stringify(cP.corpsP4?.system || "")) && /LES DATES/.test(JSON.stringify(cP.corpsP4?.system || "")) && cP.p4.includes("avez-vous toujours ce projet"), cP.p4);
+  test("★★ un repère de date recopié par l'IA ne part jamais chez le client", rP5?.repondu === true && !/\[\d\d\/\d\d\/\d{4}\]/.test(cP.p5) && cP.p5.includes("Merci, bonne année"), cP.p5);
+  const mjour = ent("m", "2027-01-02T07:00:00.000Z", "Merci");
+  test("★★ projetEnSuspens : une question ou une photo AVANT le message du jour oui ; un bonjour, un merci, une campagne seuls non ; une estimation rangée par l'assistant oui ; jamais le message du jour lui-même",
+    AW.projetEnSuspens([ancienneQ, mjour], mjour) === true
+    && AW.projetEnSuspens([campagne, mjour], mjour) === false
+    && AW.projetEnSuspens([ent("b", "2026-12-30T07:00:00.000Z", "Bonjour BMI"), mjour], mjour) === false
+    && AW.projetEnSuspens([{ ...ent("ph", "2026-12-30T07:00:00.000Z", ""), wa_media: { type: "image" } }, mjour], mjour) === true
+    && AW.projetEnSuspens([{ ...ancienneR, wa_assistant: { etape: "ia", ia: true, memoire: { estimation: { bas: 1, haut: 2 } } } }, mjour], mjour) === true
+    && AW.projetEnSuspens([ent("q", "2027-01-02T07:00:00.000Z", "Question ?")], ent("q", "2027-01-02T07:00:00.000Z", "Question ?")) === false);
+  test("★★ les dates s'ajoutent à la demande seulement (un repère à chaque changement de jour) ; et la règle du bonjour + merci + vœux",
+    IA.messagesPourIA([ancienneQ, ancienneR], { dates: true })[0].content.startsWith("[12/11/2026] ") && !IA.messagesPourIA([ancienneQ, ancienneR])[0].content.startsWith("[")
+    && (IA.messagesPourIA([ancienneQ, ancienneR], { dates: true })[0].content.match(/\[12\/11\/2026\]/g) || []).length === 1
+    && ["Bonjour BMI\nMerci\nHNY27", "Bonjour, merci pour les vœux", "Merci 2027"].every((t) => AW.estSimpleRemerciement({ texte: t })) && ["Bonjour", "Bonjour BMI", "Bonjour vous vendez des panneaux ?", "HNY27"].every((t) => !AW.estSimpleRemerciement({ texte: t })));
   test("★★ la consigne autorise [SILENCE] pour une politesse seulement, jamais pour un bonjour ni une question ; `estSilenceIA` ne reconnaît que le mot seul",
     /\[SILENCE\]/.test(IA.consignePour({ client: null, nouvelle: false })) && /Jamais \[SILENCE\] pour un bonjour/.test(IA.consignePour({ client: null, nouvelle: false }))
     && IA.estSilenceIA("[SILENCE]") && IA.estSilenceIA(" [silence] ") && !IA.estSilenceIA("Très bien. [SILENCE]") && !IA.estSilenceIA("silence") && !IA.estSilenceIA(""));
@@ -8926,7 +8979,7 @@ titre("90 🤫 L'ASSISTANT NE RÉPOND PAS À UN REMERCIEMENT NI APRÈS UN ENVOI 
     && (EN90.match(/avecRepere\(/g) || []).length >= 4 && /await lireFiche\(admin, cle\)/.test(EN90)
     && EN90.indexOf("estSilenceIA(conv.texte)") > 0 && EN90.indexOf("estSilenceIA(conv.texte)") < EN90.indexOf("const juge = conv.juge"));
   test("★★ la fiche légère n'est jamais lue par l'IA : le repère n'entre que dans les décisions (messagesPourIA reçoit le fil sans lui)",
-    /messagesPourIA\(fil\)/.test(EN90) && !/messagesPourIA\(avecRepere/.test(EN90));
+    /messagesPourIA\(fil, \{ dates: true \}\)/.test(EN90) && !/messagesPourIA\(avecRepere/.test(EN90));
 }
 
 console.log(`\n${ko === 0 ? "✅" : "❌"}  ${ok} vérification(s) passée(s), ${ko} en échec.\n`);

@@ -293,11 +293,12 @@ export function decisionAssistant({ fil, proprietaireId = "", actif = true, main
     if (estMarqueRendu(m)) { precedent = m; break; }
     if (m && !m.wa_entrant && !m.wa_systeme && !estMessageAutomatique(m)) { precedent = m; break; }
   }
-  // 📣 01/01/2027 (capture Timo : « Bonjour BMI, Merci, HNY27 » après la campagne de vœux, et
-  // l'assistant repart de sa présentation complète) : un message AUTOMATIQUE de BMI de moins de 24 h
-  // ne fait pas taire l'assistant, mais le client a DÉJÀ été contacté — pas de « bienvenue chez BMI ».
-  const tAuto = Date.parse(maintenant || entrant.ts || "");
-  const dejaContacte = liste.slice(0, -1).some((m) => m && !m.wa_entrant && !m.wa_systeme && estMessageAutomatique(m) && Number.isFinite(tAuto) && tAuto - Date.parse(m.ts || "") >= 0 && tAuto - Date.parse(m.ts || "") < HEURES_SILENCE * 3600 * 1000);
+  // 👋 01/01/2027 (Timo : « se présenter que pour les nouveaux clients qui écrivent pour la 1re
+  // fois à BMI ; ceux qui ont déjà été contactés par BMI, plus de présentation ») : dès que BMI
+  // a écrit UNE fois à ce numéro — un collègue, un reçu, une campagne, l'assistant, n'importe quand —
+  // le client n'est plus un inconnu. Ça ne fait PAS taire l'assistant (voir plus bas), ça supprime
+  // seulement la présentation.
+  const dejaContacte = liste.slice(0, -1).some((m) => m && !m.wa_entrant && !m.wa_systeme && m.canal !== "whatsapp_entete");
   if (!precedent) return { repondre: true, etape: null, pourquoi: "nouvelle conversation", ...(dejaContacte ? { dejaContacte: true } : {}) };
   const t = Date.parse(maintenant || entrant.ts || "");
   const age = t - Date.parse(precedent.ts || "");
@@ -426,6 +427,21 @@ export function estSimpleRemerciement(m) {
   if (!mots.length || mots.length > 12 || /\?/.test(brut)) return false;
   const politesse = (w) => MOTS_REMERCIEMENT.has(w) || MOTS_SALUTATION.has(w) || /^(hny|bna|bonne)?\d{0,4}$/.test(w) && /^(hny\d*|bna\d*|20\d\d|\d{2})$/.test(w);
   return mots.every(politesse) && mots.some((w) => MOTS_REMERCIEMENT.has(w));
+}
+
+// 🧭 UN PROJET RESTÉ EN SUSPENS (01/01/2027, Timo : un client qui s'était renseigné sur un convertisseur,
+// n'a pas acheté, répond « merci » à une campagne trois jours plus tard — l'assistant le remercie ET lui
+// demande s'il est toujours intéressé). Vrai quand le client a, AVANT le message du jour, écrit autre chose
+// qu'une politesse ou un simple bonjour (une question, une demande, une photo), ou quand une estimation / une
+// demande de devis de l'assistant est rangée dans le fil. Ne regarde JAMAIS les ventes : l'assistant ne sait pas
+// si le client a fini par acheter — il relance donc toujours en douceur.
+const estSalutationSeule = (m) => {
+  const mots = String(m?.texte || "").toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+  return !!mots.length && mots.every((w) => MOTS_SALUTATION.has(w));
+};
+export function projetEnSuspens(fil, ligne) {
+  return (Array.isArray(fil) ? fil : []).some((m) => m && m.id !== ligne?.id && ((m.wa_entrant && (m.wa_media || (String(m.texte || "").trim() && !estSimpleRemerciement(m) && !estSalutationSeule(m))))
+    || (m.wa_assistant && m.wa_assistant.memoire && (m.wa_assistant.memoire.estimation || m.wa_assistant.memoire.besoin))));
 }
 
 // La conversation telle que la décision et l'IA doivent la lire : la version
