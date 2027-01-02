@@ -425,10 +425,10 @@ html[data-espace="formation"] {
    aucune fenêtre `fixed` n'est déplacée. Coupé pour qui a demandé moins
    d'animations. */
 @keyframes bmi-apparition {
-  from { opacity: 0; transform: translateY(20px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
-.anim-ecran { animation: bmi-apparition 0.5s ease-out; }
+.anim-ecran { animation: bmi-apparition 0.12s ease-out; }
 @media (prefers-reduced-motion: reduce) {
   .anim-ecran { animation: none; }
 }

@@ -6354,6 +6354,12 @@ titre("🔒 Le verrou d'inactivité remplace la déconnexion automatique (Timo, 
         && /opacity/.test(bloc) && /translateY/.test(bloc) && !/blur|filter/.test(bloc)
         && /prefers-reduced-motion: reduce\) \{\s*\.anim-ecran \{ animation: none/.test(cssIdx) && /@media print \{\s*\.anim-ecran \{ animation: none/.test(cssIdx);
     })());
+  // Timo (03/01/2027, « l'affichage n'est pas instantané d'onglet à onglet » → « b ») : l'apparition dure 0,12 s, plus une demi-seconde.
+  test("★ l'apparition d'un écran est quasi instantanée : 0,12 s au plus, jamais la demi-seconde d'avant",
+    (() => {
+      const m = readFileSync("src/index.css", "utf8").match(/\.anim-ecran \{ animation: bmi-apparition ([0-9.]+)s/);
+      return !!m && parseFloat(m[1]) <= 0.15;
+    })());
   // Timo (18/11/2026) : « ajoute ça dans Affichage » — chaque personne coupe l'animation des écrans.
   test("★ 🧭 Affichage propose « ✨ Animation des écrans » : allumée d'office, coupée par le champ `animation` de SA fiche, qui pose data-animations sur la page ; le CSS la coupe",
     (() => {
