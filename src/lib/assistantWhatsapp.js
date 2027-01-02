@@ -293,11 +293,16 @@ export function decisionAssistant({ fil, proprietaireId = "", actif = true, main
     if (estMarqueRendu(m)) { precedent = m; break; }
     if (m && !m.wa_entrant && !m.wa_systeme && !estMessageAutomatique(m)) { precedent = m; break; }
   }
-  if (!precedent) return { repondre: true, etape: null, pourquoi: "nouvelle conversation" };
+  // 📣 01/01/2027 (capture Timo : « Bonjour BMI, Merci, HNY27 » après la campagne de vœux, et
+  // l'assistant repart de sa présentation complète) : un message AUTOMATIQUE de BMI de moins de 24 h
+  // ne fait pas taire l'assistant, mais le client a DÉJÀ été contacté — pas de « bienvenue chez BMI ».
+  const tAuto = Date.parse(maintenant || entrant.ts || "");
+  const dejaContacte = liste.slice(0, -1).some((m) => m && !m.wa_entrant && !m.wa_systeme && estMessageAutomatique(m) && Number.isFinite(tAuto) && tAuto - Date.parse(m.ts || "") >= 0 && tAuto - Date.parse(m.ts || "") < HEURES_SILENCE * 3600 * 1000);
+  if (!precedent) return { repondre: true, etape: null, pourquoi: "nouvelle conversation", ...(dejaContacte ? { dejaContacte: true } : {}) };
   const t = Date.parse(maintenant || entrant.ts || "");
   const age = t - Date.parse(precedent.ts || "");
   const recent = Number.isFinite(age) && age < HEURES_SILENCE * 3600 * 1000;
-  if (!recent) return { repondre: true, etape: null, pourquoi: "plus de 24 h sans un mot de BMI : nouvelle conversation" };
+  if (!recent) return { repondre: true, etape: null, pourquoi: "plus de 24 h sans un mot de BMI : nouvelle conversation", ...(dejaContacte ? { dejaContacte: true } : {}) };
   // 🤖 Rendue à l'assistant : il reprend, la conversation continue (pas de
   // présentation du premier jour ; `rendu` dit au serveur de se présenter
   // en une phrase s'il ne l'a jamais fait pour ce client).
@@ -408,6 +413,9 @@ const MOTS_REMERCIEMENT = new Set([
   "je", "vous", "remercie", "aussi", "egalement", "pareillement", "idem", "de", "meme", "a", "et", "pour", "les", "mes", "nos", "voeux", "voeu",
   "reciproque", "reciproques", "reciprok", "bonne", "annee", "sante", "meilleurs", "tous", "toute", "equipe", "lequipe", "vos", "votre", "amen", "dieu", "vous", "benisse",
 ]);
+// Formules d'ouverture et de signature d'une politesse : « Bonjour BMI, merci, HNY27 ». Elles ne
+// suffisent JAMAIS seules (un « Bonjour » seul reçoit l'accueil) : il faut aussi un mot de MOTS_REMERCIEMENT.
+const MOTS_SALUTATION = new Set(["bonjour", "bonsoir", "salut", "slt", "bjr", "bsr", "hello", "coucou", "cc", "bmi", "togo", "cher", "chere", "client", "mr", "mme", "monsieur", "madame", "hny", "happy", "new", "year", "bna", "nouvel", "an"]);
 export function estSimpleRemerciement(m) {
   if (!m || m.wa_media) return false;
   const brut = String(m.texte || "").trim();
@@ -416,7 +424,8 @@ export function estSimpleRemerciement(m) {
   if (!/[\p{L}\p{N}]/u.test(brut)) return true;
   const mots = brut.toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
   if (!mots.length || mots.length > 12 || /\?/.test(brut)) return false;
-  return mots.every((w) => MOTS_REMERCIEMENT.has(w));
+  const politesse = (w) => MOTS_REMERCIEMENT.has(w) || MOTS_SALUTATION.has(w) || /^(hny|bna|bonne)?\d{0,4}$/.test(w) && /^(hny\d*|bna\d*|20\d\d|\d{2})$/.test(w);
+  return mots.every(politesse) && mots.some((w) => MOTS_REMERCIEMENT.has(w));
 }
 
 // La conversation telle que la décision et l'IA doivent la lire : la version

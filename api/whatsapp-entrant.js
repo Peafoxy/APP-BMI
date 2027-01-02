@@ -511,7 +511,7 @@ export async function repondreParAssistant({ admin, boutiques, fil: filRecu, pro
   const nouvelle = conversationNouvelle(decision);
   // 👋 La présentation (« Bonjour et bienvenue… ») ne se pose qu'UNE fois pour
   // ce client, jamais à chaque reprise après 24 h (décision « B a », 18/10/2026).
-  const presentation = nouvelle && !dejaPresente(fil);
+  const presentation = nouvelle && !dejaPresente(fil) && !decision.dejaContacte;
   const clientIA = client ? { nom: client.nom } : null;
 
   // Le stock (boutiques RÉELLES seulement, le mur) se charge à la demande,
